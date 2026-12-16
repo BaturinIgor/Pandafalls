@@ -7,7 +7,7 @@ import SwiftUI
 
 /// Where the flat stone inside board_island.png sits (fractions of the art), measured on the art.
 enum BoardArt {
-    static let inner = CGRect(x: 0.168, y: 0.155, width: 0.668, height: 0.62)
+    static let inner = CGRect(x: 0.13, y: 0.115, width: 0.74, height: 0.695)
     static var aspect: CGFloat { Art.aspect("board_island") }
 }
 
@@ -17,10 +17,8 @@ struct BoardView: View {
 
     var body: some View {
         let b = session.board
-        // The stone plaza is what matters (finger-size tiles): it gets up to 92% of the width and
-        // height; the island around it may run past the screen sides and is clipped (grass and cliff only).
-        let k = min(size.width * 0.92 / BoardArt.inner.width,
-                    size.height * 0.92 * BoardArt.aspect / BoardArt.inner.height)
+        // The whole island fits on screen (nothing wider than the screen); the plaza is ~74% of it.
+        let k = min(size.width, size.height * BoardArt.aspect)
         let islandW = k, islandH = k / BoardArt.aspect
         let plazaW = islandW * BoardArt.inner.width, plazaH = islandH * BoardArt.inner.height
         let tile = floor(min(plazaW / CGFloat(b.w), plazaH / CGFloat(b.h)))

@@ -450,10 +450,6 @@
    "size": 900,
    "name": "logo"
   },
-  "redesign/board_island_big.png": {
-   "size": 1024,
-   "name": "board_island"
-  },
   "ui/offer_bundle.png": {
    "size": 640,
    "name": "offer_bundle"
@@ -473,6 +469,10 @@
   "r4/waterfall_edge_2.png": {
    "size": 512,
    "name": "fall_edge_1"
+  },
+  "r4/board_island_wide.png": {
+   "size": 1024,
+   "name": "board_island"
   }
  },
  "frames": {
