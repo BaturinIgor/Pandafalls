@@ -103,7 +103,14 @@ def main():
         for im, name in zip(sp, spec["names"]):
             made.append((name, save(im, name, spec["size"])))
     for f, spec in cfg["singles"].items():
-        made.append((spec["name"], save(single(os.path.join(raw, f)), spec["name"], spec["size"])))
+        im = single(os.path.join(raw, f))
+        if spec.get("neutral"):   # see-through art (mist): magenta tints its soft edges -> grey them
+            a = np.array(im).astype(float)
+            lum = a[..., 1] * 0.7 + a[..., 2] * 0.3          # green/blue only: the magenta red is ignored
+            for ch, k in ((0, 0.93), (1, 0.98), (2, 1.06)):
+                a[..., ch] = lum * k
+            im = Image.fromarray(a.clip(0, 255).astype(np.uint8), "RGBA")
+        made.append((spec["name"], save(im, spec["name"], spec["size"])))
     for pat, name in cfg["backgrounds"].items():
         for f in sorted(glob.glob(os.path.join(raw, pat))):
             stem = os.path.splitext(os.path.basename(f))[0]

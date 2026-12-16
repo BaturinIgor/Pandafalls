@@ -5,10 +5,17 @@
 
 import SwiftUI
 
-/// Where the flat stone inside board_island.png sits (fractions of the art), measured on the art.
+/// The board island: the wide art for boards at least as wide as tall, the tall (3:4) art for
+/// taller boards, so the tiles fill the plaza. `inner` = where the flat stone sits, measured on the art.
 enum BoardArt {
-    static let inner = CGRect(x: 0.13, y: 0.115, width: 0.74, height: 0.695)
-    static var aspect: CGFloat { Art.aspect("board_island") }
+    static func name(_ w: Int, _ h: Int) -> String {
+        h > w && Art.image("board_island_tall") != nil ? "board_island_tall" : "board_island"
+    }
+    static func inner(_ name: String) -> CGRect {
+        name == "board_island_tall" ? CGRect(x: 0.157, y: 0.109, width: 0.696, height: 0.680)
+                                    : CGRect(x: 0.13, y: 0.115, width: 0.74, height: 0.695)
+    }
+    static func aspect(_ name: String) -> CGFloat { Art.aspect(name) }
 }
 
 struct BoardView: View {
@@ -18,22 +25,24 @@ struct BoardView: View {
     var body: some View {
         let b = session.board
         // The whole island fits on screen (nothing wider than the screen); the plaza is ~74% of it.
-        let k = min(size.width, size.height * BoardArt.aspect)
-        let islandW = k, islandH = k / BoardArt.aspect
-        let plazaW = islandW * BoardArt.inner.width, plazaH = islandH * BoardArt.inner.height
+        let art = BoardArt.name(b.w, b.h)
+        let inner = BoardArt.inner(art), aspect = BoardArt.aspect(art)
+        let k = min(size.width, size.height * aspect)
+        let islandW = k, islandH = k / aspect
+        let plazaW = islandW * inner.width, plazaH = islandH * inner.height
         let tile = floor(min(plazaW / CGFloat(b.w), plazaH / CGFloat(b.h)))
         let gridW = tile * CGFloat(b.w), gridH = tile * CGFloat(b.h)
         // plaza centre relative to the island centre: move the island so the plaza sits in the middle
-        let plazaDX = (BoardArt.inner.midX - 0.5) * islandW
-        let plazaDY = (BoardArt.inner.midY - 0.5) * islandH
+        let plazaDX = (inner.midX - 0.5) * islandW
+        let plazaDY = (inner.midY - 0.5) * islandH
 
         ZStack {
             // win: the island overflows and a waterfall pours off its underside (behind the island)
             if session.state == .won {
-                EdgeFall(width: islandW * 0.2)
+                EdgeFall(width: islandW * 0.2, gold: LevelKind.of(session.def.id) == .golden)
                     .offset(x: -plazaDX, y: -plazaDY + islandH * 0.40)
             }
-            Sprite("board_island").frame(width: islandW, height: islandH)
+            Sprite(art).frame(width: islandW, height: islandH)
                 .offset(x: -plazaDX, y: -plazaDY)
             grid(tile: tile)
                 .frame(width: gridW, height: gridH)
@@ -261,26 +270,35 @@ struct LeakDrip: View {
 /// (the water shimmers), the stream is revealed top-down, the foam at the bottom bounces.
 struct EdgeFall: View {
     let width: CGFloat
+    var gold = false
     @State private var reveal: CGFloat = 0
-    @State private var start = Date()
+    @State private var shimmer = false
+    @State private var slide: CGFloat = 0
 
     var body: some View {
         let h = width * 512 / 297
-        TimelineView(.animation) { tl in
-            let t = tl.date.timeIntervalSince(start)
-            let frame = Int(t / 0.14) % 2
-            Sprite("fall_edge_\(frame)")
-                .frame(width: width, height: h)
-                .scaleEffect(x: 1 + 0.03 * CGFloat(sin(t * 9)), y: 1, anchor: .bottom)
-                .mask(alignment: .top) {
-                    Rectangle().frame(width: width * 1.2, height: h * reveal)
-                }
+        let name = gold ? "fall_gold_" : "fall_edge_"
+        ZStack(alignment: .top) {
+            // the two Gemini frames cross-fade (the water shimmers, nothing jumps)
+            ZStack {
+                Sprite(name + "0")
+                Sprite(name + "1").opacity(shimmer ? 1 : 0)
+                    .animation(.easeInOut(duration: 0.45).repeatForever(autoreverses: true), value: shimmer)
+            }
+            .frame(width: width, height: h)
+            .mask(alignment: .top) { Rectangle().frame(width: width * 1.2, height: h * reveal) }
+            // the panda rides a leaf down the waterfall
+            Sprite("panda_slide")
+                .frame(width: width * 1.5, height: width * 1.5)
+                .offset(x: width * 0.15, y: -width * 0.4 + slide * h * 0.85)
+                .opacity(slide > 0 && slide < 1 ? 1 : 0)
         }
         .frame(width: width, height: h, alignment: .top)
         .offset(y: h / 2)
         .onAppear {
-            start = Date()
+            shimmer = true
             withAnimation(.easeIn(duration: 0.7).delay(0.25)) { reveal = 1 }
+            withAnimation(.easeIn(duration: 1.6).delay(0.6)) { slide = 0.999 }
         }
     }
 }

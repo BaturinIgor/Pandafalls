@@ -64,6 +64,7 @@ final class Router: ObservableObject {
     func go(_ s: Screen) {
         switch s {
         case .home: Track.screen("home"); Sound.shared.music("home")
+        case .map: Track.screen("map"); Sound.shared.music("home")
         case .level: Track.screen("level"); Sound.shared.music("level")
         }
         withAnimation(.easeInOut(duration: 0.3)) { screen = s }
