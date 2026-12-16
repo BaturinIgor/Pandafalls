@@ -92,7 +92,6 @@ struct TileView: View {
 
         ZStack {
             switch t.kind {
-            switch t.kind {
             case .spring:
                 SourceSprite()
                     .rotationEffect(.degrees(Double(t.rotation + 1) * 90))
