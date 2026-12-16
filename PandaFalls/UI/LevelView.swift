@@ -41,6 +41,7 @@ struct LevelView: View {
     /// the lose popup comes 0.7 s after the last move, so the player sees where the water stopped
     @State private var showLose = false
     @State private var showQuit = false
+    @State private var showRestart = false
     /// first level with a new mechanic: a short popup explains it before the first move
     @State private var intro: String?
     /// win finale: moves left burn down one by one, each one a coin popping off the plaque
@@ -104,6 +105,11 @@ struct LevelView: View {
                     })
                     .transition(.opacity)
                 }
+                if showRestart {
+                    Scrim().transition(.opacity)
+                    QuitPopup(restart: true, stay: { showRestart = false }, leave: { restartNow() })
+                        .transition(.opacity)
+                }
                 if let m = intro {
                     Scrim().transition(.opacity)
                     MechanicIntro(mech: m) { intro = nil }.transition(.opacity)
@@ -118,6 +124,7 @@ struct LevelView: View {
             .animation(.easeInOut(duration: 0.3), value: session.state)
             .animation(.easeInOut(duration: 0.3), value: showWin)
             .animation(.easeInOut(duration: 0.25), value: showQuit)
+            .animation(.easeInOut(duration: 0.25), value: showRestart)
             .animation(.easeInOut(duration: 0.25), value: shop)
             .animation(.easeInOut(duration: 0.25), value: intro)
         }
@@ -188,7 +195,9 @@ struct LevelView: View {
             GoalBar(session: session, height: h)
             Spacer(minLength: 0)
             MovesPlaque(moves: finaleMoves ?? session.movesLeft, height: h,
-                        total: session.state == .playing ? session.def.moves : 0)
+                        total: session.state == .playing ? session.def.moves : 0,
+                        stars: Player.winStars(movesLeft: session.ownMovesLeft, total: session.def.moves,
+                                               need: session.def.need))
                 .overlay(
                     ZStack {
                         ForEach(coinPops, id: \.self) { id in CoinPop(id: id) }
@@ -196,21 +205,34 @@ struct LevelView: View {
                     .allowsHitTesting(false)
                 )
         }
-        .frame(width: width, height: h)
+        .frame(width: width, height: h + 22)   // + the star preview under the moves
     }
 
     // MARK: bottom: panda + boosters
 
     private func bottomBar(width: CGFloat) -> some View {
-        HStack(alignment: .bottom, spacing: 10) {
-            PandaIdle(state: session.state)
-                .frame(width: 104, height: 104)
-            Spacer(minLength: 0)
-            booster("compass", art: "bst_compass") { session.showHint() }
-            booster("turn", art: "bst_free_turn") { session.fixOne() }
-            booster("hammer", art: "bst_hammer") { session.hammer() }
+        // a wooden plank shelf: the panda stands on it, the boosters and restart sit on it
+        ZStack(alignment: .bottom) {
+            Stretch("panel_plank", cap: 0.25).frame(width: width, height: 58)
+            HStack(alignment: .bottom, spacing: 8) {
+                PandaIdle(state: session.state)
+                    .frame(width: 92, height: 92)
+                    .offset(y: -26)
+                Button(action: restartTapped) {
+                    ZStack { Sprite("btn_round_gold"); Sprite("ic_restart").padding(11) }
+                        .frame(width: 50, height: 50)
+                }
+                .buttonStyle(PressStyle())
+                .padding(.bottom, 4)
+                Spacer(minLength: 0)
+                booster("compass", art: "bst_compass") { session.showHint() }
+                booster("turn", art: "bst_free_turn") { session.fixOne() }
+                booster("hammer", art: "bst_hammer") { session.hammer() }
+            }
+            .padding(.horizontal, 6)
+            .padding(.bottom, 2)
         }
-        .frame(width: width, height: 108)
+        .frame(width: width, height: 100)
     }
 
     private func booster(_ id: String, art: String, use: @escaping () -> Bool) -> some View {
@@ -308,6 +330,22 @@ struct LevelView: View {
             if ok { withAnimation(.easeInOut(duration: 0.25)) { session.buyMoves(3, paid: false) } }
             else { Router.shared.say(L("ad_not_ready")) }
         }
+    }
+
+    /// Restart button: free before the first move, otherwise (after our own popup) it costs a life.
+    private func restartTapped() {
+        Sound.shared.play(.tick)
+        guard session.state == .playing else { return }
+        if session.movesLeft < session.movesGranted { showRestart = true } else { Router.shared.restart(level) }
+    }
+
+    private func restartNow() {
+        guard !busy else { return }
+        busy = true
+        track("restart")
+        Player.shared.endAttempt(won: false)
+        if Player.shared.hasLives { Router.shared.restart(level) }
+        else { Router.shared.go(.home); Router.shared.openLives("restart") }
     }
 
     private func retry() {
@@ -421,10 +459,13 @@ struct MovesPlaque: View {
     let height: CGFloat
     /// the level's full budget: on short tutorial levels the alarm waits for the last 2 moves
     var total: Int = 30
+    /// stars a win would give right now: they go out one by one as moves are spent
+    var stars: Int = 3
 
     var body: some View {
         let alarm = total > 0 && moves <= min(5, max(2, total / 4))
         let w = height * 1.15
+        VStack(spacing: 2) {
         ZStack {
             if alarm {
                 Sprite("moves_alarm").frame(width: height, height: height)
@@ -446,6 +487,16 @@ struct MovesPlaque: View {
         .modifier(Pulse(amount: 0.06, active: alarm))
         .id(alarm)
         .animation(.spring(response: 0.3, dampingFraction: 0.6), value: moves)
+            HStack(spacing: 1) {
+                ForEach(1...3, id: \.self) { i in
+                    Sprite(i <= stars ? "star_gold_\(i)" : "star_empty_\(i)")
+                        .frame(width: 20, height: 20)
+                        .scaleEffect(i <= stars ? 1 : 0.85)
+                }
+            }
+            .animation(.spring(response: 0.35, dampingFraction: 0.45), value: stars)
+        }
+        .onChange(of: stars) { new in if new < 3 && total > 0 { Sound.shared.play(.tick, volume: 0.6); Haptic.tap() } }
     }
 }
 
@@ -460,7 +511,8 @@ struct BoosterButton: View {
         Button(action: action) {
             ZStack {
                 Sprite("btn_round_brown")
-                Sprite(art).padding(10)
+                // the compass hangs from its ring: lift it so its body sits in the middle
+                Sprite(art).padding(11).offset(y: art == "bst_compass" ? -5 : 0)
                 ZStack {
                     Sprite("count_badge")
                     GameText("\(count)", size: 13)
@@ -468,7 +520,7 @@ struct BoosterButton: View {
                 .frame(width: 26, height: 26)
                 .offset(x: 22, y: 22)
             }
-            .frame(width: 64, height: 64)
+            .frame(width: 66, height: 66)
             .saturation(enabled ? 1 : 0)
             .opacity(enabled ? 1 : 0.75)
         }
@@ -490,7 +542,6 @@ struct PandaIdle: View {
             case .playing: Sprite(frame == 0 ? "panda_master" : "panda_blink_\(frame)")
             }
         }
-        .bob(3, period: 2.2)
         .task {
             // Blink every few seconds: a short task loop, cancelled with the view (no stuck timeline).
             while !Task.isCancelled {
@@ -692,13 +743,14 @@ struct MechanicIntro: View {
 }
 
 struct QuitPopup: View {
+    var restart = false
     let stay: () -> Void
     let leave: () -> Void
     var body: some View {
         ZStack {
             Stretch("panel_parchment", cap: 0.3)
             VStack(spacing: 14) {
-                GameText(L("quit_title"), size: 24, title: true)
+                GameText(L(restart ? "restart_title" : "quit_title"), size: 24, title: true)
                 HStack(spacing: 6) {
                     Sprite("cur_heart").frame(width: 40, height: 40)
                     GameText("-1", size: 26)
@@ -708,7 +760,8 @@ struct QuitPopup: View {
                     .multilineTextAlignment(.center).frame(width: 240)
                     .fixedSize(horizontal: false, vertical: true)
                 ArtButton(art: "btn_green", title: L("keep_playing"), width: 230, height: 62, action: stay)
-                ArtButton(art: "btn_red", title: L("leave"), width: 170, height: 48, action: leave)
+                ArtButton(art: restart ? "btn_blue" : "btn_red", title: L(restart ? "restart" : "leave"),
+                          width: 170, height: 48, action: leave)
             }
             .padding(.vertical, 26)
         }

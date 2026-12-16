@@ -79,24 +79,31 @@ struct TileView: View {
                 Sprite("ov_pond_dry")
                 Sprite("ov_pond_wet").opacity(filled ? 1 : 0)
                     .scaleEffect(filled ? 1 : 0.6)
-                    .animation(.spring(response: 0.45, dampingFraction: 0.55).delay(delay), value: filled)
+                    .animation(.easeOut(duration: 0.5).delay(delay), value: filled)
             case .garden:
                 Sprite("ov_garden")
                 Sprite("ov_flowers").opacity(filled ? 1 : 0)
                     .scaleEffect(filled ? 1 : 0.5)
-                    .animation(.spring(response: 0.5, dampingFraction: 0.5).delay(delay), value: filled)
+                    .animation(.easeOut(duration: 0.55).delay(delay), value: filled)
             case .rock:
                 // a boulder on the bare plaza: nothing flows through it
                 Sprite("goal_rock").padding(6)
             default:
                 ZStack {
                     Sprite("ch_dry_" + art(t.kind))
-                    Sprite((LevelKind.of(session.def.id) == .golden && t.kind != .gateOpen ? "ch_gold_" : "ch_wet_") + art(t.kind))
-                        .opacity(wet ? 1 : 0)
-                        .animation(.easeOut(duration: 0.18).delay(wet ? delay : 0), value: wet)
+                    Group {
+                        if LevelKind.of(session.def.id) != .golden, FlowSprite.kinds.contains(art(t.kind)) {
+                            // the water keeps moving: Gemini flow frames, slowly cross-faded (no jumps)
+                            FlowSprite(kind: art(t.kind), running: wet)
+                        } else {
+                            Sprite((LevelKind.of(session.def.id) == .golden && t.kind != .gateOpen ? "ch_gold_" : "ch_wet_") + art(t.kind))
+                        }
+                    }
+                    .opacity(wet ? 1 : 0)
+                    .animation(.easeOut(duration: 0.18).delay(wet ? delay : 0), value: wet)
                 }
                 .rotationEffect(.degrees(Double(spin) * 90))
-                .animation(.spring(response: 0.28, dampingFraction: 0.62), value: spin)
+                .animation(.easeInOut(duration: 0.22), value: spin)
             }
             if t.ice > 0 {
                 // ice sits on top and does not turn; every tap breaks a layer
@@ -140,15 +147,15 @@ struct TileView: View {
         .frame(width: size, height: size)
         .animation(.easeOut(duration: 0.35), value: t.ice)
         .animation(.easeOut(duration: 0.6), value: t.fog)
-        .scaleEffect(bump ? 0.9 : 1)
+        .scaleEffect(bump ? 0.96 : 1)   // a soft press, the board never jumps
         .contentShape(Rectangle())
         .onTapGesture {
             guard t.turnable, session.state == .playing else { return }
             Haptic.tap()
             Sound.shared.play(.turn, volume: 0.6)
-            withAnimation(.spring(response: 0.16, dampingFraction: 0.5)) { bump = true }
-            DispatchQueue.main.asyncAfter(deadline: .now() + 0.1) {
-                withAnimation(.spring(response: 0.3, dampingFraction: 0.45)) { bump = false }
+            withAnimation(.easeOut(duration: 0.08)) { bump = true }
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.08) {
+                withAnimation(.easeOut(duration: 0.18)) { bump = false }
             }
             session.tap(cell)
         }
@@ -178,13 +185,40 @@ struct TileView: View {
     }
 }
 
-/// Spring: the 4 Gemini frames of gushing water (art opening points down).
+/// Spring: the Gemini gushing-water frames, cross-faded slowly so the source flows instead of jumping.
 struct SourceSprite: View {
+    @State private var on = false
     var body: some View {
-        TimelineView(.periodic(from: .now, by: 0.14)) { ctx in
-            let f = Int(ctx.date.timeIntervalSinceReferenceDate / 0.14) % 4
-            Sprite("source_\(f)")
+        ZStack {
+            Sprite("source_0")
+            Sprite("source_1").opacity(on ? 1 : 0)
+                .animation(.easeInOut(duration: 0.9).repeatForever(autoreverses: true), value: on)
+            Sprite("source_2").opacity(on ? 0.7 : 0)
+                .animation(.easeInOut(duration: 1.3).repeatForever(autoreverses: true), value: on)
         }
+        .onAppear { on = true }
+    }
+}
+
+/// A wet channel whose water moves: wet_<kind>_0..3 (the wet tile with the flow frames' water
+/// laid in, tools/flow_frames.py) cross-fade on Core Animation loops, cheap and smooth.
+struct FlowSprite: View {
+    static let kinds: Set<String> = ["straight", "corner", "t", "cross"]
+    let kind: String
+    var running = true
+    @State private var on = false
+    var body: some View {
+        ZStack {
+            Sprite("wet_\(kind)_0")
+            Sprite("wet_\(kind)_1").opacity(on ? 1 : 0)
+                .animation(.easeInOut(duration: 0.8).repeatForever(autoreverses: true), value: on)
+            Sprite("wet_\(kind)_2").opacity(on ? 0.8 : 0)
+                .animation(.easeInOut(duration: 1.1).repeatForever(autoreverses: true).delay(0.3), value: on)
+            Sprite("wet_\(kind)_3").opacity(on ? 0.6 : 0)
+                .animation(.easeInOut(duration: 1.5).repeatForever(autoreverses: true).delay(0.6), value: on)
+        }
+        .onAppear { if running { on = true } }
+        .onChange(of: running) { r in if r { on = true } }
     }
 }
 

@@ -141,9 +141,10 @@ struct RootView: View {
                     .transition(.opacity)
             }
             if let t = router.toast {
+                // under the top bar, never over the Play button or the boosters
                 VStack {
+                    Toast(text: t).padding(.top, 118)
                     Spacer()
-                    Toast(text: t).padding(.bottom, 120)
                 }
                 .transition(.opacity)
                 .allowsHitTesting(false)

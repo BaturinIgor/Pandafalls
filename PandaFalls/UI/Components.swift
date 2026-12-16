@@ -15,21 +15,28 @@ struct CurrencyPill: View {
     var badge: String? = nil
 
     var body: some View {
+        // the pill art at its own 446:167 shape: icon centred in its round socket (x 0.168),
+        // value in the plank, a bigger copy of the art's own "+" on the right end
+        let h = width * 167 / 446
         ZStack(alignment: .leading) {
-            Sprite("pill_plus").frame(width: width, height: width * 0.27)
+            Sprite("pill_plus").frame(width: width, height: h)
             ZStack {
-                Sprite(icon).frame(width: width * 0.34, height: width * 0.34)
+                Sprite(icon).frame(width: width * 0.3, height: width * 0.3)
                 if let badge {
                     GameText(badge, size: width * 0.15, color: .white, outline: Theme.ink)
                         .frame(width: width * 0.3)
                 }
             }
-            .offset(x: -width * 0.04)
+            .frame(width: width * 0.3, height: h)
+            .offset(x: width * (0.168 - 0.15))
             GameText(value, size: width * 0.15, color: Theme.ink, outline: Theme.cream.opacity(0.9))
-                .frame(width: width * 0.52)
-                .offset(x: width * 0.28)
+                .frame(width: width * 0.44)
+                .offset(x: width * 0.34)
+            Sprite("pill_plus_btn")
+                .frame(width: h * 1.0, height: h * 1.0)
+                .offset(x: width * 0.9 - h * 0.5)
         }
-        .frame(width: width, height: width * 0.34)
+        .frame(width: width, height: h)
     }
 }
 

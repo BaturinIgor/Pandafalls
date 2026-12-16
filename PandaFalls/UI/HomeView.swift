@@ -13,6 +13,7 @@ struct HomeView: View {
     @State private var showGift = false
     @State private var showSettings = false
     @State private var showNotify = false
+    @State private var showGallery = false
     @State private var sparkle = 0
     @ObservedObject private var ads = Ads.shared
 
@@ -30,6 +31,8 @@ struct HomeView: View {
                         .padding(.top, 4)
                     IslandProgress(step: player.save.islandStep, total: Island.steps,
                                    width: min(280, w - Theme.margin * 2 - 70))
+                        .contentShape(Rectangle())
+                        .onTapGesture { Sound.shared.play(.tick); showGallery = true }
                     ZStack {
                         sideButtons(width: w - Theme.margin * 2)
                         buildBubble
@@ -53,6 +56,10 @@ struct HomeView: View {
                     Scrim().transition(.opacity)
                     SettingsPopup(close: { showSettings = false }).transition(.opacity)
                 }
+                if showGallery {
+                    Scrim().transition(.opacity)
+                    IslandGallery(close: { showGallery = false }).transition(.opacity)
+                }
                 if showNotify {
                     Scrim().transition(.opacity)
                     NotifyPopup(answer: { yes in
@@ -67,6 +74,7 @@ struct HomeView: View {
             .animation(.easeInOut(duration: 0.25), value: showGift)
             .animation(.easeInOut(duration: 0.25), value: showSettings)
             .animation(.easeInOut(duration: 0.25), value: showNotify)
+            .animation(.easeInOut(duration: 0.25), value: showGallery)
         }
         .onAppear {
             // the starter pack opens by itself once: after the first boss (level 10) or when lives run out
@@ -110,6 +118,11 @@ struct HomeView: View {
         return HStack(spacing: 8) {
             CurrencyPill(icon: Player.shared.unlimited ? "cur_heart_inf" : "cur_heart", value: livesText, width: pillW,
                          badge: Player.shared.unlimited ? nil : "\(lives)")
+                .onTapGesture {
+                    Sound.shared.play(.tick)
+                    if lives < Player.maxLives && !Player.shared.unlimited { Router.shared.openLives("lives_pill") }
+                    else { Router.shared.say(L("lives_full")) }
+                }
             CurrencyPill(icon: "cur_coin", value: fmt(player.save.coins), width: pillW)
                 .onTapGesture { Sound.shared.play(.tick); Router.shared.openShop("coins_pill") }
             CurrencyPill(icon: "cur_gem", value: fmt(player.save.gems), width: pillW)
@@ -138,12 +151,10 @@ struct HomeView: View {
                         .saturation(0.25).opacity(0.85)
                 }
                 .buttonStyle(PressStyle())
-                .bob(4, period: 2.0)
                 Button { Sound.shared.play(.tick); Router.shared.openOffer() } label: {
                     Sprite(player.save.starterBought ? "ic_shop" : "offer_cloud").frame(width: 84, height: 70)
                 }
                 .buttonStyle(PressStyle())
-                .bob(5, period: 2.6)
             }
         }
         .frame(width: width)
@@ -191,7 +202,15 @@ struct HomeView: View {
                 ZStack {
                     Sprite("build_bubble")
                     if cost != nil {
-                        Sprite(ghost(step)).padding(30).opacity(0.85)
+                        // what the stars will buy, in colour: the piece of this island's own picture
+                        if Art.image("build_\(player.save.island)_\(step + 1)") != nil {
+                            Sprite("build_\(player.save.island)_\(step + 1)")
+                                .clipShape(Circle())
+                                .frame(width: 92, height: 92)
+                                .offset(y: -3)
+                        } else {
+                            Sprite(ghost(step)).padding(30)
+                        }
                     } else {
                         Sprite("progress_chest").padding(30)
                     }
@@ -211,12 +230,11 @@ struct HomeView: View {
                 .frame(width: 150, height: 44)
             }
             .scaleEffect(buildPop ? 1.15 : 1)
-            .saturation(affordable ? 1 : 0.35)
+            .saturation(affordable ? 1 : 0.75)
             .id("bubble\(step)\(affordable)")
             .modifier(Pulse(amount: 0.06, active: affordable))
         }
         .buttonStyle(PressStyle())
-        .bob(6, period: 1.8)
         .frame(maxHeight: .infinity, alignment: .center)
     }
 
@@ -453,5 +471,68 @@ struct NotifyPopup: View {
             .padding(.vertical, 22)
         }
         .frame(width: 310, height: 440)
+    }
+}
+
+
+/// All islands, whole (Home crops the picture to fill the screen): finished ones as built,
+/// the current one as it is now, the next ones greyed (not hidden). Own arrows, fade between.
+struct IslandGallery: View {
+    let close: () -> Void
+    @ObservedObject private var player = Player.shared
+    @State private var shown = Player.shared.save.island
+
+    var body: some View {
+        GeometryReader { g in
+            let w = min(g.size.width - Theme.margin * 2, 420)
+            let h = min(g.size.height * 0.72, w * 1344 / 756)
+            let picW = h * 756 / 1344
+            VStack(spacing: 12) {
+                GameText(L("island_n", shown), size: 26, title: true)
+                ZStack(alignment: .topTrailing) {
+                    Sprite(image(shown))
+                        .frame(width: picW, height: h)
+                        .clipShape(RoundedRectangle(cornerRadius: 18))
+                        .saturation(shown > player.save.island ? 0 : 1)
+                        .opacity(shown > player.save.island ? 0.6 : 1)
+                        .id(shown)
+                        .transition(.opacity)
+                    Button(action: close) { Sprite("btn_close").frame(width: 48, height: 48) }
+                        .buttonStyle(PressStyle())
+                        .offset(x: 12, y: -12)
+                }
+                .frame(width: picW, height: h)
+                HStack(spacing: 18) {
+                    arrow(-1)
+                    GameText(status(shown), size: 16)
+                        .frame(width: max(120, w - 160))
+                    arrow(1)
+                }
+            }
+            .frame(width: g.size.width, height: g.size.height)
+            .animation(.easeInOut(duration: 0.25), value: shown)
+        }
+    }
+
+    private func image(_ i: Int) -> String {
+        if i < player.save.island { return Island.image(island: i, step: Island.steps) }
+        if i == player.save.island { return Island.image(island: i, step: player.save.islandStep) }
+        return Island.image(island: i, step: 0)
+    }
+
+    private func status(_ i: Int) -> String {
+        if i < player.save.island { return L("island_built") }
+        if i == player.save.island { return "\(player.save.islandStep)/\(Island.steps)" }
+        return L("island_locked")
+    }
+
+    private func arrow(_ d: Int) -> some View {
+        let ok = (1...Island.count).contains(shown + d)
+        return Button { if ok { Sound.shared.play(.tick); shown += d } } label: {
+            Sprite("btn_back").frame(width: 52, height: 52)
+                .scaleEffect(x: d > 0 ? -1 : 1, y: 1)
+                .saturation(ok ? 1 : 0).opacity(ok ? 1 : 0.5)
+        }
+        .buttonStyle(PressStyle())
     }
 }
