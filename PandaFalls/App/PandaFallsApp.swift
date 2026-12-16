@@ -43,6 +43,7 @@ struct PandaFallsApp: App {
 /// Which screen is on top. Screens change with a plain fade (lesson from Жуки: no slides, no system navigation).
 enum Screen: Equatable {
     case home
+    case map
     case level(Int)
 }
 
@@ -114,6 +115,9 @@ struct RootView: View {
             switch router.screen {
             case .home:
                 HomeView()
+                    .transition(.opacity)
+            case .map:
+                MapView()
                     .transition(.opacity)
             case .level(let n):
                 LevelScreen(level: n)

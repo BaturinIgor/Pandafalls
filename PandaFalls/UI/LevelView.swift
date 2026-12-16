@@ -42,6 +42,9 @@ struct LevelView: View {
     @State private var showLose = false
     @State private var showQuit = false
     @State private var showRestart = false
+    /// captured when the level opens (the save changes as soon as the level is won)
+    @State private var prevBest = Player.shared.save.best
+    @State private var replay = false
     /// first level with a new mechanic: a short popup explains it before the first move
     @State private var intro: String?
     /// win finale: moves left burn down one by one, each one a coin popping off the plaque
@@ -80,7 +83,8 @@ struct LevelView: View {
                     Scrim().transition(.opacity)
                     // confetti falls behind the popup, never over its text and buttons
                     ConfettiRain().allowsHitTesting(false).transition(.opacity)
-                    WinPopup(level: level, movesLeft: session.ownMovesLeft, total: session.def.moves, need: session.def.need) { next() }
+                    WinPopup(level: level, movesLeft: session.ownMovesLeft, total: session.def.moves, need: session.def.need,
+                             prevBest: prevBest[String(level)] ?? 0, replay: replay) { next() }
                         .transition(.opacity)
                 }
                 // win finale: a tap anywhere skips straight to the popup
@@ -129,6 +133,8 @@ struct LevelView: View {
             .animation(.easeInOut(duration: 0.25), value: intro)
         }
         .onAppear {
+            replay = Player.shared.isReplay(level)
+            prevBest = Player.shared.save.best
             Track.levelStart(level, moves: session.def.moves, lives: player.save.lives)
             if session.movesLeft > session.def.moves {
                 Track.log("safety_moves", ["level": level, "losses": player.save.lossCount])
@@ -281,8 +287,9 @@ struct LevelView: View {
         // Pay at once (safe if the app is killed on the popup); the popup only shows it.
         if !paidOut {
             paidOut = true
-            let coins = Player.winCoins(movesLeft: session.ownMovesLeft, level: level)
-            let stars = Player.winStars(movesLeft: session.ownMovesLeft, total: session.def.moves, need: session.def.need)
+            let coins = Player.winCoins(movesLeft: session.ownMovesLeft, level: level) / (replay ? 3 : 1)
+            let stars = Player.shared.starGain(level: level, stars: Player.winStars(movesLeft: session.ownMovesLeft,
+                                                    total: session.def.moves, need: session.def.need))
             Player.shared.endAttempt(won: true)
             Player.shared.win(level: level, movesLeft: session.ownMovesLeft, total: session.def.moves, need: session.def.need)
             if level <= 2 { Player.shared.update { $0.tutorialDone = true } }
@@ -378,7 +385,7 @@ struct LevelView: View {
     private func next() {
         Sound.shared.play(.tick)
         Ads.shared.askTrackingIfNeeded(level: level)
-        Router.shared.go(.home)
+        Router.shared.go(replay ? .map : .home)
     }
 }
 
@@ -562,15 +569,18 @@ struct WinPopup: View {
     let movesLeft: Int
     var total: Int = 10
     var need: Int = 0
+    /// replay from the map: best stars before this win (only stars above it are paid) and 1/3 coins
+    var prevBest: Int = 0
+    var replay = false
     let onNext: () -> Void
-    @State private var shown = 10
+    @State private var shown = 0
     @State private var appear = false
     /// gold stars popped so far (they land one by one)
     @State private var lit = 0
 
     var body: some View {
         let stars = Player.winStars(movesLeft: movesLeft, total: total, need: need)
-        let coinsTotal = Player.winCoins(movesLeft: movesLeft, level: level)
+        let coinsTotal = Player.winCoins(movesLeft: movesLeft, level: level) / (replay ? 3 : 1)
         VStack(spacing: 0) {
             ZStack {
                 Stretch("win_ribbon", cap: 0.3).frame(width: 320, height: 92)
@@ -603,7 +613,7 @@ struct WinPopup: View {
                     HStack(spacing: 22) {
                         HStack(spacing: 6) {
                             Sprite("cur_star").frame(width: 44, height: 44)
-                            GameText("+\(min(stars, lit))", size: 26)
+                            GameText("+\(max(0, min(stars, lit) - prevBest))", size: 26)
                         }
                         HStack(spacing: 6) {
                             Sprite("cur_coins").frame(width: 44, height: 44)

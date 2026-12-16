@@ -148,4 +148,16 @@ final class PlayerTests: XCTestCase {
     func testPlus5PriceLadder() {
         XCTAssertEqual((0..<5).map(Prices.plus5), [50, 90, 150, 210, 270])
     }
+
+    func testReplayPaysOnlyNewStars() {
+        let p = fresh()
+        p.win(level: 1, movesLeft: 1, total: 10)          // 1 star
+        let starsAfterFirst = p.save.stars
+        p.win(level: 1, movesLeft: 9, total: 10)          // replay: 3 stars -> +2
+        XCTAssertEqual(p.save.stars, starsAfterFirst + 2)
+        p.win(level: 1, movesLeft: 9, total: 10)          // again 3: nothing more
+        XCTAssertEqual(p.save.stars, starsAfterFirst + 2)
+        XCTAssertEqual(p.save.level, 2)
+        XCTAssertEqual(p.save.best["1"], 3)
+    }
 }

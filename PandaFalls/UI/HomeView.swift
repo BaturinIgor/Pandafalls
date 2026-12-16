@@ -277,16 +277,17 @@ struct HomeView: View {
 
     private func bottomBar(width: CGFloat) -> some View {
         let items: [(String, String)] = [("ic_shop", "shop"), ("ic_friends", "friends"), ("ic_home", "island"),
-                                         ("ic_podium", "rating"), ("ic_scroll", "album")]
+                                         ("progress_island", "map"), ("ic_scroll", "album")]
         let cell = min(68, (width - 24) / 5)
         return ZStack {
             Stretch("panel_plank", cap: 0.25)
             HStack(spacing: 0) {
                 ForEach(items, id: \.0) { item in
                     let selected = item.1 == "island"
-                    let live = selected || item.1 == "shop"
+                    let live = selected || item.1 == "shop" || item.1 == "map"
                     Button {
                         if item.1 == "shop" { Router.shared.openShop("tab") }
+                        else if item.1 == "map" { Sound.shared.play(.tick); Router.shared.go(.map) }
                         else if !selected { Router.shared.soon(item.1) }
                     } label: {
                         VStack(spacing: 0) {

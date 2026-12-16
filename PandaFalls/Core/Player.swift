@@ -39,6 +39,8 @@ struct PlayerSave: Codable, Equatable {
     /// Unlimited lives until this moment (starter pack, gem refill).
     var unlimitedUntil: Date = .distantPast
     var notifyAsked = false
+    /// Best stars per finished level ("12": 3). Replays pay only the stars above the best.
+    var best: [String: Int] = [:]
 
     init() {}
     // Tolerant decoding: fields added later keep their defaults on old saves.
@@ -71,6 +73,9 @@ struct PlayerSave: Codable, Equatable {
         lossCount = (try? c.decode(Int.self, forKey: .lossCount)) ?? z.lossCount
         unlimitedUntil = (try? c.decode(Date.self, forKey: .unlimitedUntil)) ?? z.unlimitedUntil
         notifyAsked = (try? c.decode(Bool.self, forKey: .notifyAsked)) ?? z.notifyAsked
+        best = (try? c.decode([String: Int].self, forKey: .best)) ?? [:]
+        // saves from before the map: finished levels count as 2 stars (no free star farming)
+        if best.isEmpty && level > 1 { for l in 1..<level { best[String(l)] = 2 } }
     }
 }
 
@@ -249,12 +254,20 @@ final class Player: ObservableObject {
         return f >= 0.5 ? 3 : (f >= 0.2 ? 2 : 1)
     }
 
+    /// Stars this win adds to the wallet: only what beats the level's best (replays from the map).
+    func starGain(level: Int, stars: Int) -> Int { max(0, stars - (save.best[String(level)] ?? 0)) }
+    /// Replays pay a third of the coins.
+    func isReplay(_ level: Int) -> Bool { level < save.level }
+
     func win(level: Int, movesLeft: Int, total: Int = 10, need: Int = 0) {
         let stars = Self.winStars(movesLeft: movesLeft, total: total, need: need)
+        let gain = starGain(level: level, stars: stars)
+        let replay = isReplay(level)
         update { s in
             if level == s.level { s.level += 1 }
-            s.stars += stars
-            s.coins += Self.winCoins(movesLeft: movesLeft, level: level)
+            s.stars += gain
+            s.best[String(level)] = max(s.best[String(level)] ?? 0, stars)
+            s.coins += Self.winCoins(movesLeft: movesLeft, level: level) / (replay ? 3 : 1)
         }
     }
 
