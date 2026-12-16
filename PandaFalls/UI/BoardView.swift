@@ -78,8 +78,13 @@ struct TileView: View {
         let filled = session.flow.filled.contains(cell)
         let delay = Double(session.flow.order[cell] ?? 0) * 0.05
         let spin = session.spins[cell.y * session.board.w + cell.x]
+        let golden = LevelKind.of(session.def.id) == .golden
 
         ZStack {
+            switch t.kind {
+            case .spring, .pond, .garden, .rock: Sprite("floor_plain")
+            default: EmptyView()
+            }
             switch t.kind {
             case .spring:
                 SourceSprite()
@@ -99,17 +104,16 @@ struct TileView: View {
                 Sprite("goal_rock").padding(6)
             default:
                 ZStack {
+                    // one seamless paved floor: each tile is a whole Gemini floor square with its channel
                     Sprite("ch_dry_" + art(t.kind))
-                    Group {
-                        if LevelKind.of(session.def.id) != .golden, FlowSprite.kinds.contains(art(t.kind)) {
-                            // the water keeps moving: Gemini flow frames, slowly cross-faded (no jumps)
-                            FlowSprite(kind: art(t.kind), running: wet)
-                        } else {
-                            Sprite((LevelKind.of(session.def.id) == .golden && t.kind != .gateOpen ? "ch_gold_" : "ch_wet_") + art(t.kind))
-                        }
+                    Sprite((golden ? "ch_gold_" : "ch_wet_") + art(t.kind))
+                        .opacity(wet ? 1 : 0)
+                        .animation(.easeOut(duration: 0.18).delay(wet ? delay : 0), value: wet)
+                    if wet {
+                        // a soft glint runs along the wet path, cell after cell (no jumps)
+                        WaterGlint(name: (golden ? "ch_goldwater_" : "ch_water_") + art(t.kind),
+                                   delay: delay * 2.4)
                     }
-                    .opacity(wet ? 1 : 0)
-                    .animation(.easeOut(duration: 0.18).delay(wet ? delay : 0), value: wet)
                 }
                 .rotationEffect(.degrees(Double(spin) * 90))
                 .animation(.easeInOut(duration: 0.22), value: spin)
@@ -300,5 +304,19 @@ struct EdgeFall: View {
             withAnimation(.easeIn(duration: 0.7).delay(0.25)) { reveal = 1 }
             withAnimation(.easeIn(duration: 1.6).delay(0.6)) { slide = 0.999 }
         }
+    }
+}
+
+/// The water-only layer of a wet tile, brightened, fading in and out slowly. Each cell starts
+/// a little later along the flow order, so a gentle glint travels down the whole channel.
+struct WaterGlint: View {
+    let name: String
+    let delay: Double
+    @State private var on = false
+    var body: some View {
+        Sprite(name)
+            .opacity(on ? 0.55 : 0)
+            .animation(.easeInOut(duration: 1.3).repeatForever(autoreverses: true).delay(delay), value: on)
+            .onAppear { on = true }
     }
 }
