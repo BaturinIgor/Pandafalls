@@ -24,12 +24,12 @@ struct BoardView: View {
 
     var body: some View {
         let b = session.board
-        // The tiles are the game: they take the full width (8 pt from the screen edges) or the full
+        // The tiles are the game: they take the full width (16 pt margins) or the full
         // free height. The island art is then stretched so its plaza hugs the grid exactly (no empty
         // stone around the tiles); its grass and rock spill under the bars and off the screen sides.
         let art = BoardArt.name(b.w, b.h)
         let inner = BoardArt.inner(art)
-        let tile = floor(min((size.width - 16) / CGFloat(b.w), (size.height - 8) / CGFloat(b.h)))
+        let tile = floor(min((size.width - 2 * Theme.margin) / CGFloat(b.w), (size.height - 8) / CGFloat(b.h)))
         let gridW = tile * CGFloat(b.w), gridH = tile * CGFloat(b.h)
         let pad = tile * 0.08
         let islandW = (gridW + pad * 2) / inner.width, islandH = (gridH + pad * 2) / inner.height
@@ -37,11 +37,6 @@ struct BoardView: View {
         let plazaDY = (inner.midY - 0.5) * islandH
 
         ZStack {
-            // win: the island overflows and a waterfall pours off its underside (behind the island)
-            if session.state == .won {
-                EdgeFall(width: islandW * 0.2, gold: LevelKind.of(session.def.id) == .golden)
-                    .offset(x: -plazaDX, y: -plazaDY + islandH * 0.40)
-            }
             Sprite(art, stretch: true).frame(width: islandW, height: islandH)
                 .offset(x: -plazaDX, y: -plazaDY)
                 .allowsHitTesting(false)
@@ -51,6 +46,14 @@ struct BoardView: View {
                 .allowsHitTesting(false)
             grid(tile: tile)
                 .frame(width: gridW, height: gridH)
+            // win: the plaza overflows and a waterfall pours over its lower edge, in view
+            // (the stretched island's own underside is hidden under the booster shelf)
+            if session.state == .won {
+                let fw = min(gridW * 0.26, 120)
+                EdgeFall(width: fw, gold: LevelKind.of(session.def.id) == .golden)
+                    .offset(y: gridH / 2 + fw * 512 / 297 / 2 - tile * 0.3)
+                    .allowsHitTesting(false)
+            }
         }
         .frame(width: size.width, height: size.height)
     }
@@ -114,7 +117,14 @@ struct TileView: View {
             case .hive:
                 HiveSprite(rotation: t.rotation, size: size)
             case .honeyPot:
-                Sprite("ov_pond_dry")
+                // an empty honey pot must not look like an empty pond: own art when Igor's arrives,
+                // until then the pond bowl carries the honey-pot goal icon
+                if Art.image("ov_honeypot_dry") != nil {
+                    Sprite("ov_honeypot_dry")
+                } else {
+                    Sprite("ov_pond_dry")
+                    Sprite("goal_honey").padding(size * 0.22).opacity(filled ? 0 : 0.9)
+                }
                 Sprite("ov_pond_honey").opacity(filled ? 1 : 0)
                     .scaleEffect(filled ? 1 : 0.6)
                     .animation(.easeOut(duration: 0.5).delay(delay), value: filled)

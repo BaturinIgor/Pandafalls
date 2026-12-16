@@ -99,7 +99,7 @@ struct ExpeditionView: View {
                     } else {
                         ZStack {
                             Stretch("panel_parchment", cap: 0.3)
-                            Sprite("prize_fountain").padding(10)
+                            Sprite(prizeArt).padding(10)
                         }
                     }
                 }
@@ -114,7 +114,7 @@ struct ExpeditionView: View {
             .frame(width: width, height: h)
             .id(i)
             .transition(.opacity)
-            GameText(i < 4 ? title(i) : L("exp_ch5"), size: 16)
+            GameText(i < 4 ? title(i) : L(player.save.fountain ? "exp_ch5_again" : "exp_ch5"), size: 16)
                 .frame(width: width)
                 .lineLimit(1).minimumScaleFactor(0.8)
         }
@@ -135,7 +135,7 @@ struct ExpeditionView: View {
                     .frame(width: max(30, (bw - 8) * p))
                     .padding(.leading, 4)
                     .animation(.easeOut(duration: 0.6), value: p)
-                GameText("\(s.expShells) / \(goal)", size: 16)
+                GameText("\(min(s.expShells, goal)) / \(goal)", size: 16)
                     .frame(width: bw)
             }
             .frame(width: bw, height: 36)
@@ -155,7 +155,7 @@ struct ExpeditionView: View {
                                 if i < 4 {
                                     Backdrop("exp_chapter_\(i + 1)")
                                 } else {
-                                    ZStack { Color(red: 0.98, green: 0.92, blue: 0.78); Sprite("prize_fountain").padding(4) }
+                                    ZStack { Color(red: 0.98, green: 0.92, blue: 0.78); Sprite(prizeArt).padding(4) }
                                 }
                             }
                             .frame(width: 54, height: 54)
@@ -188,7 +188,7 @@ struct ExpeditionView: View {
                     if r.coins > 0 { reward("cur_coins", r.coins) }
                     if r.gems > 0 { reward("cur_gems", r.gems) }
                     if let b = r.booster { reward(Self.boosterArt[b] ?? "cur_gift", 1) }
-                    if s.expClaimed == Expedition.goals(s).count - 1 { Sprite("prize_fountain").frame(width: 40, height: 40) }
+                    if s.expClaimed == Expedition.goals(s).count - 1 { Sprite(prizeArt).frame(width: 40, height: 40) }
                 }
                 ArtButton(art: "btn_gold", title: L("exp_claim"), width: min(260, width), height: 76) {
                     // one tap = one chapter: a fast double tap must not open the next one unseen
@@ -209,7 +209,8 @@ struct ExpeditionView: View {
         } else if s.expClaimed >= Expedition.goals(s).count {
             GameText(L("exp_done"), size: 22, title: true)
         } else if !Expedition.active(s) {
-            GameText(L("exp_next", left(s, to: Expedition.nextStart(s))), size: 18)
+            // switched off in Remote Config: no fake countdown to a season that will not start
+            GameText(Expedition.enabled ? L("exp_next", left(s, to: Expedition.nextStart(s))) : L("exp_soon"), size: 18)
                 .frame(width: width)
                 .multilineTextAlignment(.center)
         } else {
@@ -219,6 +220,9 @@ struct ExpeditionView: View {
             }
         }
     }
+
+    /// the fountain is the grand prize once; later seasons give a chest of gems instead
+    private var prizeArt: String { player.save.fountain ? "goal_chest" : "prize_fountain" }
 
     private func reward(_ icon: String, _ n: Int) -> some View {
         HStack(spacing: 3) {

@@ -96,7 +96,9 @@ def main():
             r[s] = sum(1 for ok, _ in res if ok) / N
             r[s + "_left"] = statistics.mean(m for ok, m in res if ok) if any(ok for ok, _ in res) else 0
         rows.append(r)
-    out = ["# Bot playtest (200 runs per level per skill)", "",
+    import hashlib
+    digest = hashlib.sha1(open(os.path.join(ROOT, "PandaFalls/Resources/levels.json"), "rb").read()).hexdigest()[:12]
+    out = ["# Bot playtest (200 runs per level per skill)", "", f"levels.json sha1: {digest}", "",
            "| lvl | size | moves | need | novice | average | strong | avg moves left (avg bot) |", "|---|---|---|---|---|---|---|---|"]
     for r in rows:
         out.append(f'| {r["id"]} | {r["size"]} | {r["moves"]} | {r["need"]} | {r["novice"]:.0%} | {r["average"]:.0%} | {r["strong"]:.0%} | {r["average_left"]:.1f} |')
@@ -104,7 +106,7 @@ def main():
     easy = [r["id"] for r in rows if r["id"] > 10 and r["average"] > 0.97]
     out += ["", f"Average-player win rate overall: {statistics.mean(r['average'] for r in rows):.0%}",
             f"Hard spikes (average < 35%): {spikes}", f"Too easy after level 10 (average > 97%): {easy}",
-            "", "Economy: 1-3 stars per win (by slack left), island = 51 stars (costs 2,4,5,6,7,8,9,10); 5 islands = 255 stars."]
+            "", "Economy: 1-3 stars per win (by slack left), island = 51 stars (costs 2,4,5,6,7,8,9,10); 5 islands = 255 stars, then a star chest every 30 stars."]
     open(os.path.join(ROOT, "reports/bot_playtest.md"), "w").write("\n".join(out) + "\n")
     print("\n".join(out[-5:]))
 
@@ -113,7 +115,8 @@ def target(n):
     """Average-bot win-rate target: gentle start, then a saw-tooth (every 5th level harder, every 10th a boss)."""
     if n <= 5: return 0.95
     if n <= 15: return 0.85
-    base = 0.80 if n <= 30 else (0.72 if n <= 60 else 0.65)
+    if n in (121, 122, 141, 142): return 0.88   # first levels of a new mechanic teach, they don't test
+    base = 0.80 if n <= 30 else (0.72 if n <= 60 else 0.70)
     if n % 10 == 0: return base - 0.20
     if n % 5 == 0: return base - 0.12
     if n % 5 == 1: return base + 0.12   # breather right after a hard one
@@ -137,6 +140,8 @@ def calibrate():
             else: lo = mid + 1
         lv["moves"] = max(lo, lv["need"] + 2)
     json.dump(data, open(path, "w"), separators=(",", ":"))
+    global L
+    L = data["levels"]   # the report must show the levels as they are now
     print("calibrated", len(data["levels"]))
 
 if __name__ == "__main__" and os.environ.get("CALIBRATE"):

@@ -60,8 +60,9 @@ struct HomeView: View {
                 }
                 .frame(width: w)
                 .frame(maxWidth: .infinity)
-                .opacity(cinema == nil ? 1 : 0)
-                .allowsHitTesting(cinema == nil)
+                // the gallery is a full view of the islands: the interface steps aside for it
+                .opacity(cinema == nil && !showGallery ? 1 : 0)
+                .allowsHitTesting(cinema == nil && !showGallery)
 
                 BuildBurst(trigger: sparkle)
                     .allowsHitTesting(false)
@@ -187,15 +188,21 @@ struct HomeView: View {
         let step = player.save.islandStep
         let cost = Player.shared.nextStepCost
         let lastDone = cost == nil && player.save.island >= Island.count
-        let affordable = cost.map { player.save.stars >= $0 } ?? !lastDone
+        let affordable = cost.map { player.save.stars >= $0 } ?? (lastDone ? player.save.stars >= Player.starChestCost : true)
         return Button {
             if cost == nil {
                 if player.save.island < Island.count {
                     Track.islandDone(player.save.island)
                     withAnimation(.easeInOut(duration: 0.6)) { Player.shared.nextIsland() }
                     Cloud.shared.push(force: true)
+                } else if let r = Player.shared.openStarChest() {
+                    Haptic.win(); Sound.shared.play(.win); sparkle += 1
+                    var parts = [L("got_coins", r.coins), L("got_gems", r.gems)]
+                    if let b = r.booster { parts.append(L(b == "compass" ? "hint" : b)) }
+                    Router.shared.say("+ " + parts.joined(separator: ", "))
+                    Cloud.shared.push(force: true)
                 } else {
-                    Router.shared.say(L("island_done"))
+                    Router.shared.say(L("need_stars", Player.starChestCost - player.save.stars))
                 }
                 return
             }
@@ -242,7 +249,13 @@ struct HomeView: View {
                             Sprite("cur_star").frame(width: 26, height: 26)
                             GameText(player.save.stars >= c ? L("build") + " \(c)" : "\(player.save.stars)/\(c)", size: 17)
                         } else {
-                            GameText(player.save.island < Island.count ? L("next_island") : L("island_done"), size: 15)
+                            if lastDone {
+                                Sprite("cur_star").frame(width: 26, height: 26)
+                                GameText(player.save.stars >= Player.starChestCost ? L("open_chest") + " \(Player.starChestCost)"
+                                                                                    : "\(player.save.stars)/\(Player.starChestCost)", size: 17)
+                            } else {
+                                GameText(L("next_island"), size: 15)
+                            }
                         }
                     }
                 }

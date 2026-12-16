@@ -104,7 +104,12 @@ struct IslandBackdrop: View {
 
     var body: some View {
         ZStack {
-            Backdrop(name).blur(radius: 24).scaleEffect(1.1)
+            // a small pre-blurred copy (tools/blur_islands.py): no live full-screen blur on the phone
+            if Art.image(name + "_blur") != nil {
+                Backdrop(name + "_blur")
+            } else {
+                Backdrop(name).blur(radius: 24).scaleEffect(1.1)
+            }
             if let i = Art.image(name) {
                 Image(uiImage: i).resizable().scaledToFit()
                     .mask(LinearGradient(stops: [.init(color: .clear, location: 0), .init(color: .black, location: 0.06),

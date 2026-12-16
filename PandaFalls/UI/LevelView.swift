@@ -269,6 +269,7 @@ struct LevelView: View {
     }
 
     private var plaqueText: String {
+        if mixShown { return L("honey_mixed") }
         if leakShown { return L("leak_plaque") }
         if tutorial { return L(level == 1 ? "tap_to_turn" : "lead_water") }
         switch LevelKind.of(level) {
@@ -277,12 +278,16 @@ struct LevelView: View {
         case .normal: return L("level_n", level)
         }
     }
+    /// honey and water met, or a goal got the wrong liquid
+    private var mixShown: Bool {
+        session.state == .playing && (!session.flow.mixed.isEmpty || !session.flow.spoiled.isEmpty)
+    }
     /// the leak warning only after the player's first move (some levels start with water in a leak)
     private var leakShown: Bool {
         !session.flow.leaking.isEmpty && session.state == .playing && session.movesLeft < session.movesGranted
     }
     private var plaqueIcon: String? {
-        if leakShown { return nil }
+        if leakShown || mixShown { return nil }
         switch LevelKind.of(level) {
         case .boss: return tutorial ? nil : "node_boss"
         case .golden: return tutorial ? nil : "cur_coins"
@@ -633,7 +638,7 @@ struct WinPopup: View {
                                 Sprite("cur_star").frame(width: 44, height: 44)
                                 GameText("+\(max(0, min(stars, lit) - prevBest))", size: 26)
                             }
-                            GameText(L("rw_stars"), size: 12)
+                            GameText(L(Player.shared.allIslandsDone ? "rw_stars_chest" : "rw_stars"), size: 12)
                         }
                         VStack(spacing: 0) {
                             HStack(spacing: 6) {

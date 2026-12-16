@@ -146,7 +146,7 @@ enum Prices {
 enum Island {
     static let count = 5
     static let steps = 8
-    /// ~51 stars an island: about 25 levels at ~2 stars a level, so 5 islands span the 120 levels
+    /// ~51 stars an island: about 25 levels at ~2 stars a level; after the 5th island, star chests (Player.openStarChest)
     static let costs = [2, 4, 5, 6, 7, 8, 9, 10]
 
     static func image(island: Int, step: Int) -> String {
@@ -383,6 +383,27 @@ final class Player: ObservableObject {
             if s.islandStep >= Island.steps { s.gems += Prices.islandGems }
         }
         return true
+    }
+
+    /// After the last island the stars keep a purpose: every 30 stars open a star chest.
+    static let starChestCost = 30
+    var allIslandsDone: Bool { nextStepCost == nil && save.island >= Island.count }
+
+    /// Opens a star chest: coins, a few gems and sometimes a booster. Returns what it gave.
+    func openStarChest() -> Expedition.Reward? {
+        guard allIslandsDone, save.stars >= Self.starChestCost else { return nil }
+        var rng = SystemRandomNumberGenerator()
+        let coins = [150, 200, 250, 300, 400].randomElement(using: &rng)!
+        let gems = [5, 8, 10, 15, 20].randomElement(using: &rng)!
+        let booster: String? = Int.random(in: 0..<3, using: &rng) == 0 ? ["compass", "turn", "hammer"].randomElement(using: &rng) : nil
+        update { s in
+            s.stars -= Self.starChestCost
+            s.coins += coins
+            s.gems += gems
+            if let b = booster { s.boosters[b, default: 0] += 1 }
+        }
+        Track.log("star_chest", ["coins": coins, "gems": gems, "booster": booster ?? ""])
+        return Expedition.Reward(coins: coins, gems: gems, booster: booster)
     }
 
     func nextIsland() {

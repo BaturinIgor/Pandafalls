@@ -8,6 +8,13 @@ final class LevelsTests: XCTestCase {
     }
 
     /// Every level: the start is not solved, the stored solution solves it, and it fits in the moves.
+    /// The goal bar art has three sockets: no level may ask for more than three kinds of goal.
+    func testAtMostThreeGoalKinds() {
+        for def in LevelStore.shared.levels {
+            XCTAssertLessThanOrEqual(def.goals.count, 3, "level \(def.id)")
+        }
+    }
+
     func testEveryLevelIsSolvable() {
         for def in LevelStore.shared.levels {
             var b = def.board
@@ -212,6 +219,18 @@ final class PlayerTests: XCTestCase {
         let gems = p.save.gems
         for _ in 0..<5 { _ = p.claimChapter() }
         XCTAssertEqual(p.save.gems, gems + 110 + 100)
+    }
+
+    func testStarChestOnlyAfterAllIslands() {
+        let p = fresh()
+        p.update { $0.stars = 100 }
+        XCTAssertNil(p.openStarChest(), "islands still to build")
+        p.update { $0.island = Island.count; $0.islandStep = Island.steps; $0.stars = 45 }
+        let coins = p.save.coins
+        XCTAssertNotNil(p.openStarChest())
+        XCTAssertEqual(p.save.stars, 15)
+        XCTAssertGreaterThan(p.save.coins, coins)
+        XCTAssertNil(p.openStarChest(), "not enough stars left")
     }
 
     func testRemoteValuesAreClamped() {
