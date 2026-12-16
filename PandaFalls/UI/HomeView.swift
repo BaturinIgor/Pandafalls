@@ -72,7 +72,7 @@ struct HomeView: View {
     private func sideButtons(width: CGFloat) -> some View {
         HStack(alignment: .top) {
             VStack(spacing: 14) {
-                RoundButton(icon: "ic_calendar", caption: L("soon"), size: 58, dot: true) { Router.shared.soon("daily") }
+                RoundButton(icon: "ic_calendar", caption: L("daily"), size: 58, dot: true) { Router.shared.soon("daily") }
                 RoundButton(icon: "cur_trophy", caption: L("rating"), size: 58) { Router.shared.soon("rating") }
             }
             Spacer(minLength: 0)

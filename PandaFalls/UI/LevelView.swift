@@ -97,7 +97,8 @@ struct LevelView: View {
     // MARK: top bar: back, goals, moves
 
     private func topBar(width: CGFloat) -> some View {
-        let h: CGFloat = 76
+        // goal bar (2.79 : 1) + moves plaque (1.15 : 1) + back button must fit in the width
+        let h: CGFloat = min(80, floor((width - 52 - 16) / (2.79 + 1.15)))
         return HStack(spacing: 8) {
             Button {
                 if session.movesLeft < session.def.moves && session.state == .playing {
@@ -110,8 +111,9 @@ struct LevelView: View {
             }
             .buttonStyle(PressStyle())
 
+            Spacer(minLength: 0)
             GoalBar(session: session, height: h)
-                .frame(maxWidth: .infinity)
+            Spacer(minLength: 0)
 
             MovesPlaque(moves: session.movesLeft, height: h)
         }
@@ -173,41 +175,45 @@ extension LevelDef {
                                 tiles: ["R R R", "R R R", "R R R"], sol: ["0 0 0", "0 0 0", "0 0 0"])
 }
 
-/// Goal: wooden bar with one socket per goal kind, icon + how many are left, a check when done.
+/// Goal: the wooden bar has three round sockets in the art. Goals sit in them (centre first,
+/// then left, right); each shows how many are left, or a check when done.
 struct GoalBar: View {
     @ObservedObject var session: GameSession
     let height: CGFloat
+    /// socket centres (x as a fraction of the bar width) and their size (fraction of the bar height)
+    private static let sockets: [(x: CGFloat, d: CGFloat)] = [(0.5, 0.66), (0.183, 0.5), (0.817, 0.5)]
 
     var body: some View {
-        let goals = session.goalsLeft
+        let goals = Array(session.goalsLeft.prefix(3))
+        let w = height * 2.79
         ZStack {
-            Stretch("goal_bar", cap: 0.3)
-            HStack(spacing: 6) {
-                ForEach(Array(goals.enumerated()), id: \.offset) { _, g in
-                    let done = g.1 == 0
-                    ZStack {
-                        Sprite(done ? "goal_socket_done" : "goal_socket")
-                        Sprite(icon(g.0)).padding(height * 0.14)
-                            .scaleEffect(done ? 0.9 : 1)
-                        if done {
-                            Sprite("ic_check").frame(width: height * 0.34, height: height * 0.34)
-                                .offset(x: height * 0.22, y: height * 0.2)
-                                .transition(.scale.combined(with: .opacity))
-                        } else {
-                            ZStack {
-                                Sprite("count_badge")
-                                GameText("\(g.1)", size: height * 0.2)
-                            }
-                            .frame(width: height * 0.36, height: height * 0.36)
-                            .offset(x: height * 0.22, y: height * 0.2)
+            Sprite("goal_bar")
+            ForEach(Array(goals.enumerated()), id: \.offset) { i, g in
+                let sock = Self.sockets[i]
+                let d = height * sock.d
+                let done = g.1 == 0
+                ZStack {
+                    Sprite(icon(g.0)).frame(width: d * 0.86, height: d * 0.86)
+                        .saturation(done ? 0.6 : 1)
+                    if done {
+                        Sprite("ic_check").frame(width: d * 0.5, height: d * 0.5)
+                            .offset(x: d * 0.36, y: d * 0.32)
+                            .transition(.scale.combined(with: .opacity))
+                    } else {
+                        ZStack {
+                            Sprite("count_badge")
+                            GameText("\(g.1)", size: max(12, d * 0.26))
                         }
+                        .frame(width: d * 0.48, height: d * 0.48)
+                        .offset(x: d * 0.36, y: d * 0.32)
                     }
-                    .frame(width: height * 0.78, height: height * 0.78)
-                    .animation(.spring(response: 0.4, dampingFraction: 0.5), value: done)
                 }
+                .frame(width: d, height: d)
+                .position(x: w * sock.x, y: height / 2)
+                .animation(.spring(response: 0.4, dampingFraction: 0.5), value: done)
             }
         }
-        .frame(height: height)
+        .frame(width: w, height: height)
     }
 
     private func icon(_ k: TileKind) -> String {
@@ -326,10 +332,9 @@ struct WinPopup: View {
                         }
                     }
                     if movesLeft > 0 {
-                        HStack(spacing: 4) {
-                            ForEach(0..<min(movesLeft, 4), id: \.self) { i in
-                                Sprite("cascade_\(i % 4)").frame(width: 30, height: 30)
-                            }
+                        HStack(spacing: 6) {
+                            CascadeSprite().frame(width: 34, height: 44)
+                            GameText(L("moves_to_coins", movesLeft), size: 15)
                         }
                         .opacity(appear ? 1 : 0)
                     }
@@ -393,5 +398,19 @@ struct LosePopup: View {
             .frame(width: 320, height: 500)
             .offset(y: -30)
         }
+    }
+}
+
+/// Leftover moves turning into coins: the 4 Gemini frames played in a loop.
+struct CascadeSprite: View {
+    @State private var f = 0
+    var body: some View {
+        Sprite("cascade_\(f)")
+            .task {
+                while !Task.isCancelled {
+                    try? await Task.sleep(nanoseconds: 160_000_000)
+                    f = (f + 1) % 4
+                }
+            }
     }
 }
