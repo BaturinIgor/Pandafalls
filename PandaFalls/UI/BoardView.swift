@@ -88,7 +88,6 @@ struct TileView: View {
         let spin = session.spins[cell.y * session.board.w + cell.x]
         let golden = LevelKind.of(session.def.id) == .golden
         let honey = session.flow.honey.contains(cell)
-        let gold = golden || honey
 
         ZStack {
             switch t.kind {
@@ -128,12 +127,12 @@ struct TileView: View {
                 ZStack {
                     // the channel alone (transparent around it) on the shared floor
                     Sprite("ch_dry_" + art(t.kind))
-                    Sprite((gold ? "ch_gold_" : "ch_wet_") + art(t.kind))
+                    Sprite((honey ? "ch_honey_" : golden ? "ch_gold_" : "ch_wet_") + art(t.kind))
                         .opacity(wet ? 1 : 0)
                         .animation(.easeOut(duration: 0.18).delay(wet ? delay : 0), value: wet)
                     if wet {
                         // a soft glint runs along the wet path, cell after cell (no jumps)
-                        WaterGlint(name: (gold ? "ch_goldwater_" : "ch_water_") + art(t.kind),
+                        WaterGlint(name: (honey ? "ch_honeywater_" : golden ? "ch_goldwater_" : "ch_water_") + art(t.kind),
                                    delay: delay * 2.4)
                     }
                 }

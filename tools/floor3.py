@@ -69,6 +69,14 @@ def gold(w):
     o = w.copy(); o[..., :3] = rgb * (1 - m[..., None]) + g * m[..., None]
     return o
 
+def honey(w):
+    # deeper amber than the golden-level water: honey must not read as gold water
+    rgb = w[..., :3]; m = np.clip(((rgb[..., 2] - rgb[..., 0]) - 10) / 40, 0, 1)
+    lum = (0.3 * rgb[..., 0] + 0.59 * rgb[..., 1] + 0.11 * rgb[..., 2]) / 255
+    g = np.clip(np.stack([255 * (0.62 + 0.42 * lum), 150 * (0.32 + 0.85 * lum), 30 * (0.2 + 1.0 * lum)], 2), 0, 255)
+    o = w.copy(); o[..., :3] = rgb * (1 - m[..., None]) + g * m[..., None]
+    return o
+
 def save(arr, name):
     Image.fromarray(arr.astype(np.uint8), "RGBA").resize((SIZE, SIZE), Image.LANCZOS).save(os.path.join(out, name))
 
@@ -91,9 +99,10 @@ for k, opens in OPEN.items():
         save(w, f"ch_{kind}_{k}.png")
         if kind == "wet":
             g = gold(w); save(g, f"ch_gold_{k}.png")
-            for name, img in (("water", w), ("goldwater", g)):
+            h = honey(w); save(h, f"ch_honey_{k}.png")
+            for name, img in (("water", w), ("goldwater", g), ("honeywater", h)):
                 rgb = img[..., :3]
-                m = np.clip(((rgb[..., 0] - rgb[..., 2]) - 120) / 50, 0, 1) if name == "goldwater" else np.clip(((rgb[..., 2] - rgb[..., 0]) - 10) / 40, 0, 1)
+                m = np.clip(((rgb[..., 0] - rgb[..., 2]) - 120) / 50, 0, 1) if name in ("goldwater", "honeywater") else np.clip(((rgb[..., 2] - rgb[..., 0]) - 10) / 40, 0, 1)
                 m = m * img[..., 3] / 255
                 save(np.dstack([np.clip(rgb + 40, 0, 255), m * 255]), f"ch_{name}_{k}.png")
 Image.open(os.path.join(src, "floor.png")).convert("RGB").resize((512, 512), Image.LANCZOS).save(os.path.join(out, "floor_paving.png"))
