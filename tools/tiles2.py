@@ -45,12 +45,17 @@ for k in KINDS:
     wet = square(os.path.join(src, f"t2_wet_{k}.png"))
     dry.save(os.path.join(out, f"ch_dry_{k}.png"))
     wet.save(os.path.join(out, f"ch_wet_{k}.png"))
-    g = gold(dry, wet)
+    gp = os.path.join(src, f"t2_gold_{k}.png")
+    g = square(gp) if os.path.exists(gp) else gold(dry, wet)   # Igor's Gemini gold tiles win
     g.save(os.path.join(out, f"ch_gold_{k}.png"))
     # water-only layers (alpha = where the water is): a soft glint travels along the path in code
     for name, img in (("water", wet), ("goldwater", g)):
         d = np.array(dry).astype(float); w = np.array(img).astype(float)
-        m = np.clip((np.abs(w - d).sum(2) - 40) / 60, 0, 1)
+        # by colour only (Gemini shifts the stones a little between dry and wet versions)
+        if name == "goldwater":
+            m = np.clip(((w[:, :, 0] - w[:, :, 2]) - 120) / 50, 0, 1)
+        else:
+            m = np.clip(((w[:, :, 2] - w[:, :, 0]) - 10) / 40, 0, 1)
         rgba = np.dstack([np.clip(w * 1.0 + 40, 0, 255), (m * 255)]).astype(np.uint8)
         Image.fromarray(rgba, "RGBA").save(os.path.join(out, f"ch_{name}_{k}.png"))
 
