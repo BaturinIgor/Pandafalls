@@ -537,7 +537,7 @@ struct WinPopup: View {
             try? await Task.sleep(nanoseconds: 400_000_000)
             for i in 1...stars where !Task.isCancelled {
                 withAnimation(.spring(response: 0.35, dampingFraction: 0.5)) { lit = i }
-                Sound.shared.play(.sparkle, volume: 0.6 + 0.15 * Double(i))
+                Sound.shared.play(.sparkle, volume: 0.6 + 0.15 * Float(i))
                 Haptic.thud()
                 try? await Task.sleep(nanoseconds: 320_000_000)
             }
