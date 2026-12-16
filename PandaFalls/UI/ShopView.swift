@@ -226,7 +226,7 @@ struct LivesPopup: View {
                         if player.buyFullLives() { Sound.shared.play(.coin); close() }
                         else { Router.shared.openShop("refill_lives") }
                     }
-                    ArtButton(art: "btn_blue", title: L("unlimited_btn"), subtitle: L("refill_sub", Prices.unlimited1h),
+                    ArtButton(art: "btn_blue", title: L("unlimited_btn"), subtitle: L("for_gems", Prices.unlimited1h),
                               icon: "cur_heart_inf", width: 270, height: 70) {
                         if player.buyUnlimitedHour() { Sound.shared.play(.coin); close() }
                         else { Router.shared.openShop("unlimited_1h") }

@@ -78,6 +78,7 @@ enum Loc {
         "unlimited_1h": ("1 час бесконечных жизней", "1 hour of unlimited lives"),
         "refill": ("Все жизни", "All lives"),
         "push_miss": ("Панда скучает! Острову нужна вода", "The panda misses you! The island needs water"),
+        "for_gems": ("за %d кристаллов", "for %d gems"),
         "nothing_to_restore": ("Нечего восстанавливать", "Nothing to restore"),
         "lives_out_title": ("Нет жизней", "Out of lives"),
         "lives_out_btn": ("Нет жизней", "No lives"),

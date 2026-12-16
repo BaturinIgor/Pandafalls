@@ -63,7 +63,8 @@ struct LevelView: View {
                     // level number, or the tutorial line, or the boss / golden promise; it never
                     // leaves, so the board never jumps
                     TutorialPlaque(text: plaqueText, icon: plaqueIcon)
-                        .opacity(tutorial && session.state != .playing ? 0 : 1)
+                        // hidden under any result popup (its ribbon would cover it on small phones)
+                        .opacity((tutorial && session.state != .playing) || showWin || showLose ? 0 : 1)
                         .animation(.easeOut(duration: 0.3), value: session.state)
                     BoardView(session: session,
                               size: CGSize(width: w, height: max(100, g.size.height - 300)))
