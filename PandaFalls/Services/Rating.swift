@@ -16,13 +16,16 @@ enum Rating {
         let version = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "0"
         guard Player.shared.save.level >= 12, d.string(forKey: versionKey) != version else { return }
         let last = d.double(forKey: lastKey)
-        guard Date().timeIntervalSince1970 - last > 30 * 86400 else { return }
+        let ago = Date().timeIntervalSince1970 - last
+        guard ago > 30 * 86400 || ago < 0 else { return }   // a clock set back must not block it for years
         guard let scene = UIApplication.shared.connectedScenes
             .first(where: { $0.activationState == .foregroundActive }) as? UIWindowScene else { return }
-        d.set(Date().timeIntervalSince1970, forKey: lastKey)
-        d.set(version, forKey: versionKey)
-        Track.log("rating_ask", ["level": Player.shared.save.level])
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.8) {
+            // marked only when actually asked (an inactive scene must not burn the version's ask)
+            guard scene.activationState == .foregroundActive else { return }
+            d.set(Date().timeIntervalSince1970, forKey: lastKey)
+            d.set(version, forKey: versionKey)
+            Track.log("rating_ask", ["level": Player.shared.save.level])
             SKStoreReviewController.requestReview(in: scene)
         }
     }

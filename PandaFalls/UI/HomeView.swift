@@ -14,7 +14,9 @@ struct HomeView: View {
     @State private var showGift = false
     @State private var showSettings = false
     @State private var showNotify = false
-    @State private var showGallery = false
+    @State private var showGallery: Bool
+    /// `gallery: true` opens with the island gallery up (screenshot tests see what players see)
+    init(gallery: Bool = false) { _showGallery = State(initialValue: gallery) }
     @State private var sparkle = 0
     @ObservedObject private var ads = Ads.shared
 
@@ -198,10 +200,11 @@ struct HomeView: View {
                     withAnimation(.easeInOut(duration: 0.6)) { Player.shared.nextIsland() }
                     Cloud.shared.push(force: true)
                 } else if let r = Player.shared.openStarChest() {
-                    Haptic.win(); Sound.shared.play(.win); sparkle += 1
-                    var parts = [L("got_coins", r.coins), L("got_gems", r.gems)]
-                    if let b = r.booster { parts.append(L(b == "compass" ? "hint" : b)) }
-                    Router.shared.say("+ " + parts.joined(separator: ", "))
+                    sparkle += 1
+                    withAnimation(.easeInOut(duration: 0.25)) {
+                        Router.shared.prize = Prize(title: L("star_chest"), chest: "goal_chest",
+                                                    coins: r.coins, gems: r.gems, booster: r.booster)
+                    }
                     Cloud.shared.push(force: true)
                 } else {
                     Router.shared.say(L("need_stars", Player.starChestCost - player.save.stars))

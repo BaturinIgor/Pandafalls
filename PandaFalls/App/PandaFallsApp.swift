@@ -61,6 +61,8 @@ final class Router: ObservableObject {
     @Published var offer = false
     @Published var lives = false
     @Published var reward: ShopItem?
+    /// a chest's contents (star chest, expedition chapter)
+    @Published var prize: Prize?
     private var toastTask: Task<Void, Never>?
 
     /// The only way into a level from a menu: no lives -> the lives popup instead.
@@ -119,6 +121,7 @@ final class Router: ObservableObject {
 struct RootView: View {
     @StateObject private var router = Router.shared
     @State private var intro = !Player.shared.save.introSeen
+    private var globalPopup: Bool { router.shop || router.lives || router.offer || router.reward != nil || router.prize != nil }
 
     var body: some View {
         ZStack {
@@ -126,12 +129,15 @@ struct RootView: View {
             switch router.screen {
             case .home:
                 HomeView()
+                    .loops(!globalPopup)
                     .transition(.opacity)
             case .map:
                 MapView()
+                    .loops(!globalPopup)
                     .transition(.opacity)
             case .expedition:
                 ExpeditionView()
+                    .loops(!globalPopup)
                     .transition(.opacity)
             case .level(let n):
                 LevelScreen(level: n)
@@ -167,6 +173,11 @@ struct RootView: View {
             }
             if let item = router.reward {
                 RewardPopup(item: item, close: { withAnimation(.easeInOut(duration: 0.25)) { router.reward = nil } })
+                    .transition(.opacity)
+            }
+            if let p = router.prize {
+                Scrim().transition(.opacity)
+                PrizePopup(prize: p, close: { withAnimation(.easeInOut(duration: 0.25)) { router.prize = nil } })
                     .transition(.opacity)
             }
             if let t = router.toast {

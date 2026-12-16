@@ -28,6 +28,8 @@ struct LevelScreen: View {
 }
 
 struct LevelView: View {
+    /// levels won in a row via "Continue" without visiting home (home every 5th at the latest)
+    static var streak = 0
     let level: Int
     @ObservedObject var session: GameSession
     @ObservedObject private var player = Player.shared
@@ -78,6 +80,7 @@ struct LevelView: View {
                             // idle loops on the board rest under any popup or overlay
                             .loops(session.state == .playing && !showWin && !showLose && !showQuit
                                    && !showRestart && intro == nil && !router.shop && !router.lives && !router.offer)
+                            .allowsHitTesting(!closed)
                     }
                     .frame(maxHeight: .infinity)
                     .zIndex(-1)
@@ -175,6 +178,10 @@ struct LevelView: View {
                 Track.log("idle_hint", ["level": level])
             }
         }
+        .onChange(of: router.lives) { open in
+            // lives refilled from the popup over a closed attempt: straight back into the level
+            if !open && closed && Player.shared.hasLives { Router.shared.restart(level) }
+        }
         .onChange(of: session.state) { s in
             if s != .lost { showLose = false }
             if s == .won { won() }
@@ -193,7 +200,7 @@ struct LevelView: View {
 
     private func topBar(width: CGFloat) -> some View {
         // goal bar (2.79 : 1) + moves (1.15 : 1) + back button must fit in the width
-        let h: CGFloat = min(80, floor((width - 52 - 16) / (2.79 + 1.15)))
+        let h: CGFloat = min(80, floor((width - 52 - 32) / (2.79 + 1.15)))   // 4 gaps of 8 pt in the HStack
         return HStack(spacing: 8) {
             Button {
                 Sound.shared.play(.tick)
@@ -248,7 +255,7 @@ struct LevelView: View {
                 booster("turn", art: "bst_free_turn") { session.fixOne() }
                 booster("hammer", art: "bst_hammer") { session.hammer() }
             }
-            .padding(.horizontal, 6)
+            .padding(.horizontal, 14)   // the count badge sticks out right: keep it inside the 16 pt margin
             .padding(.bottom, 2)
         }
         .frame(width: width, height: 100)
@@ -257,7 +264,7 @@ struct LevelView: View {
     private func booster(_ id: String, art: String, use: @escaping () -> Bool) -> some View {
         BoosterButton(art: art, count: player.save.boosters[id] ?? 0,
                       enabled: session.state == .playing && !(tutorial && level == 1),
-                      size: 66 * min(1, (UIScreen.main.bounds.width - 32 - 12) / 372)) {
+                      size: 66 * min(1, (UIScreen.main.bounds.width - 32 - 28) / 372)) {
             guard (Player.shared.save.boosters[id] ?? 0) > 0 else {
                 Sound.shared.play(.tick)
                 shop = id
@@ -303,6 +310,8 @@ struct LevelView: View {
     // MARK: results
 
     @State private var shellsWon = 0
+    /// the attempt is over (life taken) but no lives are left: the board can no longer be continued
+    @State private var closed = false
     /// win coins doubled for a rewarded video (once per win)
     @State private var doubled = false
 
@@ -348,7 +357,7 @@ struct LevelView: View {
     }
 
     private func buyMoves() {
-        guard session.state == .lost, !busy else { return }
+        guard session.state == .lost, !busy, !closed else { return }
         let price = Prices.plus5(session.extraMovesBought)
         guard Player.shared.spendGems(price) else { Router.shared.openShop("plus5_short"); return }
         Track.spend("gems", price, on: "plus5_moves")
@@ -357,7 +366,7 @@ struct LevelView: View {
     }
 
     private func movesForAd() {
-        guard session.state == .lost, session.canContinueForAd, !busy else { return }
+        guard session.state == .lost, session.canContinueForAd, !busy, !closed else { return }
         Ads.shared.showRewarded(placement: "moves") { ok in
             if ok { withAnimation(.easeInOut(duration: 0.25)) { session.buyMoves(3, paid: false) } }
             else { Router.shared.say(L("ad_not_ready")) }
@@ -370,7 +379,8 @@ struct LevelView: View {
         let coins = Player.winCoins(movesLeft: session.ownMovesLeft, level: level) / (replay ? 3 : 1)
         guard coins > 0 else { return }
         Ads.shared.showRewarded(placement: "win_x2") { ok in
-            guard ok, !doubled else { return }
+            guard ok else { Router.shared.say(L("video_not_done")); return }
+            guard !doubled else { return }
             Player.shared.update { $0.coins += coins }
             Track.earn("coins", coins, from: "win_x2")
             Cloud.shared.push()
@@ -391,7 +401,7 @@ struct LevelView: View {
         track("restart")
         Player.shared.endAttempt(won: false)
         if Player.shared.hasLives { Router.shared.restart(level) }
-        else { busy = false; Router.shared.openLives("restart") }   // over the level: refill and play on
+        else { closeAttempt("restart") }
     }
 
     private func retry() {
@@ -402,10 +412,16 @@ struct LevelView: View {
         if Player.shared.hasLives {
             Router.shared.restart(level)
         } else {
-            // the lives popup opens over the level, so a refill leads straight back into it
-            busy = false
-            Router.shared.openLives("retry")
+            closeAttempt("retry")
         }
+    }
+
+    /// No lives left after the attempt ended: the lives popup opens over the level; a refill restarts it.
+    private func closeAttempt(_ from: String) {
+        closed = true
+        busy = false
+        showRestart = false
+        Router.shared.openLives(from)
     }
 
     private func giveUp() {
@@ -417,6 +433,7 @@ struct LevelView: View {
     }
 
     private func track(_ result: String) {
+        guard !closed else { return }   // one level_end per attempt
         Track.levelEnd(level, result: result, movesLeft: session.movesLeft,
                        movesUsed: session.movesGranted - session.movesLeft,
                        extraBought: session.extraMovesBought, boosters: boostersUsed)
@@ -427,12 +444,16 @@ struct LevelView: View {
         Ads.shared.askTrackingIfNeeded(level: level)
         let p = Player.shared
         if replay { Router.shared.go(.map); return }
-        // Home only when there is something to do there (stars to build with); otherwise keep playing.
+        // Home when there is something to do there; otherwise keep playing (at most 5 levels in a row).
         let canBuild = (p.nextStepCost.map { p.save.stars >= $0 } ?? false)
+            || (p.nextStepCost == nil && !p.allIslandsDone)              // island done, the next one waits
             || (p.allIslandsDone && p.save.stars >= Player.starChestCost)
-        if !canBuild && p.hasLives {
+        let homeWaits = canBuild || p.giftAvailable || Expedition.claimable(p.save)
+        LevelView.streak += 1
+        if !homeWaits && p.hasLives && LevelView.streak < 5 {
             Router.shared.go(.level(p.save.level))
         } else {
+            LevelView.streak = 0
             Router.shared.go(.home)
         }
     }
@@ -704,7 +725,7 @@ struct WinPopup: View {
                     HStack(spacing: 8) {
                         if coinsTotal > 0 {
                             // ×2 coins for a video: greyed while no ad is loaded or once used, never hidden
-                            ArtButton(art: "btn_orange", title: "×2", icon: "ic_play", width: 112, height: 72,
+                            ArtButton(art: "btn_orange", title: "+\(coinsTotal)", icon: "ic_play", width: 112, height: 72,
                                       enabled: adReady && !doubled,
                                       whyDisabled: L(doubled ? "x2_done" : "ad_not_ready"), action: onDouble)
                         }
@@ -719,6 +740,10 @@ struct WinPopup: View {
             .offset(y: -30)
         }
         .task {
+            if Services.isTesting {
+                // screenshots show the finished count, the same on every device
+                appear = true; lit = stars; shown = coinsTotal; return
+            }
             withAnimation(.spring(response: 0.5, dampingFraction: 0.55)) { appear = true }
             Sound.shared.play(.fanfare, volume: 0.7)
             try? await Task.sleep(nanoseconds: 400_000_000)
@@ -837,8 +862,8 @@ struct MechanicIntro: View {
                 .frame(width: 110, height: 110)
                 .pulse(0.04, active: true)
                 Text(L("mech_\(mech)_text"))
-                    .font(Theme.font(16)).foregroundColor(Theme.ink)
-                    .multilineTextAlignment(.center).frame(width: 240)
+                    .font(Theme.font(15)).foregroundColor(Theme.ink)
+                    .multilineTextAlignment(.center).frame(width: 250)
                     .fixedSize(horizontal: false, vertical: true)
                 ArtButton(art: "btn_green", title: L("got_it"), width: 220, height: 62) {
                     Sound.shared.play(.tick); close()
@@ -846,7 +871,7 @@ struct MechanicIntro: View {
             }
             .padding(.vertical, 26)
         }
-        .frame(width: 310, height: 380)
+        .frame(width: 320, height: 440)   // the honey text is the longest: room for it
     }
 }
 

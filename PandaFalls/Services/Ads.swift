@@ -94,7 +94,8 @@ final class Ads: NSObject, ObservableObject {
                     ad.fullScreenContentDelegate = self
                     // ad revenue goes to analytics (Firebase links it to LTV / ROAS)
                     ad.paidEventHandler = { value in
-                        Track.log("ad_impression", ["ad_platform": "admob", "ad_format": "rewarded",
+                        // own name: Firebase may already log "ad_impression" itself for linked AdMob (no double count)
+                        Track.log("ad_paid", ["ad_platform": "admob", "ad_format": "rewarded",
                                                     "value": value.value.doubleValue, "currency": value.currencyCode,
                                                     "precision": value.precision.rawValue])
                     }

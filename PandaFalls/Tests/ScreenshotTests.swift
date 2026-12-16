@@ -42,8 +42,10 @@ final class ScreenshotTests: XCTestCase {
         list.append(("offer", AnyView(ZStack { HomeView(); Scrim(); StarterOffer(close: {}) })))
         list.append(("lives", AnyView(ZStack { HomeView(); Scrim(); LivesPopup(close: {}) })))
         list.append(("map", AnyView(MapView())))
-        list.append(("gallery", AnyView(ZStack { HomeView(); Scrim(); IslandGallery(close: {}) })))
+        list.append(("gallery", AnyView(HomeView(gallery: true))))
         list.append(("reward", AnyView(ZStack { HomeView(); Scrim(); RewardPopup(item: ShopItem.gemPacks[1], close: {}) })))
+        list.append(("prize", AnyView(ZStack { HomeView(); Scrim()
+            PrizePopup(prize: Prize(title: L("star_chest"), chest: "goal_chest", coins: 250, gems: 10, booster: "hammer"), close: {}) })))
         list.append(("intro", AnyView(IntroView(done: {}))))
         list.append(("expedition", AnyView(ExpeditionView())))
         return list

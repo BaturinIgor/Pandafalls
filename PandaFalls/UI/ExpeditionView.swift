@@ -195,13 +195,11 @@ struct ExpeditionView: View {
                     guard Date().timeIntervalSince(lastClaim) > 1 else { return }
                     lastClaim = Date()
                     if let r = player.claimChapter() {
-                        Haptic.win(); Sound.shared.play(.win)
                         sel = max(0, player.save.expClaimed - 1)
-                        var parts: [String] = []
-                        if r.coins > 0 { parts.append(L("got_coins", r.coins)) }
-                        if r.gems > 0 { parts.append(L("got_gems", r.gems)) }
-                        if let b = r.booster { parts.append(L(b == "compass" ? "hint" : b)) }
-                        Router.shared.say("+ " + parts.joined(separator: ", "))
+                        withAnimation(.easeInOut(duration: 0.25)) {
+                            Router.shared.prize = Prize(title: L("exp_chapter_done"), chest: "goal_chest",
+                                                        coins: r.coins, gems: r.gems, booster: r.booster)
+                        }
                     }
                 }
                 .pulse(0.05)

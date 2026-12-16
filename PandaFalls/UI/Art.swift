@@ -69,7 +69,8 @@ struct Stretch: View {
                 // proportions and only the middle stretches sideways (wide buttons, long plaques).
                 let px = CGFloat(cg.height)
                 let scaled = UIImage(cgImage: cg, scale: max(0.01, px / g.size.height), orientation: .up)
-                let w = scaled.size.width * cap, h = scaled.size.height * 0.45
+                // caps never wider than the frame allows (a tall panel would otherwise spill past its frame)
+                let w = min(scaled.size.width * cap, g.size.width * 0.45), h = scaled.size.height * 0.45
                 Image(uiImage: scaled)
                     .resizable(capInsets: EdgeInsets(top: h, leading: w, bottom: h, trailing: w), resizingMode: .stretch)
                     .interpolation(.high)

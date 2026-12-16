@@ -51,7 +51,7 @@ struct BoardView: View {
             if session.state == .won {
                 let fw = min(gridW * 0.26, 120)
                 EdgeFall(width: fw, gold: LevelKind.of(session.def.id) == .golden)
-                    .offset(y: gridH / 2 + fw * 512 / 297 / 2 - tile * 0.3)
+                    .offset(y: gridH / 2 - tile * 0.3)   // EdgeFall already drops itself by half its height
                     .allowsHitTesting(false)
             }
         }
