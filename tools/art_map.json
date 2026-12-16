@@ -368,6 +368,19 @@
     "dot_red",
     "dot_alert"
    ]
+  },
+  "redesign/build_ghosts.png": {
+   "size": 384,
+   "names": [
+    "ghost_mill",
+    "ghost_bridge",
+    "ghost_garden",
+    "ghost_swing",
+    "ghost_house",
+    "ghost_lanterns",
+    "ghost_airship",
+    "ghost_waterfall"
+   ]
   }
  },
  "singles": {
@@ -415,7 +428,7 @@
    "size": 900,
    "name": "logo"
   },
-  "redesign/board_island.png": {
+  "redesign/board_island_big.png": {
    "size": 1024,
    "name": "board_island"
   }

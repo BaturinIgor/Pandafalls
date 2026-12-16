@@ -7,7 +7,7 @@ import SwiftUI
 
 /// Where the flat stone inside board_island.png sits (fractions of the art), measured on the art.
 enum BoardArt {
-    static let inner = CGRect(x: 0.205, y: 0.175, width: 0.59, height: 0.545)
+    static let inner = CGRect(x: 0.168, y: 0.155, width: 0.668, height: 0.62)
     static var aspect: CGFloat { Art.aspect("board_island") }
 }
 
