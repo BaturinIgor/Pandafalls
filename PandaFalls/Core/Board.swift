@@ -23,11 +23,14 @@ enum TileKind: Character {
     case spring = "S", pond = "P", garden = "G", rock = "R"
     /// leaky channel (opens like a straight): if water reaches it the level can't be won, so turn it away
     case leak = "L"
+    /// sluice gate (a straight that doesn't turn): closed blocks the water, a tap opens or closes it
+    case gate = "g", gateOpen = "h"
 
     /// openings at rotation 0
     var baseOpenings: Set<Dir> {
         switch self {
-        case .straight, .leak: return [.left, .right]
+        case .straight, .leak, .gateOpen: return [.left, .right]
+        case .gate: return []
         case .corner: return [.left, .bottom]
         case .tee: return [.left, .right, .bottom]
         case .cross: return [.left, .right, .top, .bottom]
@@ -46,6 +49,7 @@ enum TileKind: Character {
         }
     }
     var isChannel: Bool { canTurn || self == .spring }
+    var isGate: Bool { self == .gate || self == .gateOpen }
 }
 
 struct Tile: Equatable {
@@ -138,6 +142,7 @@ struct Board: Equatable {
         guard inside(c), self[c].turnable else { return false }
         if self[c].fog { self[c].fog = false; return false }   // first tap only reveals
         if self[c].ice > 0 { self[c].ice -= 1; return false }
+        if self[c].kind.isGate { self[c].kind = self[c].kind == .gate ? .gateOpen : .gate; return false }
         self[c].rotation = (self[c].rotation + 1) % 4
         return true
     }

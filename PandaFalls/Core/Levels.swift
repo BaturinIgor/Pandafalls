@@ -29,6 +29,7 @@ struct LevelDef: Decodable, Equatable {
     /// A rotation is right if the tile's openings match the solution's (a straight has two right ones).
     func isRight(_ board: Board, _ c: Cell) -> Bool {
         let t = board[c]
+        if t.kind.isGate { return t.kind == .gateOpen }
         let want = solution[c.y * w + c.x]
         return t.openings() == t.openings(want)
     }
@@ -36,7 +37,9 @@ struct LevelDef: Decodable, Equatable {
     /// Cells on the intended water path (channels that must be turned right), springs excluded.
     func pathCells(_ board: Board) -> [Cell] {
         var solved = board
-        for c in board.allCells where board[c].turnable { solved[c].rotation = solution[c.y * w + c.x] }
+        for c in board.allCells where board[c].turnable {
+            if board[c].kind.isGate { solved[c].kind = .gateOpen } else { solved[c].rotation = solution[c.y * w + c.x] }
+        }
         let f = solved.flow()
         // leaks count too: in the solution they are turned away from the water
         return board.allCells.filter { (f.wet.contains($0) || board[$0].kind == .leak) && board[$0].turnable }

@@ -7,7 +7,7 @@ Moves grow by the extra taps needed (+2 with fog) so the calibrated difficulty h
 import json, os, random
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 P = os.path.join(ROOT, "PandaFalls/Resources/levels.json")
-B = {'s': {3, 1}, 'L': {3, 1}, 'c': {3, 2}, 't': {3, 1, 2}, 'x': {0, 1, 2, 3}, 'e': {3}, 'S': {3},
+B = {'s': {3, 1}, 'L': {3, 1}, 'g': set(), 'h': {3, 1}, 'c': {3, 2}, 't': {3, 1, 2}, 'x': {0, 1, 2, 3}, 'e': {3}, 'S': {3},
      'P': {0, 1, 2, 3}, 'G': {0, 1, 2, 3}, 'R': set()}
 D = [(-1, 0), (0, 1), (1, 0), (0, -1)]
 ops = lambda k, r: frozenset((d + r) % 4 for d in B[k])
@@ -107,6 +107,14 @@ def main():
             rng.shuffle(cand)
             for i in cand[:max(4, len(cand) * 3 // 10)]: fog[i] = True
             extra += 2; mech.append("fog")
+        # gate (from 46): straights on the path become closed sluice gates (fixed direction, a tap opens them)
+        if n >= 46 and n % 5 != 1:
+            cand = [i for i in path if k[i] == 's' and not ice[i] and not fixed[i]]
+            rng.shuffle(cand)
+            cnt = 1 if n < 70 else 2
+            for i in cand[:cnt]:
+                k[i] = 'g'; r[i] = sol[i]; extra += 1
+            if cand: mech.append("gate")
         # write back
         rows, srows = [], []
         for y in range(h):
@@ -118,17 +126,17 @@ def main():
             rows.append(" ".join(cs)); srows.append(" ".join(ss))
         lv['tiles'] = rows; lv['sol'] = srows
         lv['moves'] = base + extra
-        lv['need'] = sum(need(i) + (ice[i] if need(i) else 0) for i in path) + sum(1 for i in range(len(k)) if k[i] == 'L')
+        lv['need'] = sum(need(i) + (ice[i] if need(i) else 0) for i in path if k[i] != 'g') + sum(1 for i in range(len(k)) if k[i] in 'Lg')
         lv['mech'] = mech
         # check: start not solved, solution solves
         fr = [sol[i] if (k[i] in 'sctxeL' and not fixed[i]) else r[i] for i in range(len(k))]
-        wt, fl, lk = flow(k, fr, w, h)
+        wt, fl, lk = flow(['h' if x == 'g' else x for x in k], fr, w, h)
         goals = {i for i in range(len(k)) if k[i] in 'PG'}
         assert fl == goals and not lk, f"level {n} broken"
         assert lv['need'] <= lv['moves'], n
     json.dump(data, open(P, "w"), ensure_ascii=False, indent=1)
     from collections import Counter
-    print(Counter(m for lv in L for m in lv['mech']), "first:", {m: min(lv['id'] for lv in L if m in lv['mech']) for m in ("ice", "leak", "fog")})
+    print(Counter(m for lv in L for m in lv['mech']), "first:", {m: min(lv['id'] for lv in L if m in lv['mech']) for m in ("ice", "leak", "fog", "gate")})
 
 if __name__ == "__main__":
     main()

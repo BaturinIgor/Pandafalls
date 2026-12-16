@@ -5,7 +5,7 @@ Writes reports/bot_playtest.md (win rates, hard spikes, too-easy runs, economy).
 import json, random, statistics, os
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 L = json.load(open(os.path.join(ROOT, "PandaFalls/Resources/levels.json")))["levels"]
-B = {'s': {3, 1}, 'L': {3, 1}, 'c': {3, 2}, 't': {3, 1, 2}, 'x': {0, 1, 2, 3}, 'e': {3}, 'S': {3}, 'P': {0, 1, 2, 3}, 'G': {0, 1, 2, 3}, 'R': set()}
+B = {'s': {3, 1}, 'L': {3, 1}, 'g': set(), 'h': {3, 1}, 'c': {3, 2}, 't': {3, 1, 2}, 'x': {0, 1, 2, 3}, 'e': {3}, 'S': {3}, 'P': {0, 1, 2, 3}, 'G': {0, 1, 2, 3}, 'R': set()}
 D = [(-1, 0), (0, 1), (1, 0), (0, -1)]
 ops = lambda k, r: frozenset((d + r) % 4 for d in B[k])
 
@@ -38,13 +38,13 @@ SKILL = {"novice": (0.45, 0.35), "average": (0.25, 0.2), "strong": (0.1, 0.08)} 
 
 def play(lv, skill, rng):
     w, h = lv['w'], lv['h']; t = parse(lv['tiles']); sol = [int(v) for r in lv['sol'] for v in r.split()]
-    TURN = 'sctxeL'
+    TURN = 'sctxeLgh'
     goals = {i for i, x in enumerate(t) if x[0] in 'PG'}
-    st = [[x[0], sol[i] if (x[0] in TURN and not x[2]) else x[1], x[2], 0, False] for i, x in enumerate(t)]
+    st = [['h' if x[0] == 'g' else x[0], sol[i] if (x[0] in TURN and not x[2]) else x[1], x[2], 0, False] for i, x in enumerate(t)]
     path = [i for i in flow(st, w, h)[0] if t[i][0] in TURN and not t[i][2]] + [i for i, x in enumerate(t) if x[0] == 'L' and not x[2]]
     decoys = [i for i, x in enumerate(t) if x[0] in TURN and not x[2] and i not in path]
     moves = lv['moves']; pdec, pover = SKILL[skill]
-    right = lambda i: ops(t[i][0], t[i][1]) == ops(t[i][0], sol[i])
+    right = lambda i: t[i][0] == 'h' if t[i][0] in 'gh' else ops(t[i][0], t[i][1]) == ops(t[i][0], sol[i])
     def won():
         _, f, lk = flow(t, w, h); return f == goals and not lk
     def tap(i):
@@ -52,6 +52,7 @@ def play(lv, skill, rng):
         if t[i][4]: t[i][4] = False; return          # fog: first tap reveals, free
         moves -= 1
         if t[i][3] > 0: t[i][3] -= 1; return         # ice layer breaks
+        if t[i][0] in 'gh': t[i][0] = 'h' if t[i][0] == 'g' else 'g'; return   # gate opens/closes
         t[i][1] = (t[i][1] + 1) % 4
     guard = 0
     while moves > 0 and guard < 2000:
@@ -64,7 +65,7 @@ def play(lv, skill, rng):
             i = rng.choice(decoys)
         else:
             i = rng.choice(wrong)
-            if not t[i][4] and t[i][3] == 0 and rng.random() < pover and ops(t[i][0], (t[i][1] + 1) % 4) == ops(t[i][0], sol[i]):
+            if t[i][0] not in 'gh' and not t[i][4] and t[i][3] == 0 and rng.random() < pover and ops(t[i][0], (t[i][1] + 1) % 4) == ops(t[i][0], sol[i]):
                 tap(i)                                   # lands right but taps again by mistake
                 if moves == 0: break
         tap(i)
@@ -97,9 +98,9 @@ def target(n):
     """Average-bot win-rate target: gentle start, then a saw-tooth (every 5th level harder, every 10th a boss)."""
     if n <= 5: return 0.95
     if n <= 15: return 0.85
-    base = 0.72 if n <= 40 else 0.62
-    if n % 10 == 0: return base - 0.25
-    if n % 5 == 0: return base - 0.15
+    base = 0.80 if n <= 30 else (0.72 if n <= 60 else 0.65)
+    if n % 10 == 0: return base - 0.20
+    if n % 5 == 0: return base - 0.12
     if n % 5 == 1: return base + 0.12   # breather right after a hard one
     return base
 

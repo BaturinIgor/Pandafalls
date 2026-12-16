@@ -164,7 +164,8 @@ struct TileView: View {
 
     private func art(_ k: TileKind) -> String {
         switch k {
-        case .straight: return "straight"
+        case .straight, .gateOpen: return "straight"
+        case .gate: return "gate"
         case .leak: return "leak"
         case .corner: return "corner"
         case .tee: return "t"
