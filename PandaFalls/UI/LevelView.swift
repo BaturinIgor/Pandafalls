@@ -51,9 +51,11 @@ struct LevelView: View {
                 VStack(spacing: 6) {
                     topBar(width: w - Theme.margin * 2)
                         .padding(.top, 4)
-                    if tutorial && session.state == .playing {
+                    if tutorial {
+                        // keeps its height after the win so the board never jumps
                         TutorialPlaque(text: L(level == 1 ? "tap_to_turn" : "lead_water"))
-                            .transition(.opacity)
+                            .opacity(session.state == .playing ? 1 : 0)
+                            .animation(.easeOut(duration: 0.3), value: session.state)
                     }
                     BoardView(session: session,
                               size: CGSize(width: w, height: max(100, g.size.height - (tutorial ? 300 : 250))))
@@ -134,7 +136,7 @@ struct LevelView: View {
             Spacer(minLength: 0)
             GoalBar(session: session, height: h)
             Spacer(minLength: 0)
-            MovesPlaque(moves: session.movesLeft, height: h)
+            MovesPlaque(moves: session.movesLeft, height: h, total: session.def.moves)
         }
         .frame(width: width, height: h)
     }
@@ -305,9 +307,11 @@ struct GoalBar: View {
 struct MovesPlaque: View {
     let moves: Int
     let height: CGFloat
+    /// the level's full budget: on short tutorial levels the alarm waits for the last 2 moves
+    var total: Int = 30
 
     var body: some View {
-        let alarm = moves <= 5
+        let alarm = moves <= min(5, max(2, total / 4))
         let w = height * 1.15
         ZStack {
             if alarm {

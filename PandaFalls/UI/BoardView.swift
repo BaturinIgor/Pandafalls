@@ -84,7 +84,8 @@ struct TileView: View {
                     .scaleEffect(filled ? 1 : 0.5)
                     .animation(.spring(response: 0.5, dampingFraction: 0.5).delay(delay), value: filled)
             case .rock:
-                Sprite("ch_dry_rock")
+                // a boulder on the bare plaza: nothing flows through it
+                Sprite("goal_rock").padding(6)
             default:
                 ZStack {
                     Sprite("ch_dry_" + art(t.kind))
