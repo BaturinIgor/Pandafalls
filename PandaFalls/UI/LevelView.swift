@@ -31,19 +31,32 @@ struct LevelView: View {
     let level: Int
     @ObservedObject var session: GameSession
     @ObservedObject private var player = Player.shared
+    @ObservedObject private var ads = Ads.shared
     @State private var paidOut = false
     @State private var boostersUsed = 0
+    /// The win popup waits until the water has reached the goals and the panda cheered.
+    @State private var showWin = false
+    @State private var showQuit = false
+    @State private var shop: String?
+    /// Screenshot hook: open with the win popup already up.
+    var instantWin = false
+
+    private var tutorial: Bool { level <= 2 }
 
     var body: some View {
         GeometryReader { g in
             let w = min(g.size.width, 520)
             ZStack {
                 Backdrop("bg_world_\(min(Island.count, max(1, player.save.island)))")
-                VStack(spacing: 8) {
+                VStack(spacing: 6) {
                     topBar(width: w - Theme.margin * 2)
                         .padding(.top, 4)
+                    if tutorial && session.state == .playing {
+                        TutorialPlaque(text: L(level == 1 ? "tap_to_turn" : "lead_water"))
+                            .transition(.opacity)
+                    }
                     BoardView(session: session,
-                              size: CGSize(width: w - Theme.margin, height: max(100, g.size.height - 250)))
+                              size: CGSize(width: w, height: max(100, g.size.height - (tutorial ? 300 : 250))))
                         .frame(maxHeight: .infinity)
                     bottomBar(width: w - Theme.margin * 2)
                         .padding(.bottom, 6)
@@ -51,44 +64,51 @@ struct LevelView: View {
                 .frame(width: w)
                 .frame(maxWidth: .infinity)
 
-                if session.state == .won {
+                if showWin {
                     Scrim().transition(.opacity)
                     WinPopup(level: level, movesLeft: session.movesLeft) { next() }
                         .transition(.opacity)
                 }
                 if session.state == .lost {
                     Scrim().transition(.opacity)
-                    LosePopup(canBuy: player.save.gems >= 20, gems: player.save.gems,
-                              buy: {
-                                  if Player.shared.spendGems(20) {
-                                      Track.spend("gems", 20, on: "plus5_moves")
-                                      withAnimation(.easeInOut(duration: 0.25)) { session.buyMoves() }
-                                  }
-                              },
-                              watchAd: {
-                                  Ads.shared.showRewarded(placement: "moves") { ok in
-                                      if ok { withAnimation(.easeInOut(duration: 0.25)) { session.buyMoves(3) } }
-                                      else { Router.shared.say(L("ad_not_ready")) }
-                                  }
-                              },
-                              giveUp: {
-                                  track("give_up")
-                                  Player.shared.loseLife()
-                                  Router.shared.go(.home)
-                              })
+                    LosePopup(session: session, gems: player.save.gems, adReady: ads.rewardedReady,
+                              buy: buyMoves, watchAd: movesForAd, retry: retry, giveUp: giveUp)
+                        .transition(.opacity)
+                }
+                if showQuit {
+                    Scrim().transition(.opacity)
+                    QuitPopup(stay: { showQuit = false }, leave: {
+                        track("quit")
+                        Player.shared.loseLife()
+                        Router.shared.go(.home)
+                    })
+                    .transition(.opacity)
+                }
+                if let id = shop {
+                    Scrim().transition(.opacity)
+                    BoosterShopPopup(booster: id, coins: player.save.coins, adReady: ads.rewardedReady,
+                                     close: { shop = nil })
                         .transition(.opacity)
                 }
             }
             .animation(.easeInOut(duration: 0.3), value: session.state)
+            .animation(.easeInOut(duration: 0.3), value: showWin)
+            .animation(.easeInOut(duration: 0.25), value: showQuit)
+            .animation(.easeInOut(duration: 0.25), value: shop)
         }
         .onAppear {
             Track.levelStart(level, moves: session.def.moves, lives: player.save.lives)
+            Sound.shared.music("level")
+            if tutorial { session.tutorialHint() }
+            if instantWin && session.state == .won { showWin = true }
+        }
+        .onChange(of: session.movesLeft) { _ in
+            if tutorial { session.tutorialHint() }
         }
         .onChange(of: session.state) { s in
-            if s == .won {
-                Haptic.win()
-                track("win")
-            } else if s == .lost {
+            if s == .won { won() }
+            else if s == .lost {
+                Sound.shared.play(.fail)
                 track("out_of_moves")
             }
         }
@@ -97,24 +117,23 @@ struct LevelView: View {
     // MARK: top bar: back, goals, moves
 
     private func topBar(width: CGFloat) -> some View {
-        // goal bar (2.79 : 1) + moves plaque (1.15 : 1) + back button must fit in the width
+        // goal bar (2.79 : 1) + moves (1.15 : 1) + back button must fit in the width
         let h: CGFloat = min(80, floor((width - 52 - 16) / (2.79 + 1.15)))
         return HStack(spacing: 8) {
             Button {
+                Sound.shared.play(.tick)
                 if session.movesLeft < session.def.moves && session.state == .playing {
-                    track("quit")
-                    Player.shared.loseLife()
+                    showQuit = true
+                } else {
+                    Router.shared.go(.home)
                 }
-                Router.shared.go(.home)
             } label: {
                 Sprite("btn_back").frame(width: 52, height: 52)
             }
             .buttonStyle(PressStyle())
-
             Spacer(minLength: 0)
             GoalBar(session: session, height: h)
             Spacer(minLength: 0)
-
             MovesPlaque(moves: session.movesLeft, height: h)
         }
         .frame(width: width, height: h)
@@ -127,45 +146,106 @@ struct LevelView: View {
             PandaIdle(state: session.state)
                 .frame(width: 104, height: 104)
             Spacer(minLength: 0)
-            BoosterButton(art: "bst_compass", count: player.save.boosters["compass"] ?? 0,
-                          enabled: session.state == .playing) {
-                guard (Player.shared.save.boosters["compass"] ?? 0) > 0 else { Router.shared.soon("booster_shop"); return }
-                if session.showHint() { _ = Player.shared.useBooster("compass"); used("compass") }
-            }
-            BoosterButton(art: "bst_free_turn", count: player.save.boosters["turn"] ?? 0,
-                          enabled: session.state == .playing) {
-                guard (Player.shared.save.boosters["turn"] ?? 0) > 0 else { Router.shared.soon("booster_shop"); return }
-                if session.fixOne() { _ = Player.shared.useBooster("turn"); used("turn") }
-            }
-            BoosterButton(art: "bst_hammer", count: player.save.boosters["hammer"] ?? 0, enabled: false) {
-                Router.shared.soon("hammer")
-            }
+            booster("compass", art: "bst_compass") { session.showHint() }
+            booster("turn", art: "bst_free_turn") { session.fixOne() }
+            booster("hammer", art: "bst_hammer") { session.hammer() }
         }
         .frame(width: width, height: 108)
+        .opacity(tutorial && level == 1 ? 0.0 : 1)
     }
 
-    private func used(_ id: String) {
-        boostersUsed += 1
-        Haptic.thud()
-        Track.booster(id, level: level)
+    private func booster(_ id: String, art: String, use: @escaping () -> Bool) -> some View {
+        BoosterButton(art: art, count: player.save.boosters[id] ?? 0, enabled: session.state == .playing) {
+            guard (Player.shared.save.boosters[id] ?? 0) > 0 else {
+                Sound.shared.play(.tick)
+                shop = id
+                return
+            }
+            if use() {
+                _ = Player.shared.useBooster(id)
+                boostersUsed += 1
+                Sound.shared.play(id == "hammer" ? .thud : .sparkle)
+                Haptic.thud()
+                Track.booster(id, level: level)
+            }
+        }
+    }
+
+    // MARK: results
+
+    private func won() {
+        // Pay at once (safe if the app is killed on the popup); the popup only shows it.
+        if !paidOut {
+            paidOut = true
+            let coins = Player.winCoins(movesLeft: session.movesLeft)
+            Player.shared.win(level: level, movesLeft: session.movesLeft)
+            if level <= 2 { Player.shared.update { $0.tutorialDone = true } }
+            Track.earn("coins", coins, from: "level_win")
+            Track.earn("stars", 1, from: "level_win")
+            Cloud.shared.push()
+        }
+        track("win")
+        Haptic.win()
+        Sound.shared.play(.win)
+        guard !instantWin else { showWin = true; return }
+        // let the water front reach the last goal, the goals burst and the panda cheer
+        let delay = Double(session.flow.order.values.max() ?? 0) * 0.05 + 1.0
+        DispatchQueue.main.asyncAfter(deadline: .now() + delay) { showWin = true }
+    }
+
+    private func buyMoves() {
+        let price = Prices.plus5(session.extraMovesBought)
+        guard Player.shared.spendGems(price) else { Router.shared.say(L("need_gems")); return }
+        Track.spend("gems", price, on: "plus5_moves")
+        Sound.shared.play(.coin)
+        withAnimation(.easeInOut(duration: 0.25)) { session.buyMoves(5) }
+    }
+
+    private func movesForAd() {
+        Ads.shared.showRewarded(placement: "moves") { ok in
+            if ok { withAnimation(.easeInOut(duration: 0.25)) { session.buyMoves(3, paid: false) } }
+            else { Router.shared.say(L("ad_not_ready")) }
+        }
+    }
+
+    private func retry() {
+        track("retry")
+        Player.shared.loseLife()
+        if Player.shared.save.lives > 0 {
+            Router.shared.restart(level)
+        } else {
+            Router.shared.go(.home)
+        }
+    }
+
+    private func giveUp() {
+        track("give_up")
+        Player.shared.loseLife()
+        Router.shared.go(.home)
     }
 
     private func track(_ result: String) {
         Track.levelEnd(level, result: result, movesLeft: session.movesLeft,
-                       movesUsed: session.def.moves + session.extraMovesBought * 5 - session.movesLeft,
+                       movesUsed: session.movesGranted - session.movesLeft,
                        extraBought: session.extraMovesBought, boosters: boostersUsed)
     }
 
     private func next() {
-        guard !paidOut else { return }
-        paidOut = true
-        let coins = Player.winCoins(movesLeft: session.movesLeft)
-        Player.shared.win(level: level, movesLeft: session.movesLeft)
-        Track.earn("coins", coins, from: "level_win")
-        Track.earn("stars", 1, from: "level_win")
-        Cloud.shared.push()
+        Sound.shared.play(.tick)
         Ads.shared.askTrackingIfNeeded(level: level)
         Router.shared.go(.home)
+    }
+}
+
+/// Tutorial line above the board (levels 1–2).
+struct TutorialPlaque: View {
+    let text: String
+    var body: some View {
+        ZStack {
+            Stretch("plaque", cap: 0.3)
+            GameText(text, size: 16).padding(.horizontal, 24)
+        }
+        .frame(width: 320, height: 48)
     }
 }
 
@@ -221,25 +301,35 @@ struct GoalBar: View {
     }
 }
 
-/// Moves left on a plaque; at 5 and below the alarm art takes over and pulses.
+/// Moves left. Normally a wooden plaque; at 5 and below the round alarm art takes over and pulses.
 struct MovesPlaque: View {
     let moves: Int
     let height: CGFloat
 
     var body: some View {
         let alarm = moves <= 5
+        let w = height * 1.15
         ZStack {
-            Sprite(alarm ? "moves_alarm" : "plaque")
-            VStack(spacing: -2) {
-                GameText(L("moves"), size: 12)
-                GameText("\(moves)", size: height * 0.36, color: alarm ? Color(red: 1, green: 0.86, blue: 0.8) : Theme.cream)
-                    .contentTransition(.numericText())
-                    .animation(.spring(response: 0.3, dampingFraction: 0.6), value: moves)
+            if alarm {
+                Sprite("moves_alarm").frame(width: height, height: height)
+                VStack(spacing: -4) {
+                    GameText(L("moves"), size: 12)
+                    GameText("\(moves)", size: height * 0.34, color: Color(red: 1, green: 0.88, blue: 0.82))
+                }
+            } else {
+                VStack(spacing: 0) {
+                    GameText(L("moves"), size: 13)
+                    ZStack {
+                        Sprite("plaque").frame(width: w, height: w / 2.73)
+                        GameText("\(moves)", size: w / 2.73 * 0.62)
+                    }
+                }
             }
         }
-        .frame(width: height * 1.15, height: height)
+        .frame(width: w, height: height)
         .modifier(Pulse(amount: 0.06, active: alarm))
         .id(alarm)
+        .animation(.spring(response: 0.3, dampingFraction: 0.6), value: moves)
     }
 }
 
@@ -279,7 +369,7 @@ struct PandaIdle: View {
     var body: some View {
         Group {
             switch state {
-            case .won: Sprite("panda_win")
+            case .won: Sprite("panda_wow")
             case .lost: Sprite("panda_lose")
             case .playing: Sprite(frame == 0 ? "panda_master" : "panda_blink_\(frame)")
             }
@@ -347,29 +437,34 @@ struct WinPopup: View {
             .frame(width: 320, height: 400)
             .offset(y: -30)
         }
-        .onAppear {
+        .task {
             withAnimation(.spring(response: 0.5, dampingFraction: 0.55)) { appear = true }
-            Task { @MainActor in
-                try? await Task.sleep(nanoseconds: 400_000_000)
-                while shown < total {
-                    shown = min(total, shown + 2)
-                    Haptic.tap()
-                    try? await Task.sleep(nanoseconds: 90_000_000)
-                }
+            Sound.shared.play(.fanfare, volume: 0.7)
+            try? await Task.sleep(nanoseconds: 400_000_000)
+            while shown < total && !Task.isCancelled {
+                shown = min(total, shown + 2)
+                Haptic.tap()
+                Sound.shared.play(.coin, volume: 0.35)
+                try? await Task.sleep(nanoseconds: 90_000_000)
             }
         }
     }
 }
 
-/// Lose: offer 5 more moves for gems (greyed if not enough), or give up and lose a life.
+/// Lose: what is still missing, +5 moves for gems (price grows), +3 for a video, try again, give up.
 struct LosePopup: View {
-    let canBuy: Bool
+    @ObservedObject var session: GameSession
     let gems: Int
+    let adReady: Bool
     let buy: () -> Void
-    var watchAd: () -> Void = {}
+    let watchAd: () -> Void
+    let retry: () -> Void
     let giveUp: () -> Void
 
     var body: some View {
+        let price = Prices.plus5(session.extraMovesBought)
+        let left = session.goalsLeft.filter { $0.1 > 0 }
+        let partly = left.count < session.goalsLeft.count || session.flow.wet.count > 3
         VStack(spacing: 0) {
             ZStack {
                 Stretch("lose_ribbon", cap: 0.3).frame(width: 320, height: 92)
@@ -378,26 +473,117 @@ struct LosePopup: View {
             .zIndex(1)
             ZStack {
                 Stretch("panel_parchment", cap: 0.3)
-                VStack(spacing: 12) {
-                    Sprite("panda_lose").frame(width: 130, height: 130)
-                    Text(L("lose_text"))
-                        .font(Theme.font(17))
-                        .foregroundColor(Theme.ink)
-                        .multilineTextAlignment(.center)
-                        .frame(width: 250)
-                        .fixedSize(horizontal: false, vertical: true)
-                    ArtButton(art: "btn_green", title: L("plus5"), subtitle: "20", icon: "cur_gem",
-                              width: 240, height: 72, enabled: canBuy, action: buy)
+                VStack(spacing: 10) {
+                    HStack(spacing: 14) {
+                        Sprite("panda_lose").frame(width: 104, height: 104)
+                        VStack(spacing: 6) {
+                            HStack(spacing: 8) {
+                                ForEach(Array(left.enumerated()), id: \.offset) { _, g in
+                                    ZStack(alignment: .bottomTrailing) {
+                                        Sprite(g.0 == .garden ? "goal_flowers" : "goal_pond").frame(width: 46, height: 46)
+                                        ZStack { Sprite("count_badge"); GameText("\(g.1)", size: 13) }
+                                            .frame(width: 24, height: 24).offset(x: 4, y: 4)
+                                    }
+                                }
+                            }
+                            Text(L(partly ? "lose_text" : "lose_text_far"))
+                                .font(Theme.font(15))
+                                .foregroundColor(Theme.ink)
+                                .multilineTextAlignment(.center)
+                                .frame(width: 150)
+                                .fixedSize(horizontal: false, vertical: true)
+                        }
+                    }
+                    ArtButton(art: "btn_green", title: L("plus5"), subtitle: "\(price)", icon: "cur_gem",
+                              width: 250, height: 68, enabled: gems >= price, action: buy)
                     ArtButton(art: "btn_orange", title: L("moves_for_ad"), icon: "ic_play",
-                              width: 240, height: 60, action: watchAd)
-                    ArtButton(art: "btn_red", title: L("give_up"), width: 200, height: 52, action: giveUp)
+                              width: 250, height: 58, enabled: adReady, action: watchAd)
+                    HStack(spacing: 10) {
+                        ArtButton(art: "btn_blue", title: L("retry"), width: 130, height: 50, action: retry)
+                        ArtButton(art: "btn_red", title: L("give_up"), width: 130, height: 50, action: giveUp)
+                    }
                 }
                 .padding(.top, 34)
-                .padding(.bottom, 24)
+                .padding(.bottom, 22)
             }
-            .frame(width: 320, height: 500)
+            .frame(width: 320, height: 470)
             .offset(y: -30)
         }
+    }
+}
+
+/// Leaving a level after a move costs a life: ask first (own popup, never a system alert).
+struct QuitPopup: View {
+    let stay: () -> Void
+    let leave: () -> Void
+    var body: some View {
+        ZStack {
+            Stretch("panel_parchment", cap: 0.3)
+            VStack(spacing: 14) {
+                GameText(L("quit_title"), size: 24, title: true)
+                HStack(spacing: 6) {
+                    Sprite("cur_heart").frame(width: 40, height: 40)
+                    GameText("-1", size: 26)
+                }
+                Text(L("quit_text"))
+                    .font(Theme.font(16)).foregroundColor(Theme.ink)
+                    .multilineTextAlignment(.center).frame(width: 240)
+                    .fixedSize(horizontal: false, vertical: true)
+                ArtButton(art: "btn_green", title: L("keep_playing"), width: 230, height: 62, action: stay)
+                ArtButton(art: "btn_red", title: L("leave"), width: 170, height: 48, action: leave)
+            }
+            .padding(.vertical, 26)
+        }
+        .frame(width: 310, height: 360)
+    }
+}
+
+/// Out of a booster: buy one for coins or get one for a video.
+struct BoosterShopPopup: View {
+    let booster: String
+    let coins: Int
+    let adReady: Bool
+    let close: () -> Void
+
+    var body: some View {
+        let price = Prices.booster[booster] ?? 0
+        ZStack(alignment: .topTrailing) {
+            ZStack {
+                Stretch("panel_parchment", cap: 0.3)
+                VStack(spacing: 12) {
+                    GameText(L(booster == "compass" ? "hint" : booster), size: 24, title: true)
+                    Sprite(art).frame(width: 96, height: 96).bob(4)
+                    Text(L("bst_" + booster + "_text"))
+                        .font(Theme.font(15)).foregroundColor(Theme.ink)
+                        .multilineTextAlignment(.center).frame(width: 240)
+                        .fixedSize(horizontal: false, vertical: true)
+                    ArtButton(art: "btn_green", title: "\(price)", icon: "cur_coin",
+                              width: 220, height: 62, enabled: coins >= price) {
+                        if Player.shared.buyBooster(booster) {
+                            Sound.shared.play(.coin)
+                            Track.spend("coins", price, on: "booster_" + booster)
+                            close()
+                        }
+                    }
+                    ArtButton(art: "btn_orange", title: L("free_for_ad"), icon: "ic_play",
+                              width: 220, height: 54, enabled: adReady) {
+                        Ads.shared.showRewarded(placement: "booster_" + booster) { ok in
+                            if ok { Player.shared.update { $0.boosters[booster, default: 0] += 1 }; close() }
+                            else { Router.shared.say(L("ad_not_ready")) }
+                        }
+                    }
+                }
+                .padding(.vertical, 24)
+            }
+            .frame(width: 310, height: 420)
+            Button(action: close) { Sprite("btn_close").frame(width: 48, height: 48) }
+                .buttonStyle(PressStyle())
+                .offset(x: 10, y: -10)
+        }
+    }
+
+    private var art: String {
+        ["compass": "bst_compass", "turn": "bst_free_turn", "hammer": "bst_hammer"][booster] ?? "bst_compass"
     }
 }
 

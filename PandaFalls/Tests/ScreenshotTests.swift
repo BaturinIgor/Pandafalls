@@ -33,7 +33,7 @@ final class ScreenshotTests: XCTestCase {
         var list: [(String, AnyView)] = [("home", AnyView(HomeView()))]
         list.append(("level", AnyView(LevelView(level: 14, session: session(level: 14, turns: 2)))))
         let won = session(level: 3, turns: 40)
-        list.append(("win", AnyView(LevelView(level: 3, session: won))))
+        list.append(("win", AnyView(LevelView(level: 3, session: won, instantWin: true))))
         let lost = GameSession(def: LevelStore.shared.level(9)!)
         let c = lost.board.allCells.first { lost.board[$0].turnable && !lost.def.isRight(lost.board, $0) }
         while lost.state == .playing, let cell = c { lost.tap(cell) }

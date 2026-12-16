@@ -18,6 +18,8 @@ final class GameSession: ObservableObject {
     @Published private(set) var spins: [Int]
     @Published private(set) var hint: Cell?
     @Published private(set) var extraMovesBought = 0
+    /// Every move the player was given (start + bought + video), for analytics.
+    private(set) var movesGranted = 0
     /// Bumped whenever a goal fills, for the burst animation.
     @Published private(set) var lastFilled: Cell?
 
@@ -27,6 +29,7 @@ final class GameSession: ObservableObject {
         board = b
         flow = b.flow()
         movesLeft = def.moves
+        movesGranted = def.moves
         spins = b.tiles.map { $0.rotation }
     }
 
@@ -56,6 +59,8 @@ final class GameSession: ObservableObject {
     /// Compass: points at one path tile that is still wrong.
     func showHint() -> Bool {
         guard state == .playing else { return false }
+        if let h = hint, !def.isRight(board, h) { return false }   // already showing: don't spend another
+        hint = nil
         let wrong = def.pathCells(board).filter { !def.isRight(board, $0) }
         guard let c = wrong.min(by: { (flow.order[$0] ?? 99, $0.y) < (flow.order[$1] ?? 99, $1.y) }) ?? wrong.first else { return false }
         hint = c
@@ -77,10 +82,30 @@ final class GameSession: ObservableObject {
         return true
     }
 
-    func buyMoves(_ n: Int = 5) {
+    /// Hammer: sets up to 3 wrong path tiles right at once.
+    func hammer() -> Bool {
+        guard state == .playing else { return false }
+        var fixed = 0
+        for _ in 0..<3 where state == .playing {
+            let wrong = def.pathCells(board).filter { !def.isRight(board, $0) }
+            guard !wrong.isEmpty else { break }
+            _ = fixOne(); fixed += 1
+        }
+        return fixed > 0
+    }
+
+    /// Tutorial hint: free, no booster spent.
+    func tutorialHint() {
+        guard state == .playing else { return }
+        let wrong = def.pathCells(board).filter { !def.isRight(board, $0) }
+        hint = wrong.min { (flow.order[$0] ?? 99, $0.y, $0.x) < (flow.order[$1] ?? 99, $1.y, $1.x) }
+    }
+
+    func buyMoves(_ n: Int = 5, paid: Bool = true) {
         guard state == .lost else { return }
         movesLeft += n
-        extraMovesBought += 1
+        movesGranted += n
+        if paid { extraMovesBought += 1 }
         state = .playing
     }
 }

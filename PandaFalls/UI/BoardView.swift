@@ -17,25 +17,26 @@ struct BoardView: View {
 
     var body: some View {
         let b = session.board
-        // island scale: the grid must fit inside the inner stone area
-        let gridAspect = CGFloat(b.w) / CGFloat(b.h)
-        let maxIslandW = min(size.width, size.height * BoardArt.aspect)
-        let innerW0 = maxIslandW * BoardArt.inner.width
-        let innerH0 = (maxIslandW / BoardArt.aspect) * BoardArt.inner.height
-        let tile = floor(min(innerW0 / CGFloat(b.w), innerH0 / CGFloat(b.h)))
+        // The stone plaza is what matters (finger-size tiles): it gets up to 92% of the width and
+        // height; the island around it may run past the screen sides and is clipped (grass and cliff only).
+        let k = min(size.width * 0.92 / BoardArt.inner.width,
+                    size.height * 0.92 * BoardArt.aspect / BoardArt.inner.height)
+        let islandW = k, islandH = k / BoardArt.aspect
+        let plazaW = islandW * BoardArt.inner.width, plazaH = islandH * BoardArt.inner.height
+        let tile = floor(min(plazaW / CGFloat(b.w), plazaH / CGFloat(b.h)))
         let gridW = tile * CGFloat(b.w), gridH = tile * CGFloat(b.h)
-        // grow the island a little so a narrow grid still sits on stone
-        let islandW = max(maxIslandW, gridW / BoardArt.inner.width * (gridAspect < 0.8 ? 1.0 : 1.0))
-        let islandH = islandW / BoardArt.aspect
-        let innerCenterY = (BoardArt.inner.minY + BoardArt.inner.height / 2) * islandH - islandH / 2
+        // plaza centre relative to the island centre: move the island so the plaza sits in the middle
+        let plazaDX = (BoardArt.inner.midX - 0.5) * islandW
+        let plazaDY = (BoardArt.inner.midY - 0.5) * islandH
 
         ZStack {
             Sprite("board_island").frame(width: islandW, height: islandH)
+                .offset(x: -plazaDX, y: -plazaDY)
             grid(tile: tile)
                 .frame(width: gridW, height: gridH)
-                .offset(y: innerCenterY)
         }
         .frame(width: size.width, height: size.height)
+        .clipped()
     }
 
     private func grid(tile: CGFloat) -> some View {
@@ -58,6 +59,7 @@ struct TileView: View {
     let cell: Cell
     let size: CGFloat
     @State private var bump = false
+    @State private var burst: CGFloat = 1
 
     var body: some View {
         let t = session.board[cell]
@@ -100,6 +102,19 @@ struct TileView: View {
             if session.hint == cell {
                 HintMark(size: size)
             }
+            if t.kind.isGoal {
+                // goal filled: a ring and sparkles burst out of it
+                ZStack {
+                    Sprite("fx_ring").scaleEffect(0.5 + burst * 1.6)
+                    ForEach(0..<6, id: \.self) { i in
+                        let a = Double(i) / 6 * 2 * .pi
+                        Sprite("fx_sparkle_a").frame(width: size * 0.25, height: size * 0.32)
+                            .offset(x: CGFloat(cos(a)) * size * burst, y: CGFloat(sin(a)) * size * burst)
+                    }
+                }
+                .opacity(Double(1 - burst))
+                .allowsHitTesting(false)
+            }
         }
         .frame(width: size, height: size)
         .scaleEffect(bump ? 0.9 : 1)
@@ -107,11 +122,21 @@ struct TileView: View {
         .onTapGesture {
             guard t.turnable, session.state == .playing else { return }
             Haptic.tap()
+            Sound.shared.play(.turn, volume: 0.6)
             withAnimation(.spring(response: 0.16, dampingFraction: 0.5)) { bump = true }
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.1) {
                 withAnimation(.spring(response: 0.3, dampingFraction: 0.45)) { bump = false }
             }
             session.tap(cell)
+        }
+        .onChange(of: filled) { f in
+            guard f else { return }
+            DispatchQueue.main.asyncAfter(deadline: .now() + delay) {
+                Sound.shared.play(.fill)
+                Haptic.thud()
+                burst = 0
+                withAnimation(.easeOut(duration: 0.8)) { burst = 1 }
+            }
         }
         .accessibilityLabel(Text("\(t.kind)"))
     }

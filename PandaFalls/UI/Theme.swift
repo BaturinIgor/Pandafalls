@@ -45,7 +45,7 @@ struct GameText: View {
             Text(text).font(f).foregroundColor(color)
         }
         .lineLimit(1)
-        .minimumScaleFactor(0.6)
+        .minimumScaleFactor(max(0.6, min(1, 12 / max(size, 1))))   // never below 12 pt
         .fixedSize(horizontal: false, vertical: true)
     }
 }

@@ -86,28 +86,31 @@ struct ArtButton: View {
     }
 }
 
-/// Island restoration bar: track art, green fill clipped to progress, island badge left, chest right.
+/// Island restoration bar: the track art at its own 3.3 : 1 shape, the green fill inside it,
+/// island badge on the left end, chest on the right end (both overlapping the track ends).
 struct IslandProgress: View {
     let step: Int
     let total: Int
     var width: CGFloat = 300
 
     var body: some View {
-        let h = width * 0.15
+        let trackW = width * 0.78
+        let trackH = trackW / 3.3
         let p = CGFloat(step) / CGFloat(max(1, total))
-        ZStack {
-            Sprite("progress_track").frame(width: width, height: h * 1.0)
-            Sprite("progress_fill")
-                .frame(width: width * 0.8, height: h * 0.46)
-                .mask(alignment: .leading) {
-                    Rectangle().frame(width: width * 0.8 * p)
-                }
-                .animation(.spring(response: 0.6, dampingFraction: 0.8), value: step)
-            GameText("\(step)/\(total)", size: h * 0.36)
-            Sprite("progress_island").frame(width: h * 1.25, height: h * 1.25).offset(x: -width / 2)
-            Sprite("progress_chest").frame(width: h * 1.3, height: h * 1.3).offset(x: width / 2).bob(3)
+        let badge = trackH * 1.25
+        HStack(spacing: -badge * 0.35) {
+            Sprite("progress_island").frame(width: badge, height: badge).zIndex(1)
+            ZStack {
+                Sprite("progress_track").frame(width: trackW, height: trackH)
+                Sprite("progress_fill")
+                    .frame(width: trackW * 0.84, height: trackW * 0.84 / 4.55)
+                    .mask(alignment: .leading) { Rectangle().frame(width: trackW * 0.84 * p) }
+                    .animation(.spring(response: 0.6, dampingFraction: 0.8), value: step)
+                GameText("\(step)/\(total)", size: max(13, trackH * 0.34))
+            }
+            Sprite("progress_chest").frame(width: badge * 1.05, height: badge * 1.05).bob(3).zIndex(1)
         }
-        .frame(width: width + h * 1.3, height: h * 1.4)
+        .frame(width: width, height: badge * 1.05)
     }
 }
 

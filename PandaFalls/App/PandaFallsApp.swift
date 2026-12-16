@@ -28,6 +28,7 @@ struct PandaFallsApp: App {
                     Track.log("app_open", ["level": Player.shared.save.level])
                     try? await Task.sleep(nanoseconds: 800_000_000)
                     Ads.shared.bootstrap()
+                    Sound.shared.music("home")
                 }
         }
         .onChange(of: phase) { p in
@@ -47,14 +48,21 @@ final class Router: ObservableObject {
     @Published var screen: Screen = .home
     /// Text of the short toast at the bottom ("Скоро", "Нужно ещё 2").
     @Published var toast: String?
+    /// Bumped on "try again" so the level view is rebuilt from scratch.
+    @Published var attempt = 0
     private var toastTask: Task<Void, Never>?
 
     func go(_ s: Screen) {
         switch s {
-        case .home: Track.screen("home")
-        case .level: Track.screen("level")
+        case .home: Track.screen("home"); Sound.shared.music("home")
+        case .level: Track.screen("level"); Sound.shared.music("level")
         }
         withAnimation(.easeInOut(duration: 0.3)) { screen = s }
+    }
+
+    func restart(_ n: Int) {
+        Track.screen("level")
+        withAnimation(.easeInOut(duration: 0.3)) { attempt += 1; screen = .level(n) }
     }
 
     /// Tap on a feature that is not there yet: toast + analytics (shows what players want next).
@@ -86,7 +94,7 @@ struct RootView: View {
                     .transition(.opacity)
             case .level(let n):
                 LevelScreen(level: n)
-                    .id(n)
+                    .id("\(n)-\(router.attempt)")
                     .transition(.opacity)
             }
             if let t = router.toast {

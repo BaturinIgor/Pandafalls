@@ -10,6 +10,10 @@ struct HomeView: View {
     @ObservedObject private var player = Player.shared
     @State private var now = Date()
     @State private var buildPop = false
+    @State private var showGift = false
+    @State private var showSettings = false
+    @State private var sparkle = 0
+    @ObservedObject private var ads = Ads.shared
 
     var body: some View {
         GeometryReader { g in
@@ -36,6 +40,27 @@ struct HomeView: View {
                 }
                 .frame(width: w)
                 .frame(maxWidth: .infinity)
+
+                BuildBurst(trigger: sparkle)
+                    .allowsHitTesting(false)
+
+                if showGift {
+                    Scrim().transition(.opacity)
+                    DailyGiftPopup(close: { showGift = false }).transition(.opacity)
+                }
+                if showSettings {
+                    Scrim().transition(.opacity)
+                    SettingsPopup(close: { showSettings = false }).transition(.opacity)
+                }
+            }
+            .animation(.easeInOut(duration: 0.25), value: showGift)
+            .animation(.easeInOut(duration: 0.25), value: showSettings)
+        }
+        .onAppear {
+            Sound.shared.music("home")
+            // the gift opens by itself once a day, after the first two (tutorial) levels
+            if Player.shared.giftAvailable && Player.shared.save.level > 2 && !Services.isTesting {
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) { showGift = true }
             }
         }
         .onReceive(Timer.publish(every: 1, on: .main, in: .common).autoconnect()) { d in
@@ -62,7 +87,7 @@ struct HomeView: View {
             CurrencyPill(icon: "cur_coin", value: fmt(player.save.coins), width: pillW)
             CurrencyPill(icon: "cur_gem", value: fmt(player.save.gems), width: pillW)
             Spacer(minLength: 0)
-            RoundButton(icon: "ic_gear", size: 48) { Router.shared.soon("settings") }
+            RoundButton(icon: "ic_gear", size: 48) { Sound.shared.play(.tick); showSettings = true }
         }
         .frame(width: width)
     }
@@ -72,21 +97,24 @@ struct HomeView: View {
     private func sideButtons(width: CGFloat) -> some View {
         HStack(alignment: .top) {
             VStack(spacing: 14) {
-                RoundButton(icon: "ic_calendar", caption: L("daily"), size: 58, dot: true) { Router.shared.soon("daily") }
-                RoundButton(icon: "cur_trophy", caption: L("rating"), size: 58) { Router.shared.soon("rating") }
+                RoundButton(icon: "cur_gift", caption: L("daily"), size: 58, dot: player.giftAvailable) {
+                    Sound.shared.play(.tick); showGift = true
+                }
+                .pulse(0.05, active: player.giftAvailable)
+                .id("gift\(player.giftAvailable)")
+                RoundButton(icon: "cur_trophy", caption: L("rating"), size: 58, enabled: false) { Router.shared.soon("rating") }
             }
             Spacer(minLength: 0)
             VStack(spacing: 14) {
                 Button { Router.shared.soon("event") } label: {
-                    ZStack(alignment: .topTrailing) {
-                        Sprite("event_card").frame(width: 76, height: 92)
-                        Sprite("dot_red").frame(width: 18, height: 18).offset(x: 2, y: -2)
-                    }
+                    Sprite("event_card").frame(width: 76, height: 92)
+                        .saturation(0.25).opacity(0.85)
                 }
                 .buttonStyle(PressStyle())
                 .bob(4, period: 2.0)
                 Button { Router.shared.soon("offer") } label: {
                     Sprite("offer_cloud").frame(width: 84, height: 70)
+                        .saturation(0.25).opacity(0.85)
                 }
                 .buttonStyle(PressStyle())
                 .bob(5, period: 2.6)
@@ -102,7 +130,8 @@ struct HomeView: View {
     private var buildBubble: some View {
         let step = player.save.islandStep
         let cost = Player.shared.nextStepCost
-        let affordable = cost.map { player.save.stars >= $0 } ?? true
+        let lastDone = cost == nil && player.save.island >= Island.count
+        let affordable = cost.map { player.save.stars >= $0 } ?? !lastDone
         return Button {
             if cost == nil {
                 if player.save.island < Island.count {
@@ -118,6 +147,9 @@ struct HomeView: View {
                 Track.build(island: player.save.island, step: player.save.islandStep, stars: cost ?? 0)
                 Cloud.shared.push()
                 Haptic.win()
+                Sound.shared.play(.sparkle)
+                Sound.shared.play(.reveal, volume: 0.5)
+                sparkle += 1
                 withAnimation(.spring(response: 0.3, dampingFraction: 0.4)) { buildPop = true }
                 DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) {
                     withAnimation(.spring(response: 0.4, dampingFraction: 0.6)) { buildPop = false }
@@ -130,7 +162,7 @@ struct HomeView: View {
                 ZStack {
                     Sprite("build_bubble")
                     if cost != nil {
-                        Sprite("build_ghost_bridge").padding(30).opacity(0.85)
+                        Sprite(ghost(step)).padding(30).opacity(0.85)
                     } else {
                         Sprite("progress_chest").padding(30)
                     }
@@ -159,6 +191,12 @@ struct HomeView: View {
         .frame(maxHeight: .infinity, alignment: .center)
     }
 
+    /// Ghost picture of the next building; falls back to the bridge until art 176 arrives.
+    private func ghost(_ step: Int) -> String {
+        let name = "ghost_" + (Island.stepNames.indices.contains(step) ? Island.stepNames[step] : "bridge")
+        return Art.image(name) != nil ? name : "build_ghost_bridge"
+    }
+
     // MARK: play
 
     private var playButton: some View {
@@ -171,7 +209,7 @@ struct HomeView: View {
                 }
             } else {
                 ArtButton(art: "btn_orange", title: L("life_for_ad"), icon: "cur_heart",
-                          width: 270, height: 88) {
+                          width: 270, height: 88, enabled: ads.rewardedReady) {
                     Ads.shared.showRewarded(placement: "life") { ok in
                         if ok { Player.shared.update { $0.lives = max($0.lives, 1) } }
                         else { Router.shared.say(L("ad_not_ready")) }
@@ -219,5 +257,150 @@ struct HomeView: View {
             .padding(.horizontal, 12)
         }
         .frame(width: width, height: 84)
+    }
+}
+
+/// Sparkles bursting over the island when a step is built (Gemini sparkle sprites, moved by code).
+struct BuildBurst: View {
+    let trigger: Int
+    @State private var t: CGFloat = 1
+
+    var body: some View {
+        ZStack {
+            ForEach(0..<14, id: \.self) { i in
+                let a = Double(i) / 14 * 2 * .pi
+                let r = 40 + 150 * t
+                Sprite(i % 2 == 0 ? "fx_sparkle_a" : "fx_sparkle_b")
+                    .frame(width: 26, height: 32)
+                    .offset(x: CGFloat(cos(a)) * r, y: CGFloat(sin(a)) * r * 0.8)
+                    .opacity(Double(1 - t))
+                    .scaleEffect(1.2 - t * 0.6)
+            }
+            Sprite("fx_ring").frame(width: 120, height: 120)
+                .scaleEffect(0.4 + t * 2.2).opacity(Double(1 - t) * 0.9)
+        }
+        .onChange(of: trigger) { _ in
+            t = 0
+            withAnimation(.easeOut(duration: 0.9)) { t = 1 }
+        }
+    }
+}
+
+/// Daily gift: 7 days in a row, day 7 is the big one. Claimed by tapping "Claim".
+struct DailyGiftPopup: View {
+    let close: () -> Void
+    @ObservedObject private var player = Player.shared
+    @State private var claimed: DailyGift.Reward?
+
+    var body: some View {
+        let avail = player.giftAvailable
+        let yesterday = DailyGift.dayKey(Date().addingTimeInterval(-86_400))
+        let nextDay = player.save.giftDay == yesterday || !avail ? player.save.giftStreak % 7 + 1 : 1
+        let today = avail ? nextDay : player.save.giftStreak
+        ZStack(alignment: .topTrailing) {
+            ZStack {
+                Stretch("panel_parchment", cap: 0.3)
+                VStack(spacing: 10) {
+                    GameText(L("gift_title"), size: 26, title: true)
+                    LazyVGrid(columns: Array(repeating: GridItem(.fixed(62), spacing: 6), count: 4), spacing: 8) {
+                        ForEach(1...7, id: \.self) { d in
+                            dayCell(d, today: today, avail: avail)
+                        }
+                    }
+                    .frame(width: 270)
+                    if avail {
+                        ArtButton(art: "btn_green", title: L("take"), width: 220, height: 64) {
+                            if let r = Player.shared.claimGift() {
+                                claimed = r
+                                Sound.shared.play(.reveal)
+                                Haptic.win()
+                                Track.log("daily_gift", ["day": Player.shared.save.giftStreak])
+                                if r.coins > 0 { Track.earn("coins", r.coins, from: "daily_gift") }
+                                if r.gems > 0 { Track.earn("gems", r.gems, from: "daily_gift") }
+                                DispatchQueue.main.asyncAfter(deadline: .now() + 1.1) { close() }
+                            }
+                        }
+                        .pulse(0.04)
+                    } else {
+                        GameText(L("come_tomorrow"), size: 16, color: Theme.ink, outline: Theme.cream)
+                    }
+                }
+                .padding(.vertical, 24)
+            }
+            .frame(width: 320, height: 430)
+            Button(action: close) { Sprite("btn_close").frame(width: 48, height: 48) }
+                .buttonStyle(PressStyle())
+                .offset(x: 10, y: -10)
+        }
+    }
+
+    private func dayCell(_ d: Int, today: Int, avail: Bool) -> some View {
+        let r = DailyGift.cycle[d - 1]
+        let isToday = d == today
+        let done = d < today || (d == today && !avail)
+        let icon = r.booster.map { ["compass": "bst_compass", "turn": "bst_free_turn", "hammer": "bst_hammer"][$0] ?? "cur_gift" }
+            ?? (r.gems > 0 ? "cur_gems" : "cur_coins")
+        let amount = r.booster != nil ? "x1" : (r.gems > 0 ? "\(r.gems)" : "\(r.coins)")
+        return ZStack {
+            Sprite(isToday ? "goal_socket_done" : "goal_socket")
+            VStack(spacing: 0) {
+                GameText(L("gift_day", d), size: 12)
+                Sprite(icon).frame(width: 30, height: 30)
+                GameText(amount, size: 13)
+            }
+            if done { Sprite("ic_check").frame(width: 26, height: 26).offset(x: 20, y: 22) }
+        }
+        .frame(width: 62, height: 74)
+        .scaleEffect(isToday && claimed != nil ? 1.15 : 1)
+        .animation(.spring(response: 0.35, dampingFraction: 0.5), value: claimed != nil)
+        .saturation(done && !isToday ? 0.4 : 1)
+    }
+}
+
+/// Settings: sound, music, privacy choices (Google consent form), all in our own popup.
+struct SettingsPopup: View {
+    let close: () -> Void
+    @ObservedObject private var player = Player.shared
+
+    var body: some View {
+        ZStack(alignment: .topTrailing) {
+            ZStack {
+                Stretch("panel_parchment", cap: 0.3)
+                VStack(spacing: 16) {
+                    GameText(L("settings"), size: 26, title: true)
+                    row(icon: player.save.sound ? "ic_sound" : "ic_mute", title: L("sound"), on: player.save.sound) {
+                        Player.shared.update { $0.sound.toggle() }
+                        Sound.shared.play(.tick)
+                    }
+                    row(icon: "ic_music", title: L("music"), on: player.save.music) {
+                        Player.shared.update { $0.music.toggle() }
+                        if Player.shared.save.music { Sound.shared.music("home") } else { Sound.shared.stopMusic() }
+                    }
+                    ArtButton(art: "btn_blue", title: L("privacy"), width: 230, height: 54) {
+                        Ads.shared.showPrivacyOptions()
+                    }
+                    GameText("Panda Falls " + (Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? ""),
+                             size: 12, color: Theme.ink, outline: Theme.cream)
+                }
+                .padding(.vertical, 24)
+            }
+            .frame(width: 310, height: 380)
+            Button(action: close) { Sprite("btn_close").frame(width: 48, height: 48) }
+                .buttonStyle(PressStyle())
+                .offset(x: 10, y: -10)
+        }
+    }
+
+    private func row(icon: String, title: String, on: Bool, toggle: @escaping () -> Void) -> some View {
+        Button(action: toggle) {
+            HStack(spacing: 12) {
+                Sprite(icon).frame(width: 40, height: 40)
+                GameText(title, size: 20, color: Theme.ink, outline: Theme.cream)
+                    .frame(width: 110, alignment: .leading)
+                Sprite(on ? "toggle_on" : "toggle_off").frame(width: 70, height: 40)
+            }
+            .frame(width: 240)
+        }
+        .buttonStyle(PressStyle())
     }
 }

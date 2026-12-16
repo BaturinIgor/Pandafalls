@@ -19,6 +19,55 @@ struct PlayerSave: Codable, Equatable {
     var boosters: [String: Int] = ["compass": 3, "hammer": 1, "turn": 1]
     var sound = true
     var music = true
+    /// Daily gift: last claimed day ("2026-12-16") and the streak (1...7, then it loops).
+    var giftDay: String = ""
+    var giftStreak: Int = 0
+    var tutorialDone = false
+
+    init() {}
+    // Tolerant decoding: fields added later keep their defaults on old saves.
+    init(from d: Decoder) throws {
+        let c = try d.container(keyedBy: CodingKeys.self)
+        let z = PlayerSave()
+        level = (try? c.decode(Int.self, forKey: .level)) ?? z.level
+        stars = (try? c.decode(Int.self, forKey: .stars)) ?? z.stars
+        coins = (try? c.decode(Int.self, forKey: .coins)) ?? z.coins
+        gems = (try? c.decode(Int.self, forKey: .gems)) ?? z.gems
+        lives = (try? c.decode(Int.self, forKey: .lives)) ?? z.lives
+        livesStamp = (try? c.decode(Date.self, forKey: .livesStamp)) ?? z.livesStamp
+        island = (try? c.decode(Int.self, forKey: .island)) ?? z.island
+        islandStep = (try? c.decode(Int.self, forKey: .islandStep)) ?? z.islandStep
+        boosters = (try? c.decode([String: Int].self, forKey: .boosters)) ?? z.boosters
+        sound = (try? c.decode(Bool.self, forKey: .sound)) ?? z.sound
+        music = (try? c.decode(Bool.self, forKey: .music)) ?? z.music
+        giftDay = (try? c.decode(String.self, forKey: .giftDay)) ?? z.giftDay
+        giftStreak = (try? c.decode(Int.self, forKey: .giftStreak)) ?? z.giftStreak
+        tutorialDone = (try? c.decode(Bool.self, forKey: .tutorialDone)) ?? z.tutorialDone
+    }
+}
+
+/// The daily gift: 7-day cycle, day 7 is the big one. Gems come from here and from building.
+enum DailyGift {
+    struct Reward { let coins: Int; let gems: Int; let booster: String? }
+    static let cycle: [Reward] = [
+        Reward(coins: 50, gems: 0, booster: nil), Reward(coins: 0, gems: 0, booster: "compass"),
+        Reward(coins: 100, gems: 0, booster: nil), Reward(coins: 0, gems: 5, booster: nil),
+        Reward(coins: 0, gems: 0, booster: "turn"), Reward(coins: 150, gems: 0, booster: nil),
+        Reward(coins: 200, gems: 15, booster: "hammer"),
+    ]
+    static func dayKey(_ d: Date = Date()) -> String {
+        let f = DateFormatter(); f.calendar = Calendar(identifier: .gregorian); f.dateFormat = "yyyy-MM-dd"
+        return f.string(from: d)
+    }
+}
+
+/// Booster prices in coins (the coin sink) — the shop popup and "+5 moves" escalation.
+enum Prices {
+    static let booster: [String: Int] = ["compass": 150, "turn": 200, "hammer": 300]
+    /// +5 moves on the lose popup: 20, 40, 60... gems within one level attempt.
+    static func plus5(_ bought: Int) -> Int { 20 * (bought + 1) }
+    static let buildGems = 3        // every island step
+    static let islandGems = 30      // finishing an island
 }
 
 enum Island {
@@ -103,6 +152,29 @@ final class Player: ObservableObject {
         }
     }
 
+    var giftAvailable: Bool { save.giftDay != DailyGift.dayKey() }
+
+    /// Claims today's gift; returns the reward (nil if already taken today).
+    func claimGift(now: Date = Date()) -> DailyGift.Reward? {
+        let today = DailyGift.dayKey(now)
+        guard save.giftDay != today else { return nil }
+        let yesterday = DailyGift.dayKey(now.addingTimeInterval(-86_400))
+        let streak = save.giftDay == yesterday ? save.giftStreak % 7 + 1 : 1
+        let r = DailyGift.cycle[streak - 1]
+        update { s in
+            s.giftDay = today; s.giftStreak = streak
+            s.coins += r.coins; s.gems += r.gems
+            if let b = r.booster { s.boosters[b, default: 0] += 1 }
+        }
+        return r
+    }
+
+    func buyBooster(_ id: String) -> Bool {
+        guard let p = Prices.booster[id], save.coins >= p else { return false }
+        update { $0.coins -= p; $0.boosters[id, default: 0] += 1 }
+        return true
+    }
+
     func spendGems(_ n: Int) -> Bool {
         guard save.gems >= n else { return false }
         update { $0.gems -= n }
@@ -130,6 +202,8 @@ final class Player: ObservableObject {
         update { s in
             s.stars -= cost
             s.islandStep += 1
+            s.gems += Prices.buildGems
+            if s.islandStep >= Island.steps { s.gems += Prices.islandGems }
         }
         return true
     }

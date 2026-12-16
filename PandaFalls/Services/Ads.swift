@@ -66,6 +66,14 @@ final class Ads: NSObject, ObservableObject {
         #endif
     }
 
+    /// "Privacy" in Settings: Google's form to change the ad consent (required for EU players).
+    func showPrivacyOptions() {
+        #if canImport(UserMessagingPlatform)
+        guard let vc = Self.topVC() else { return }
+        ConsentForm.presentPrivacyOptionsForm(from: vc) { _ in }
+        #endif
+    }
+
     /// App Tracking Transparency: asked once, after the player has won a few levels (not at first launch).
     func askTrackingIfNeeded(level: Int) {
         guard level >= 6, ATTrackingManager.trackingAuthorizationStatus == .notDetermined else { return }
