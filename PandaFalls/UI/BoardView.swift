@@ -28,13 +28,17 @@ struct BoardView: View {
         let plazaDY = (BoardArt.inner.midY - 0.5) * islandH
 
         ZStack {
+            // win: the island overflows and a waterfall pours off its underside (behind the island)
+            if session.state == .won {
+                EdgeFall(width: islandW * 0.2)
+                    .offset(x: -plazaDX, y: -plazaDY + islandH * 0.40)
+            }
             Sprite("board_island").frame(width: islandW, height: islandH)
                 .offset(x: -plazaDX, y: -plazaDY)
             grid(tile: tile)
                 .frame(width: gridW, height: gridH)
         }
         .frame(width: size.width, height: size.height)
-        .clipped()
     }
 
     private func grid(tile: CGFloat) -> some View {
@@ -215,5 +219,34 @@ struct LeakDrip: View {
         .rotationEffect(.degrees(t ? 2 : -2))
         .allowsHitTesting(false)
         .onAppear { t = true }
+    }
+}
+
+
+/// The signature win moment: a waterfall pours off the island's edge. Two Gemini frames swap
+/// (the water shimmers), the stream is revealed top-down, the foam at the bottom bounces.
+struct EdgeFall: View {
+    let width: CGFloat
+    @State private var reveal: CGFloat = 0
+    @State private var start = Date()
+
+    var body: some View {
+        let h = width * 512 / 297
+        TimelineView(.animation) { tl in
+            let t = tl.date.timeIntervalSince(start)
+            let frame = Int(t / 0.14) % 2
+            Sprite("fall_edge_\(frame)")
+                .frame(width: width, height: h)
+                .scaleEffect(x: 1 + 0.03 * CGFloat(sin(t * 9)), y: 1, anchor: .bottom)
+                .mask(alignment: .top) {
+                    Rectangle().frame(width: width * 1.2, height: h * reveal)
+                }
+        }
+        .frame(width: width, height: h, alignment: .top)
+        .offset(y: h / 2)
+        .onAppear {
+            start = Date()
+            withAnimation(.easeIn(duration: 0.7).delay(0.25)) { reveal = 1 }
+        }
     }
 }
