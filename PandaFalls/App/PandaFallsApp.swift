@@ -9,6 +9,7 @@ final class AppDelegate: NSObject, UIApplicationDelegate {
     func application(_ application: UIApplication,
                      didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]? = nil) -> Bool {
         Services.configure()
+        Cloud.shared.pull()
         return true
     }
 }
@@ -55,6 +56,7 @@ final class Router: ObservableObject {
     /// Shop popups shown over any screen.
     @Published var shop = false
     @Published var offer = false
+    @Published var lives = false
     @Published var reward: ShopItem?
     private var toastTask: Task<Void, Never>?
 
@@ -80,6 +82,11 @@ final class Router: ObservableObject {
     func openShop(_ from: String) {
         Track.log("shop_from", ["from": from])
         withAnimation(.easeInOut(duration: 0.25)) { offer = false; shop = true }
+    }
+
+    func openLives(_ from: String) {
+        Track.log("lives_popup", ["from": from])
+        withAnimation(.easeInOut(duration: 0.25)) { lives = true }
     }
 
     func openOffer() {
@@ -111,6 +118,11 @@ struct RootView: View {
             case .level(let n):
                 LevelScreen(level: n)
                     .id("\(n)-\(router.attempt)")
+                    .transition(.opacity)
+            }
+            if router.lives && !router.shop {
+                Scrim().transition(.opacity)
+                LivesPopup(close: { withAnimation(.easeInOut(duration: 0.25)) { router.lives = false } })
                     .transition(.opacity)
             }
             if router.shop || router.offer || router.reward != nil {

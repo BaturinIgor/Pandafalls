@@ -2,9 +2,9 @@
  "prefix": "com.dawnwell.pandafalls.",
  "iaps": [
   {
-   "productId": "com.dawnwell.pandafalls.starter",
-   "ref": "starter",
-   "type": "NON_CONSUMABLE",
+   "productId": "com.dawnwell.pandafalls.starterpack",
+   "ref": "starterpack",
+   "type": "CONSUMABLE",
    "usd": "1.99",
    "locs": {
     "en-US": {

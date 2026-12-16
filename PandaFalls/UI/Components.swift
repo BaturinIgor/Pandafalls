@@ -74,14 +74,18 @@ struct ArtButton: View {
     var width: CGFloat = 260
     var height: CGFloat = 84
     var enabled = true
+    /// said in a toast when a greyed button is tapped (never a silent tap)
+    var whyDisabled: String? = nil
     var action: () -> Void
 
     var body: some View {
-        Button(action: { if enabled { action() } }) {
+        Button(action: {
+            if enabled { action() } else if let w = whyDisabled { Router.shared.say(w); Haptic.tap() }
+        }) {
             ZStack {
                 Stretch(enabled ? art : "btn_grey", cap: 0.3)
                 HStack(spacing: 8) {
-                    if let i = icon { Sprite(i).frame(width: height * 0.5, height: height * 0.5) }
+                    if let i = icon { Sprite(i).frame(width: height * 0.5, height: height * 0.5).saturation(enabled ? 1 : 0) }
                     VStack(spacing: 0) {
                         GameText(title, size: height * 0.34)
                         if let s = subtitle { GameText(s, size: max(12, height * 0.18)) }

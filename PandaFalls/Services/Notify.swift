@@ -9,33 +9,46 @@ import UserNotifications
 
 enum Notify {
     static func request() {
-        UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound, .badge]) { ok, _ in
+        UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound]) { ok, _ in
             Track.log("push_permission", ["granted": ok ? 1 : 0])
         }
     }
 
     /// Called when the app goes to the background: replace all pending reminders.
     static func schedule() {
+        // read the save on the main thread, schedule from the callback
+        let p = Player.shared
+        let missing = Player.maxLives - p.save.lives
+        let fullIn = p.nextLifeIn().map { $0 + Double(max(0, missing - 1)) * Player.lifeSeconds }
         let c = UNUserNotificationCenter.current()
         c.getNotificationSettings { st in
             guard st.authorizationStatus == .authorized else { return }
             c.removeAllPendingNotificationRequests()
-            let p = Player.shared
-            let missing = Player.maxLives - p.save.lives
-            if missing > 0, let next = p.nextLifeIn() {
-                let full = next + Double(missing - 1) * Player.lifeSeconds
-                add(c, id: "lives", text: L("push_lives"), after: max(60, full))
+            if missing > 0, let full = fullIn {
+                add(c, id: "lives", text: L("push_lives"), at: quiet(Date().addingTimeInterval(max(60, full))))
             }
-            // tomorrow 10:00 local: the daily gift
-            var d = Calendar.current.dateComponents([.year, .month, .day], from: Date().addingTimeInterval(86_400))
-            d.hour = 10
-            if let t = Calendar.current.date(from: d) {
-                add(c, id: "gift", text: L("push_gift"), after: t.timeIntervalSinceNow)
+            // the daily gift at 10:00 local tomorrow, then day 3 and day 7 for players who drifted away
+            for (i, day) in [1, 3, 7].enumerated() {
+                var d = Calendar.current.dateComponents([.year, .month, .day], from: Date().addingTimeInterval(Double(day) * 86_400))
+                d.hour = 10
+                if let t = Calendar.current.date(from: d) {
+                    add(c, id: "gift\(i)", text: L(i == 0 ? "push_gift" : "push_miss"), at: t)
+                }
             }
         }
     }
 
-    private static func add(_ c: UNUserNotificationCenter, id: String, text: String, after: TimeInterval) {
+    /// No pushes between 22:00 and 9:00 local: such a time moves to 9:00.
+    static func quiet(_ t: Date) -> Date {
+        let cal = Calendar.current
+        let h = cal.component(.hour, from: t)
+        guard h >= 22 || h < 9 else { return t }
+        let day = h >= 22 ? t.addingTimeInterval(86_400) : t
+        return cal.date(bySettingHour: 9, minute: 0, second: 0, of: day) ?? t
+    }
+
+    private static func add(_ c: UNUserNotificationCenter, id: String, text: String, at: Date) {
+        let after = at.timeIntervalSinceNow
         let n = UNMutableNotificationContent()
         n.title = "Panda Falls"
         n.body = text

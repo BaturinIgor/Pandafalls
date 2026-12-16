@@ -116,4 +116,36 @@ final class PlayerTests: XCTestCase {
         p.refillLives(now: t0.addingTimeInterval(Player.lifeSeconds * 3))
         XCTAssertEqual(p.save.lives, 5)
     }
+
+    /// Regression (round 5): launch must never spend gems (the paid refill once shadowed the timer refill).
+    func testFreshPlayerKeepsStartingGems() {
+        let d = UserDefaults(suiteName: "test.\(UUID().uuidString)")!
+        let p1 = Player(defaults: d, key: "t")
+        XCTAssertEqual(p1.save.gems, 100)
+        p1.loseLife(now: Date())
+        let p2 = Player(defaults: d, key: "t")   // second launch, one life missing
+        XCTAssertEqual(p2.save.gems, 100)
+    }
+
+    func testBuyFullLivesNeverChargesWhenFull() {
+        let p = fresh()
+        XCTAssertFalse(p.buyFullLives())
+        XCTAssertEqual(p.save.gems, 100)
+        p.loseLife(now: Date())
+        XCTAssertTrue(p.buyFullLives())
+        XCTAssertEqual(p.save.gems, 100 - Prices.refillLives)
+        XCTAssertEqual(p.save.lives, Player.maxLives)
+    }
+
+    func testUnlimitedHour() {
+        let p = fresh()
+        XCTAssertTrue(p.buyUnlimitedHour())
+        XCTAssertTrue(p.unlimited)
+        XCTAssertEqual(p.save.gems, 100 - Prices.unlimited1h)
+        XCTAssertFalse(p.buyUnlimitedHour())   // 10 gems left
+    }
+
+    func testPlus5PriceLadder() {
+        XCTAssertEqual((0..<5).map(Prices.plus5), [50, 90, 150, 210, 270])
+    }
 }

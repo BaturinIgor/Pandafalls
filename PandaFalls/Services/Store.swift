@@ -20,7 +20,8 @@ struct ShopItem: Identifiable {
     var unlimitedHours: Double = 0
 
     static let prefix = "com.dawnwell.pandafalls."
-    static let starter = ShopItem(id: prefix + "starter", art: "offer_bundle", gems: 150, coins: 1500,
+    /// consumable (it holds consumables; a non-consumable would be granted again by Restore on every device)
+    static let starter = ShopItem(id: prefix + "starterpack", art: "offer_bundle", gems: 150, coins: 1500,
                                   boosters: ["compass": 2, "turn": 2, "hammer": 2], fallbackPrice: "$1.99",
                                   unlimitedHours: 1)
     static let gemPacks: [ShopItem] = [
@@ -32,7 +33,9 @@ struct ShopItem: Identifiable {
         ShopItem(id: prefix + "gems15000", art: "gems_6", gems: 15000, coins: 0, boosters: [:], fallbackPrice: "$99.99", label: "best", bonus: 50),
     ]
     static var all: [ShopItem] { [starter] + gemPacks }
-    static func find(_ id: String) -> ShopItem? { all.first { $0.id == id } }
+    /// the first (non-consumable) starter id, never sold any more; only an unfinished transaction can still name it
+    static let legacyStarter = prefix + "starter"
+    static func find(_ id: String) -> ShopItem? { id == legacyStarter ? starter : all.first { $0.id == id } }
 }
 
 @MainActor
@@ -48,10 +51,16 @@ final class Store: ObservableObject {
             for await r in StoreKit.Transaction.updates { await self?.handle(r) }
         }
         Task {
-            if let ps = try? await Product.products(for: ShopItem.all.map(\.id)) {
-                products = Dictionary(uniqueKeysWithValues: ps.map { ($0.id, $0) })
-            }
+            await load()
             for await r in StoreKit.Transaction.unfinished { await handle(r) }
+        }
+    }
+
+    /// Products load at launch and again whenever the shop is opened without them (no network at launch).
+    func load() async {
+        guard products.isEmpty else { return }
+        if let ps = try? await Product.products(for: ShopItem.all.map(\.id)) {
+            products = Dictionary(uniqueKeysWithValues: ps.map { ($0.id, $0) })
         }
     }
 
@@ -59,6 +68,7 @@ final class Store: ObservableObject {
 
     func buy(_ item: ShopItem) async {
         guard busy == nil else { return }
+        if products[item.id] == nil { await load() }
         guard let p = products[item.id] else { Router.shared.say(L("store_off")); return }
         busy = item.id
         defer { busy = nil }
@@ -76,22 +86,30 @@ final class Store: ObservableObject {
         }
     }
 
-    /// Restore: the starter pack is non-consumable; gems were spent and can't come back.
+    /// Restore: every product is consumable, so nothing is granted again; this only syncs with the
+    /// App Store and delivers purchases that were paid but never finished (and says honestly which).
     func restore() async {
         try? await AppStore.sync()
-        for await r in StoreKit.Transaction.currentEntitlements { await handle(r) }
-        Router.shared.say(L("restored"))
+        var n = 0
+        for await r in StoreKit.Transaction.unfinished { if await handle(r) { n += 1 } }
+        Router.shared.say(L(n > 0 ? "restored" : "nothing_to_restore"))
     }
 
-    private func handle(_ r: VerificationResult<StoreKit.Transaction>) async {
-        guard case .verified(let t) = r else { return }
-        if t.revocationDate == nil, let item = ShopItem.find(t.productID) { grant(item, tx: String(t.id), price: t.price) }
+    @discardableResult
+    private func handle(_ r: VerificationResult<StoreKit.Transaction>) async -> Bool {
+        guard case .verified(let t) = r else { return false }
+        var granted = false
+        if t.revocationDate == nil, let item = ShopItem.find(t.productID) {
+            granted = grant(item, tx: String(t.id), price: t.price)
+        }
         await t.finish()
+        return granted
     }
 
-    private func grant(_ item: ShopItem, tx: String, price: Decimal?) {
+    @discardableResult
+    private func grant(_ item: ShopItem, tx: String, price: Decimal?) -> Bool {
         let pl = Player.shared
-        guard !pl.save.grantedTx.contains(tx) else { return }
+        guard !pl.save.grantedTx.contains(tx) else { return false }
         pl.update { s in
             s.grantedTx.append(tx)
             if s.grantedTx.count > 200 { s.grantedTx.removeFirst(s.grantedTx.count - 200) }
@@ -104,10 +122,13 @@ final class Store: ObservableObject {
         }
         Sound.shared.play(.coin)
         withAnimation(.easeInOut(duration: 0.25)) { Router.shared.offer = false; Router.shared.reward = item }
-        let usd = price.map { NSDecimalNumber(decimal: $0).doubleValue } ?? 0
-        Track.log("iap_purchase", ["item": short(item.id), "value": usd, "paid_count": pl.save.paidCount,
-                                   "level": pl.save.level])
+        let value = price.map { NSDecimalNumber(decimal: $0).doubleValue } ?? 0
+        let currency = products[item.id]?.priceFormatStyle.currencyCode ?? "USD"
+        Track.log("iap_purchase", ["item": short(item.id), "value": value, "currency": currency,
+                                   "paid_count": pl.save.paidCount, "level": pl.save.level])
         Track.setUser("payer", "yes")
+        Cloud.shared.push()
+        return true
     }
 
     private func short(_ id: String) -> String { id.replacingOccurrences(of: ShopItem.prefix, with: "") }

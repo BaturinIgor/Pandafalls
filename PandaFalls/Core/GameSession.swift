@@ -83,7 +83,7 @@ final class GameSession: ObservableObject {
         board.melt(c)
         var guardN = 0
         while !def.isRight(board, c) && guardN < 4 {
-            board.turn(c); spins[c.y * board.w + c.x] += 1; guardN += 1
+            if board.turn(c) { spins[c.y * board.w + c.x] += 1 }; guardN += 1
         }
         hint = nil
         flow = board.flow()

@@ -92,8 +92,9 @@ enum DailyGift {
 /// Booster prices in coins (the coin sink) — the shop popup and "+5 moves" escalation.
 enum Prices {
     static let booster: [String: Int] = ["compass": 150, "turn": 200, "hammer": 300]
-    /// +5 moves on the lose popup: 20, 40, 60... gems within one level attempt.
-    static func plus5(_ bought: Int) -> Int { [90, 150, 250][min(bought, 2)] + max(0, bought - 2) * 100 }
+    /// +5 moves on the lose popup: 50, 90, 150, then +60 each time within one attempt
+    /// (the $0.99 pack of 100 gems always covers the next one).
+    static func plus5(_ bought: Int) -> Int { [50, 90, 150][min(bought, 2)] + max(0, bought - 2) * 60 }
     /// Out of lives: all 5 back for gems, or unlimited lives for a while.
     static let refillLives = 60
     static let unlimited1h = 90
@@ -111,7 +112,7 @@ enum Island {
         step == 0 ? "island_\(island)_base" : "island_\(island)_step\(step)"
     }
 
-    static let stepNames = ["mill", "bridge", "garden", "swing", "house", "lanterns", "airship", "waterfall"]
+    static let stepNames = ["mill", "bridge", "garden", "house", "lanterns", "swing", "airship", "waterfall"]  // the order the island art builds in
 }
 
 final class Player: ObservableObject {
@@ -131,7 +132,7 @@ final class Player: ObservableObject {
         } else {
             save = PlayerSave()
         }
-        refillLives()
+        refillLives(now: Date())
     }
 
     func update(_ f: (inout PlayerSave) -> Void) {
@@ -191,10 +192,20 @@ final class Player: ObservableObject {
     var unlimited: Bool { save.unlimitedUntil > Date() }
     var hasLives: Bool { unlimited || save.lives > 0 }
 
-    func refillLives() -> Bool {
+    /// Out of lives: all 5 back for gems. Never charges when lives are already full.
+    func buyFullLives() -> Bool {
+        guard save.lives < Self.maxLives, !unlimited else { return false }
         guard spendGems(Prices.refillLives) else { return false }
         update { $0.lives = Self.maxLives; $0.livesStamp = .distantPast }
         Track.spend("gems", Prices.refillLives, on: "refill_lives")
+        return true
+    }
+
+    /// Out of lives: one hour of unlimited lives for gems.
+    func buyUnlimitedHour() -> Bool {
+        guard spendGems(Prices.unlimited1h) else { return false }
+        addUnlimited(hours: 1)
+        Track.spend("gems", Prices.unlimited1h, on: "unlimited_1h")
         return true
     }
 

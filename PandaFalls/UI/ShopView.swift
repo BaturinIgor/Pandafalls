@@ -169,12 +169,25 @@ struct RewardPopup: View {
                     if item.gems > 0 { row("cur_gem", "+" + fmtFull(item.gems)) }
                     if item.coins > 0 { row("cur_coin", "+" + fmtFull(item.coins)) }
                 }
+                if let nb = item.boosters.values.max(), nb > 0 {
+                    HStack(spacing: 10) {
+                        row("bst_compass", "×\(nb)")
+                        row("bst_free_turn", "×\(nb)")
+                        row("bst_hammer", "×\(nb)")
+                    }
+                }
+                if item.unlimitedHours > 0 {
+                    HStack(spacing: 6) {
+                        Sprite("cur_heart_inf").frame(width: 32, height: 32)
+                        GameText(L("unlimited_1h"), size: 15, color: Theme.ink, outline: Theme.cream)
+                    }
+                }
                 ArtButton(art: "btn_green", title: L("great"), width: 200, height: 60, action: close)
             }
             .padding(.vertical, 22)
             BuildBurst(trigger: pop ? 1 : 0).allowsHitTesting(false)
         }
-        .frame(width: 300, height: 360)
+        .frame(width: 320, height: item.boosters.isEmpty ? 360 : 450)
         .onAppear { pop = true }
     }
 
@@ -183,5 +196,59 @@ struct RewardPopup: View {
             Sprite(icon).frame(width: 36, height: 36)
             GameText(text, size: 20, color: Theme.ink, outline: Theme.cream)
         }
+    }
+}
+
+
+/// Out of lives (from Home or after a loss): all lives for gems, one hour unlimited for gems,
+/// or one life for a video (3 a day). Short of gems -> the shop. Next-life timer on top.
+struct LivesPopup: View {
+    let close: () -> Void
+    @ObservedObject private var player = Player.shared
+    @ObservedObject private var ads = Ads.shared
+    @State private var now = Date()
+    private let tick = Timer.publish(every: 1, on: .main, in: .common).autoconnect()
+
+    var body: some View {
+        ZStack(alignment: .topTrailing) {
+            ZStack {
+                Stretch("panel_parchment", cap: 0.3)
+                VStack(spacing: 10) {
+                    GameText(L("lives_out_title"), size: 26, title: true)
+                    Sprite("panda_sleep").frame(width: 130, height: 110)
+                    if let s = player.nextLifeIn(now: now) {
+                        let t = Int(s)
+                        GameText(L("next_life", "\(t / 60):" + String(format: "%02d", t % 60)), size: 16,
+                                 color: Theme.ink, outline: Theme.cream)
+                    }
+                    ArtButton(art: "btn_green", title: L("refill"), subtitle: L("refill_sub", Prices.refillLives),
+                              icon: "cur_heart", width: 270, height: 70) {
+                        if player.buyFullLives() { Sound.shared.play(.coin); close() }
+                        else { Router.shared.openShop("refill_lives") }
+                    }
+                    ArtButton(art: "btn_blue", title: L("unlimited_btn"), subtitle: L("refill_sub", Prices.unlimited1h),
+                              icon: "cur_heart_inf", width: 270, height: 70) {
+                        if player.buyUnlimitedHour() { Sound.shared.play(.coin); close() }
+                        else { Router.shared.openShop("unlimited_1h") }
+                    }
+                    ArtButton(art: "btn_orange", title: L("video_life"), subtitle: ads.rewardedReady
+                                ? L("ad_lives_left", player.adLivesLeft) : L("ad_loading"),
+                              icon: "ic_play", width: 270, height: 70,
+                              enabled: ads.rewardedReady && player.adLivesLeft > 0,
+                              whyDisabled: player.adLivesLeft > 0 ? L("ad_not_ready") : L("ad_lives_done")) {
+                        Ads.shared.showRewarded(placement: "life") { ok in
+                            if ok { Player.shared.noteAdLife(); Player.shared.update { $0.lives = max($0.lives, 1) }; close() }
+                            else { Router.shared.say(L("ad_not_ready")) }
+                        }
+                    }
+                }
+                .padding(.vertical, 20)
+            }
+            .frame(width: 320, height: 520)
+            Button(action: close) { Sprite("btn_close").frame(width: 48, height: 48) }
+                .buttonStyle(PressStyle())
+                .offset(x: 10, y: -10)
+        }
+        .onReceive(tick) { now = $0; Player.shared.refillLives(now: $0); if Player.shared.save.lives >= Player.maxLives { close() } }
     }
 }

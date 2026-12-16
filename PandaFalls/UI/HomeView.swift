@@ -237,21 +237,10 @@ struct HomeView: View {
                     Router.shared.go(.level(player.save.level))
                 }
             } else {
-                // out of lives: all lives for gems (the shop opens when short) or one for a video (3 a day)
-                HStack(spacing: 10) {
-                ArtButton(art: "btn_green", title: L("refill"), subtitle: L("refill_sub", Prices.refillLives),
-                          width: 160, height: 76) {
-                    if Player.shared.refillLives() { Sound.shared.play(.coin) }
-                    else { Router.shared.openShop("refill_lives") }
-                }
-                ArtButton(art: "btn_orange", title: L("video"), subtitle: L("ad_lives_left", player.adLivesLeft),
-                          width: 160, height: 76, enabled: ads.rewardedReady && player.adLivesLeft > 0) {
-                    guard Player.shared.adLivesLeft > 0 else { return }
-                    Ads.shared.showRewarded(placement: "life") { ok in
-                        if ok { Player.shared.noteAdLife(); Player.shared.update { $0.lives = max($0.lives, 1) } }
-                        else { Router.shared.say(L("ad_not_ready")) }
-                    }
-                }
+                // out of lives: one button opens our own lives popup (gems / 1 hour unlimited / video)
+                ArtButton(art: "btn_orange", title: L("lives_out_btn"), subtitle: L("lives_out_sub"),
+                          width: 270, height: 88) {
+                    Router.shared.openLives("home")
                 }
             }
         }
@@ -277,16 +266,18 @@ struct HomeView: View {
             HStack(spacing: 0) {
                 ForEach(items, id: \.0) { item in
                     let selected = item.1 == "island"
+                    let live = selected || item.1 == "shop"
                     Button {
-                        if !selected { Router.shared.soon(item.1) }
+                        if item.1 == "shop" { Router.shared.openShop("tab") }
+                        else if !selected { Router.shared.soon(item.1) }
                     } label: {
                         VStack(spacing: 0) {
                             Sprite(item.0).frame(width: cell * (selected ? 0.72 : 0.6), height: cell * (selected ? 0.72 : 0.6))
                             GameText(L(item.1), size: 12)
                         }
                         .frame(width: cell)
-                        .saturation(selected ? 1 : 0)
-                        .opacity(selected ? 1 : 0.6)
+                        .saturation(live ? 1 : 0)
+                        .opacity(live ? 1 : 0.6)
                     }
                     .buttonStyle(PressStyle())
                     .frame(maxWidth: .infinity)

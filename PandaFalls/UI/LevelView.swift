@@ -74,9 +74,10 @@ struct LevelView: View {
 
                 if showWin {
                     Scrim().transition(.opacity)
+                    // confetti falls behind the popup, never over its text and buttons
+                    ConfettiRain().allowsHitTesting(false).transition(.opacity)
                     WinPopup(level: level, movesLeft: session.ownMovesLeft, total: session.def.moves, need: session.def.need) { next() }
                         .transition(.opacity)
-                    ConfettiRain().allowsHitTesting(false).transition(.opacity)
                 }
                 if session.state == .lost {
                     Scrim().transition(.opacity)
@@ -118,6 +119,9 @@ struct LevelView: View {
                 Track.log("safety_moves", ["level": level, "losses": player.save.lossCount])
                 DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) { Router.shared.say(L("bonus_moves")) }
             }
+            if player.save.lossLevel == level && player.save.lossCount == 3 {
+                DispatchQueue.main.asyncAfter(deadline: .now() + 3.2) { Router.shared.say(L("free_compass")) }
+            }
             Sound.shared.music("level")
             if tutorial { session.tutorialHint() }
             if !instantWin, let m = LevelStore.shared.introMechanic(level), !player.save.introsSeen.contains(m) {
@@ -135,7 +139,8 @@ struct LevelView: View {
             if s == .won { won() }
             else if s == .lost {
                 Sound.shared.play(.fail)
-                track("out_of_moves")
+                // level_end is logged once, when the attempt really ends (retry / quit / win)
+                Track.log("out_of_moves", ["level": level, "extra_bought": session.extraMovesBought])
             }
         }
     }
@@ -205,7 +210,7 @@ struct LevelView: View {
     }
 
     private var plaqueText: String {
-        if !session.flow.leaking.isEmpty && session.state == .playing { return L("leak_plaque") }
+        if leakShown { return L("leak_plaque") }
         if tutorial { return L(level == 1 ? "tap_to_turn" : "lead_water") }
         switch LevelKind.of(level) {
         case .boss: return L("boss_level", level)
@@ -213,7 +218,12 @@ struct LevelView: View {
         case .normal: return L("level_n", level)
         }
     }
+    /// the leak warning only after the player's first move (some levels start with water in a leak)
+    private var leakShown: Bool {
+        !session.flow.leaking.isEmpty && session.state == .playing && session.movesLeft < session.movesGranted
+    }
     private var plaqueIcon: String? {
+        if leakShown { return nil }
         switch LevelKind.of(level) {
         case .boss: return tutorial ? nil : "node_boss"
         case .golden: return tutorial ? nil : "cur_coins"
@@ -287,7 +297,7 @@ struct LevelView: View {
             Router.shared.restart(level)
         } else {
             Router.shared.go(.home)
-            Router.shared.say(L("no_lives"))
+            Router.shared.openLives("retry")
         }
     }
 
@@ -613,7 +623,7 @@ struct LosePopup: View {
                     ArtButton(art: "btn_green", title: L("plus5"), subtitle: "\(price)", icon: "cur_gem",
                               width: 250, height: 68, action: buy)
                     ArtButton(art: "btn_orange", title: L("moves_for_ad"), icon: "ic_play",
-                              width: 250, height: 58, enabled: adReady, action: watchAd)
+                              width: 250, height: 58, enabled: adReady, whyDisabled: L("ad_not_ready"), action: watchAd)
                     HStack(spacing: 10) {
                         ArtButton(art: "btn_blue", title: L("retry"), subtitle: L("minus_life"), width: 130, height: 58, action: retry)
                         ArtButton(art: "btn_red", title: L("give_up"), subtitle: L("minus_life"), width: 130, height: 58, action: giveUp)
@@ -712,7 +722,7 @@ struct BoosterShopPopup: View {
                         }
                     }
                     ArtButton(art: "btn_orange", title: L("free_for_ad"), icon: "ic_play",
-                              width: 220, height: 54, enabled: adReady) {
+                              width: 220, height: 54, enabled: adReady, whyDisabled: L("ad_not_ready")) {
                         Ads.shared.showRewarded(placement: "booster_" + booster) { ok in
                             if ok { Player.shared.update { $0.boosters[booster, default: 0] += 1 }; close() }
                             else { Router.shared.say(L("ad_not_ready")) }
