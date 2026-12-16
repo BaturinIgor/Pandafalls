@@ -78,12 +78,12 @@ struct HomeView: View {
             if lives >= Player.maxLives { return L("full") }
             if let s = Player.shared.nextLifeIn(now: now) {
                 let t = Int(s)
-                return "\(lives) · \(t / 60):" + String(format: "%02d", t % 60)
+                return "\(t / 60):" + String(format: "%02d", t % 60)
             }
-            return "\(lives)"
+            return L("full")
         }()
         return HStack(spacing: 8) {
-            CurrencyPill(icon: "cur_heart", value: livesText, width: pillW)
+            CurrencyPill(icon: "cur_heart", value: livesText, width: pillW, badge: "\(lives)")
             CurrencyPill(icon: "cur_coin", value: fmt(player.save.coins), width: pillW)
             CurrencyPill(icon: "cur_gem", value: fmt(player.save.gems), width: pillW)
             Spacer(minLength: 0)

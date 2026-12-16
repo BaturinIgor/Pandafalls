@@ -11,11 +11,20 @@ struct CurrencyPill: View {
     let icon: String
     let value: String
     var width: CGFloat = 112
+    /// Number drawn on top of the icon (lives count), so the pill itself only holds the timer.
+    var badge: String? = nil
 
     var body: some View {
         ZStack(alignment: .leading) {
             Sprite("pill_plus").frame(width: width, height: width * 0.27)
-            Sprite(icon).frame(width: width * 0.34, height: width * 0.34).offset(x: -width * 0.04)
+            ZStack {
+                Sprite(icon).frame(width: width * 0.34, height: width * 0.34)
+                if let badge {
+                    GameText(badge, size: width * 0.15, color: .white, outline: Theme.ink)
+                        .frame(width: width * 0.3)
+                }
+            }
+            .offset(x: -width * 0.04)
             GameText(value, size: width * 0.15, color: Theme.ink, outline: Theme.cream.opacity(0.9))
                 .frame(width: width * 0.52)
                 .offset(x: width * 0.28)

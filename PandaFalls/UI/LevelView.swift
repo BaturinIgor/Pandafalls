@@ -369,7 +369,7 @@ struct PandaIdle: View {
     var body: some View {
         Group {
             switch state {
-            case .won: Sprite("panda_wow")
+            case .won: Sprite("panda_wave")
             case .lost: Sprite("panda_lose")
             case .playing: Sprite(frame == 0 ? "panda_master" : "panda_blink_\(frame)")
             }

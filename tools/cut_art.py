@@ -16,16 +16,21 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 OUT = os.path.join(ROOT, "PandaFalls", "Resources", "Art")
 
 def key(a):
-    """alpha from distance to magenta; despill the pink fringe."""
+    """alpha from distance to magenta; despill the pink fringe.
+    In a 3 px band around the edge every pixel loses all magenta excess (r,b above g), so antialiased
+    edges turn neutral instead of purple; inside the sprite only strong pink is touched, so real
+    pink/purple art (flowers, sunset) stays."""
     a = a.astype(int)
     r, g, b = a[..., 0], a[..., 1], a[..., 2]
     d = np.abs(r - 255) + g + np.abs(b - 255)
-    alpha = np.clip((d - 70) / 170.0, 0, 1)
-    mg = np.minimum(r, b)
-    over = np.clip(mg - g - 40, 0, None) * (1 - alpha * 0.6)
+    alpha = np.clip((d - 90) / 160.0, 0, 1)
+    band = ndimage.binary_dilation(alpha < 0.98, iterations=3)
+    excess = np.clip(np.minimum(r, b) - g, 0, None)
+    inner = np.clip(excess - 40, 0, None) * (1 - alpha * 0.6) * 0.6
+    sub = np.where(band, excess, inner)
     rgb = a[..., :3].copy()
-    rgb[..., 0] -= (over * 0.6).astype(int)
-    rgb[..., 2] -= (over * 0.6).astype(int)
+    rgb[..., 0] -= sub.astype(int)
+    rgb[..., 2] -= sub.astype(int)
     return np.clip(rgb, 0, 255).astype(np.uint8), alpha
 
 def components(path, minarea=1500):
