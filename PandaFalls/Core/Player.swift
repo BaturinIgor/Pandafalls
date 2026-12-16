@@ -29,6 +29,10 @@ struct PlayerSave: Codable, Equatable {
     var adLivesDay: String = ""
     var adLives = 0
     var introsSeen: [String] = []
+    /// Purchases: the starter pack is once only; granted ids guard against granting a transaction twice.
+    var starterBought = false
+    var paidCount = 0
+    var grantedTx: [String] = []
 
     init() {}
     // Tolerant decoding: fields added later keep their defaults on old saves.
@@ -54,6 +58,9 @@ struct PlayerSave: Codable, Equatable {
         adLivesDay = (try? c.decode(String.self, forKey: .adLivesDay)) ?? z.adLivesDay
         adLives = (try? c.decode(Int.self, forKey: .adLives)) ?? z.adLives
         introsSeen = (try? c.decode([String].self, forKey: .introsSeen)) ?? z.introsSeen
+        starterBought = (try? c.decode(Bool.self, forKey: .starterBought)) ?? z.starterBought
+        paidCount = (try? c.decode(Int.self, forKey: .paidCount)) ?? z.paidCount
+        grantedTx = (try? c.decode([String].self, forKey: .grantedTx)) ?? z.grantedTx
     }
 }
 

@@ -1,0 +1,110 @@
+//
+//  Store.swift
+//  StoreKit 2 purchases: gem packs (consumable) and the one-time starter pack (non-consumable).
+//  Contents are granted once per transaction id; unfinished transactions are granted on launch.
+//
+
+import Foundation
+import StoreKit
+import SwiftUI
+
+struct ShopItem: Identifiable {
+    let id: String          // App Store product id
+    let art: String
+    let gems: Int
+    let coins: Int
+    let boosters: [String: Int]
+    let fallbackPrice: String   // shown until the App Store answers (screenshots, no network)
+    var label: String? = nil    // "Популярно", "Выгодно"
+
+    static let prefix = "com.dawnwell.pandafalls."
+    static let starter = ShopItem(id: prefix + "starter", art: "offer_bundle", gems: 150, coins: 1500,
+                                  boosters: ["compass": 2, "turn": 2, "hammer": 2], fallbackPrice: "$1.99")
+    static let gemPacks: [ShopItem] = [
+        ShopItem(id: prefix + "gems80", art: "gems_1", gems: 80, coins: 0, boosters: [:], fallbackPrice: "$0.99"),
+        ShopItem(id: prefix + "gems450", art: "gems_2", gems: 450, coins: 0, boosters: [:], fallbackPrice: "$4.99", label: "popular"),
+        ShopItem(id: prefix + "gems1000", art: "gems_3", gems: 1000, coins: 0, boosters: [:], fallbackPrice: "$9.99"),
+        ShopItem(id: prefix + "gems2200", art: "gems_4", gems: 2200, coins: 0, boosters: [:], fallbackPrice: "$19.99"),
+        ShopItem(id: prefix + "gems5000", art: "gems_5", gems: 5000, coins: 0, boosters: [:], fallbackPrice: "$39.99", label: "best"),
+        ShopItem(id: prefix + "gems12000", art: "gems_6", gems: 12000, coins: 0, boosters: [:], fallbackPrice: "$99.99"),
+    ]
+    static var all: [ShopItem] { [starter] + gemPacks }
+    static func find(_ id: String) -> ShopItem? { all.first { $0.id == id } }
+}
+
+@MainActor
+final class Store: ObservableObject {
+    static let shared = Store()
+    @Published private(set) var products: [String: Product] = [:]
+    @Published private(set) var busy: String?
+    private var updates: Task<Void, Never>?
+
+    func start() {
+        guard updates == nil else { return }
+        updates = Task { [weak self] in
+            for await r in Transaction.updates { await self?.handle(r) }
+        }
+        Task {
+            if let ps = try? await Product.products(for: ShopItem.all.map(\.id)) {
+                products = Dictionary(uniqueKeysWithValues: ps.map { ($0.id, $0) })
+            }
+            for await r in Transaction.unfinished { await handle(r) }
+        }
+    }
+
+    func price(_ item: ShopItem) -> String { products[item.id]?.displayPrice ?? item.fallbackPrice }
+
+    func buy(_ item: ShopItem) async {
+        guard busy == nil else { return }
+        guard let p = products[item.id] else { Router.shared.say(L("store_off")); return }
+        busy = item.id
+        defer { busy = nil }
+        Track.log("purchase_tap", ["item": short(item.id)])
+        do {
+            switch try await p.purchase() {
+            case .success(let r): await handle(r)
+            case .pending: Router.shared.say(L("store_pending"))
+            case .userCancelled: Track.log("purchase_cancel", ["item": short(item.id)])
+            @unknown default: break
+            }
+        } catch {
+            Track.log("purchase_error", ["item": short(item.id)])
+            Router.shared.say(L("store_off"))
+        }
+    }
+
+    /// Restore: the starter pack is non-consumable; gems were spent and can't come back.
+    func restore() async {
+        try? await AppStore.sync()
+        for await r in Transaction.currentEntitlements { await handle(r) }
+        Router.shared.say(L("restored"))
+    }
+
+    private func handle(_ r: VerificationResult<Transaction>) async {
+        guard case .verified(let t) = r else { return }
+        if t.revocationDate == nil, let item = ShopItem.find(t.productID) { grant(item, tx: String(t.id), price: t.price) }
+        await t.finish()
+    }
+
+    private func grant(_ item: ShopItem, tx: String, price: Decimal?) {
+        let pl = Player.shared
+        guard !pl.save.grantedTx.contains(tx) else { return }
+        pl.update { s in
+            s.grantedTx.append(tx)
+            if s.grantedTx.count > 200 { s.grantedTx.removeFirst(s.grantedTx.count - 200) }
+            s.gems += item.gems
+            s.coins += item.coins
+            for (k, v) in item.boosters { s.boosters[k, default: 0] += v }
+            if item.id == ShopItem.starter.id { s.starterBought = true }
+            s.paidCount += 1
+        }
+        Sound.shared.play(.coin)
+        withAnimation(.easeInOut(duration: 0.25)) { Router.shared.offer = false; Router.shared.reward = item }
+        let usd = price.map { NSDecimalNumber(decimal: $0).doubleValue } ?? 0
+        Track.log("iap_purchase", ["item": short(item.id), "value": usd, "paid_count": pl.save.paidCount,
+                                   "level": pl.save.level])
+        Track.setUser("payer", "yes")
+    }
+
+    private func short(_ id: String) -> String { id.replacingOccurrences(of: ShopItem.prefix, with: "") }
+}

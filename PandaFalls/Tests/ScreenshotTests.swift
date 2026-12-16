@@ -38,6 +38,9 @@ final class ScreenshotTests: XCTestCase {
         let c = lost.board.allCells.first { lost.board[$0].turnable && !lost.def.isRight(lost.board, $0) }
         while lost.state == .playing, let cell = c { lost.tap(cell) }
         list.append(("lose", AnyView(LevelView(level: 9, session: lost))))
+        list.append(("shop", AnyView(ZStack { HomeView(); Scrim(); ShopPopup(close: {}) })))
+        list.append(("offer", AnyView(ZStack { HomeView(); Scrim(); StarterOffer(close: {}) })))
+        list.append(("reward", AnyView(ZStack { HomeView(); Scrim(); RewardPopup(item: ShopItem.gemPacks[1], close: {}) })))
         return list
     }
 

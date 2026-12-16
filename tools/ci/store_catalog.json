@@ -1,0 +1,121 @@
+{
+ "prefix": "com.dawnwell.pandafalls.",
+ "iaps": [
+  {
+   "productId": "com.dawnwell.pandafalls.starter",
+   "ref": "starter",
+   "type": "NON_CONSUMABLE",
+   "usd": "1.99",
+   "locs": {
+    "en-US": {
+     "name": "Starter pack",
+     "description": "1500 coins, 150 gems and 6 boosters"
+    },
+    "ru": {
+     "name": "Набор новичка",
+     "description": "1500 монет, 150 кристаллов и 6 бустеров"
+    }
+   }
+  },
+  {
+   "productId": "com.dawnwell.pandafalls.gems80",
+   "ref": "gems80",
+   "type": "CONSUMABLE",
+   "usd": "0.99",
+   "locs": {
+    "en-US": {
+     "name": "80 gems",
+     "description": "A pack of 80 gems for extra moves"
+    },
+    "ru": {
+     "name": "80 кристаллов",
+     "description": "Кристаллы для дополнительных ходов"
+    }
+   }
+  },
+  {
+   "productId": "com.dawnwell.pandafalls.gems450",
+   "ref": "gems450",
+   "type": "CONSUMABLE",
+   "usd": "4.99",
+   "locs": {
+    "en-US": {
+     "name": "450 gems",
+     "description": "A pack of 450 gems for extra moves"
+    },
+    "ru": {
+     "name": "450 кристаллов",
+     "description": "Кристаллы для дополнительных ходов"
+    }
+   }
+  },
+  {
+   "productId": "com.dawnwell.pandafalls.gems1000",
+   "ref": "gems1000",
+   "type": "CONSUMABLE",
+   "usd": "9.99",
+   "locs": {
+    "en-US": {
+     "name": "1000 gems",
+     "description": "A pack of 1000 gems for extra moves"
+    },
+    "ru": {
+     "name": "1000 кристаллов",
+     "description": "Кристаллы для дополнительных ходов"
+    }
+   }
+  },
+  {
+   "productId": "com.dawnwell.pandafalls.gems2200",
+   "ref": "gems2200",
+   "type": "CONSUMABLE",
+   "usd": "19.99",
+   "locs": {
+    "en-US": {
+     "name": "2200 gems",
+     "description": "A pack of 2200 gems for extra moves"
+    },
+    "ru": {
+     "name": "2200 кристаллов",
+     "description": "Кристаллы для дополнительных ходов"
+    }
+   }
+  },
+  {
+   "productId": "com.dawnwell.pandafalls.gems5000",
+   "ref": "gems5000",
+   "type": "CONSUMABLE",
+   "usd": "39.99",
+   "locs": {
+    "en-US": {
+     "name": "5000 gems",
+     "description": "A pack of 5000 gems for extra moves"
+    },
+    "ru": {
+     "name": "5000 кристаллов",
+     "description": "Кристаллы для дополнительных ходов"
+    }
+   }
+  },
+  {
+   "productId": "com.dawnwell.pandafalls.gems12000",
+   "ref": "gems12000",
+   "type": "CONSUMABLE",
+   "usd": "99.99",
+   "locs": {
+    "en-US": {
+     "name": "12000 gems",
+     "description": "A pack of 12000 gems for extra moves"
+    },
+    "ru": {
+     "name": "12000 кристаллов",
+     "description": "Кристаллы для дополнительных ходов"
+    }
+   }
+  }
+ ],
+ "subscriptions": [],
+ "leaderboards": [],
+ "achievements": [],
+ "subscriptionGroup": null
+}

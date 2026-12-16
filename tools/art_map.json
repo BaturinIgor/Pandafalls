@@ -381,6 +381,28 @@
     "ghost_airship",
     "ghost_waterfall"
    ]
+  },
+  "ui/shop_gems.png": {
+   "size": 320,
+   "names": [
+    "gems_1",
+    "gems_2",
+    "gems_3",
+    "gems_4",
+    "gems_5",
+    "gems_6"
+   ]
+  },
+  "ui/offer_labels.png": {
+   "size": 320,
+   "names": [
+    "label_red",
+    "label_green",
+    "label_sun",
+    "label_blue",
+    "label_timer",
+    "label_strike"
+   ]
   }
  },
  "singles": {
@@ -431,6 +453,10 @@
   "redesign/board_island_big.png": {
    "size": 1024,
    "name": "board_island"
+  },
+  "ui/offer_bundle.png": {
+   "size": 640,
+   "name": "offer_bundle"
   }
  },
  "frames": {

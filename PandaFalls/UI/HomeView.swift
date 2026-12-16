@@ -57,6 +57,12 @@ struct HomeView: View {
             .animation(.easeInOut(duration: 0.25), value: showSettings)
         }
         .onAppear {
+            // the starter pack opens by itself once, from level 5 (after the player knows the game)
+            if !player.save.starterBought, player.save.level >= 5, !UserDefaults.standard.bool(forKey: "starterAuto"),
+               ProcessInfo.processInfo.environment["XCTestConfigurationFilePath"] == nil {
+                UserDefaults.standard.set(true, forKey: "starterAuto")
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.8) { Router.shared.openOffer() }
+            }
             Sound.shared.music("home")
             // the gift opens by itself once a day, after the first two (tutorial) levels
             let today = DailyGift.dayKey()
@@ -89,7 +95,9 @@ struct HomeView: View {
         return HStack(spacing: 8) {
             CurrencyPill(icon: "cur_heart", value: livesText, width: pillW, badge: "\(lives)")
             CurrencyPill(icon: "cur_coin", value: fmt(player.save.coins), width: pillW)
+                .onTapGesture { Sound.shared.play(.tick); Router.shared.openShop("coins_pill") }
             CurrencyPill(icon: "cur_gem", value: fmt(player.save.gems), width: pillW)
+                .onTapGesture { Sound.shared.play(.tick); Router.shared.openShop("gems_pill") }
             Spacer(minLength: 0)
             RoundButton(icon: "ic_gear", size: 48) { Sound.shared.play(.tick); showSettings = true }
         }
@@ -115,9 +123,8 @@ struct HomeView: View {
                 }
                 .buttonStyle(PressStyle())
                 .bob(4, period: 2.0)
-                Button { Router.shared.soon("offer") } label: {
-                    Sprite("offer_cloud").frame(width: 84, height: 70)
-                        .saturation(0.25).opacity(0.85)
+                Button { Sound.shared.play(.tick); Router.shared.openOffer() } label: {
+                    Sprite(player.save.starterBought ? "ic_shop" : "offer_cloud").frame(width: 84, height: 70)
                 }
                 .buttonStyle(PressStyle())
                 .bob(5, period: 2.6)

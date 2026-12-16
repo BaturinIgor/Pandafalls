@@ -259,7 +259,7 @@ struct LevelView: View {
     private func buyMoves() {
         guard session.state == .lost, !busy else { return }
         let price = Prices.plus5(session.extraMovesBought)
-        guard Player.shared.spendGems(price) else { Router.shared.say(L("need_gems")); return }
+        guard Player.shared.spendGems(price) else { Router.shared.openShop("plus5_short"); return }
         Track.spend("gems", price, on: "plus5_moves")
         Sound.shared.play(.coin)
         withAnimation(.easeInOut(duration: 0.25)) { session.buyMoves(5) }
@@ -606,7 +606,7 @@ struct LosePopup: View {
                         }
                     }
                     ArtButton(art: "btn_green", title: L("plus5"), subtitle: "\(price)", icon: "cur_gem",
-                              width: 250, height: 68, enabled: gems >= price, action: buy)
+                              width: 250, height: 68, action: buy)
                     ArtButton(art: "btn_orange", title: L("moves_for_ad"), icon: "ic_play",
                               width: 250, height: 58, enabled: adReady, action: watchAd)
                     HStack(spacing: 10) {

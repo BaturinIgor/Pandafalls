@@ -25,6 +25,7 @@ struct PandaFallsApp: App {
                 .statusBarHidden(false)
                 .task {
                     Player.shared.settleOpenAttempt()
+                    Store.shared.start()
                     Track.setUser("island", "\(Player.shared.save.island)")
                     Track.log("app_open", ["level": Player.shared.save.level])
                     try? await Task.sleep(nanoseconds: 800_000_000)
@@ -51,6 +52,10 @@ final class Router: ObservableObject {
     @Published var toast: String?
     /// Bumped on "try again" so the level view is rebuilt from scratch.
     @Published var attempt = 0
+    /// Shop popups shown over any screen.
+    @Published var shop = false
+    @Published var offer = false
+    @Published var reward: ShopItem?
     private var toastTask: Task<Void, Never>?
 
     func go(_ s: Screen) {
@@ -70,6 +75,16 @@ final class Router: ObservableObject {
     func soon(_ feature: String) {
         Track.soonTap(feature)
         say(L("soon"))
+    }
+
+    func openShop(_ from: String) {
+        Track.log("shop_from", ["from": from])
+        withAnimation(.easeInOut(duration: 0.25)) { offer = false; shop = true }
+    }
+
+    func openOffer() {
+        if Player.shared.save.starterBought { openShop("offer"); return }
+        withAnimation(.easeInOut(duration: 0.25)) { shop = false; offer = true }
     }
 
     func say(_ text: String) {
@@ -96,6 +111,21 @@ struct RootView: View {
             case .level(let n):
                 LevelScreen(level: n)
                     .id("\(n)-\(router.attempt)")
+                    .transition(.opacity)
+            }
+            if router.shop || router.offer || router.reward != nil {
+                Scrim().transition(.opacity)
+            }
+            if router.shop {
+                ShopPopup(close: { withAnimation(.easeInOut(duration: 0.25)) { router.shop = false } })
+                    .transition(.opacity)
+            }
+            if router.offer {
+                StarterOffer(close: { withAnimation(.easeInOut(duration: 0.25)) { router.offer = false } })
+                    .transition(.opacity)
+            }
+            if let item = router.reward {
+                RewardPopup(item: item, close: { withAnimation(.easeInOut(duration: 0.25)) { router.reward = nil } })
                     .transition(.opacity)
             }
             if let t = router.toast {
