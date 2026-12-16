@@ -524,6 +524,22 @@
   "tutorial/paw_tap.png": {
    "size": 512,
    "name": "paw_tap"
+  },
+  "expedition/prize_fountain.png": {
+   "size": 512,
+   "name": "prize_fountain"
+  },
+  "expedition/shell_s.png": {
+   "size": 256,
+   "name": "shell_s"
+  },
+  "expedition/shell_m.png": {
+   "size": 256,
+   "name": "shell_m"
+  },
+  "expedition/shell_l.png": {
+   "size": 256,
+   "name": "shell_l"
   }
  },
  "frames": {
@@ -570,6 +586,10 @@
   "map/map_world_2.png": "map_world_2",
   "map/map_world_3.png": "map_world_3",
   "map/map_world_4.png": "map_world_4",
-  "map/map_world_5.png": "map_world_5"
+  "map/map_world_5.png": "map_world_5",
+  "expedition/chapter_1.png": "exp_chapter_1",
+  "expedition/chapter_2.png": "exp_chapter_2",
+  "expedition/chapter_3.png": "exp_chapter_3",
+  "expedition/chapter_4.png": "exp_chapter_4"
  }
 }

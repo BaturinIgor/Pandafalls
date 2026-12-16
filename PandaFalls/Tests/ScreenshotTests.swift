@@ -45,6 +45,7 @@ final class ScreenshotTests: XCTestCase {
         list.append(("gallery", AnyView(ZStack { HomeView(); Scrim(); IslandGallery(close: {}) })))
         list.append(("reward", AnyView(ZStack { HomeView(); Scrim(); RewardPopup(item: ShopItem.gemPacks[1], close: {}) })))
         list.append(("intro", AnyView(IntroView(done: {}))))
+        list.append(("expedition", AnyView(ExpeditionView())))
         return list
     }
 
@@ -57,6 +58,7 @@ final class ScreenshotTests: XCTestCase {
         defer { Player.shared.replace(saved) }
         var mid = PlayerSave()
         mid.level = 14; mid.stars = 2; mid.coins = 1240; mid.gems = 35; mid.lives = 4
+        mid.expStart = Date().addingTimeInterval(-3 * 86_400); mid.expShells = 112; mid.expClaimed = 1
         mid.livesStamp = Date().addingTimeInterval(-600); mid.islandStep = 3
         Player.shared.replace(mid)
 

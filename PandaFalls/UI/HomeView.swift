@@ -25,6 +25,9 @@ struct HomeView: View {
                     .id(player.islandImage)
                     .transition(.opacity)
                     .animation(.easeInOut(duration: 0.6), value: player.islandImage)
+                // expedition grand prize: the rainbow fountain on the island's lower left
+                FountainDecor()
+                    .position(x: g.size.width * 0.2, y: g.size.height * 0.68)
 
                 VStack(spacing: 10) {
                     hud(width: w - Theme.margin * 2)
@@ -146,11 +149,7 @@ struct HomeView: View {
             }
             Spacer(minLength: 0)
             VStack(spacing: 14) {
-                Button { Router.shared.soon("event") } label: {
-                    Sprite("event_card").frame(width: 76, height: 92)
-                        .saturation(0.25).opacity(0.85)
-                }
-                .buttonStyle(PressStyle())
+                ExpeditionCard()
                 Button { Sound.shared.play(.tick); Router.shared.openOffer() } label: {
                     Sprite(player.save.starterBought ? "ic_shop" : "offer_cloud").frame(width: 84, height: 70)
                 }

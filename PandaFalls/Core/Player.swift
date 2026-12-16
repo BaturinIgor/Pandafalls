@@ -40,6 +40,11 @@ struct PlayerSave: Codable, Equatable {
     var unlimitedUntil: Date = .distantPast
     var notifyAsked = false
     var introSeen = false
+    /// Expedition (14-day event): when this run started, shells collected, chapters claimed (0…5).
+    var expStart: Date = .distantPast
+    var expShells = 0
+    var expClaimed = 0
+    var fountain = false
     /// Best stars per finished level ("12": 3). Replays pay only the stars above the best.
     var best: [String: Int] = [:]
 
@@ -75,6 +80,10 @@ struct PlayerSave: Codable, Equatable {
         unlimitedUntil = (try? c.decode(Date.self, forKey: .unlimitedUntil)) ?? z.unlimitedUntil
         notifyAsked = (try? c.decode(Bool.self, forKey: .notifyAsked)) ?? z.notifyAsked
         // players who already passed level 1 never see the intro
+        expStart = (try? c.decode(Date.self, forKey: .expStart)) ?? z.expStart
+        expShells = (try? c.decode(Int.self, forKey: .expShells)) ?? z.expShells
+        expClaimed = (try? c.decode(Int.self, forKey: .expClaimed)) ?? z.expClaimed
+        fountain = (try? c.decode(Bool.self, forKey: .fountain)) ?? z.fountain
         introSeen = (try? c.decode(Bool.self, forKey: .introSeen)) ?? (((try? c.decode(Int.self, forKey: .level)) ?? 1) > 1)
         best = (try? c.decode([String: Int].self, forKey: .best)) ?? [:]
         // saves from before the map: finished levels count as 2 stars (no free star farming)

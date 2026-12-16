@@ -44,6 +44,7 @@ struct PandaFallsApp: App {
 enum Screen: Equatable {
     case home
     case map
+    case expedition
     case level(Int)
 }
 
@@ -65,6 +66,7 @@ final class Router: ObservableObject {
         switch s {
         case .home: Track.screen("home"); Sound.shared.music("home")
         case .map: Track.screen("map"); Sound.shared.music("home")
+        case .expedition: Track.screen("expedition"); Sound.shared.music("home")
         case .level: Track.screen("level"); Sound.shared.music("level")
         }
         withAnimation(.easeInOut(duration: 0.3)) { screen = s }
@@ -120,6 +122,9 @@ struct RootView: View {
                     .transition(.opacity)
             case .map:
                 MapView()
+                    .transition(.opacity)
+            case .expedition:
+                ExpeditionView()
                     .transition(.opacity)
             case .level(let n):
                 LevelScreen(level: n)

@@ -84,7 +84,7 @@ struct LevelView: View {
                     // confetti falls behind the popup, never over its text and buttons
                     ConfettiRain().allowsHitTesting(false).transition(.opacity)
                     WinPopup(level: level, movesLeft: session.ownMovesLeft, total: session.def.moves, need: session.def.need,
-                             prevBest: prevBest[String(level)] ?? 0, replay: replay) { next() }
+                             prevBest: prevBest[String(level)] ?? 0, replay: replay, shells: shellsWon) { next() }
                         .transition(.opacity)
                 }
                 // win finale: a tap anywhere skips straight to the popup
@@ -283,6 +283,8 @@ struct LevelView: View {
 
     // MARK: results
 
+    @State private var shellsWon = 0
+
     private func won() {
         // Pay at once (safe if the app is killed on the popup); the popup only shows it.
         if !paidOut {
@@ -292,6 +294,8 @@ struct LevelView: View {
                                                     total: session.def.moves, need: session.def.need))
             Player.shared.endAttempt(won: true)
             Player.shared.win(level: level, movesLeft: session.ownMovesLeft, total: session.def.moves, need: session.def.need)
+            Player.shared.startExpeditionIfNeeded()
+            shellsWon = Player.shared.addShells(movesLeft: session.ownMovesLeft, level: level, replay: replay)
             if level <= 2 { Player.shared.update { $0.tutorialDone = true } }
             Track.earn("coins", coins, from: "level_win")
             Track.earn("stars", stars, from: "level_win")
@@ -572,6 +576,8 @@ struct WinPopup: View {
     /// replay from the map: best stars before this win (only stars above it are paid) and 1/3 coins
     var prevBest: Int = 0
     var replay = false
+    /// expedition shells for this win (0: no expedition running)
+    var shells = 0
     let onNext: () -> Void
     @State private var shown = 0
     @State private var appear = false
@@ -610,7 +616,7 @@ struct WinPopup: View {
                         .offset(y: 30)
                     }
                     .frame(height: 150)
-                    HStack(spacing: 22) {
+                    HStack(spacing: shells > 0 ? 10 : 22) {
                         HStack(spacing: 6) {
                             Sprite("cur_star").frame(width: 44, height: 44)
                             GameText("+\(max(0, min(stars, lit) - prevBest))", size: 26)
@@ -618,7 +624,14 @@ struct WinPopup: View {
                         HStack(spacing: 6) {
                             Sprite("cur_coins").frame(width: 44, height: 44)
                             GameText("+\(shown)", size: 26)
-                                .frame(width: 70, alignment: .leading)
+                                .frame(width: shells > 0 ? 58 : 70, alignment: .leading)
+                        }
+                        if shells > 0 {
+                            HStack(spacing: 4) {
+                                Sprite("shell_s").frame(width: 40, height: 40)
+                                GameText("+\(shells)", size: 24)
+                            }
+                            .scaleEffect(appear ? 1 : 0.3)
                         }
                     }
                     if movesLeft > 0 {
