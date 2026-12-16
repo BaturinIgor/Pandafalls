@@ -38,6 +38,8 @@ struct LevelView: View {
     @State private var boostersUsed = 0
     /// The win popup waits until the water has reached the goals and the panda cheered.
     @State private var showWin = false
+    /// the lose popup comes 0.7 s after the last move, so the player sees where the water stopped
+    @State private var showLose = false
     @State private var showQuit = false
     /// first level with a new mechanic: a short popup explains it before the first move
     @State private var intro: String?
@@ -79,7 +81,12 @@ struct LevelView: View {
                     WinPopup(level: level, movesLeft: session.ownMovesLeft, total: session.def.moves, need: session.def.need) { next() }
                         .transition(.opacity)
                 }
-                if session.state == .lost {
+                // win finale: a tap anywhere skips straight to the popup
+                if session.state == .won && !showWin {
+                    Color.black.opacity(0.001).ignoresSafeArea()
+                        .onTapGesture { showWin = true }
+                }
+                if session.state == .lost && showLose {
                     Scrim().transition(.opacity)
                     LosePopup(session: session, gems: player.save.gems, adReady: ads.rewardedReady && session.canContinueForAd,
                               buy: buyMoves, watchAd: movesForAd, retry: retry, giveUp: giveUp)
@@ -129,15 +136,29 @@ struct LevelView: View {
                 Player.shared.update { $0.introsSeen.append(m) }
             }
             if instantWin && session.state == .won { showWin = true }
+            if session.state == .lost { showLose = true }   // opened already lost (screenshots)
         }
         .onChange(of: session.movesLeft) { m in
             if tutorial { session.tutorialHint() }
             if m < session.movesGranted { Player.shared.beginAttempt(level) }
             if intro != nil { intro = nil }
         }
+        // early levels: after 7 s without a move the next pipe to turn glows
+        .task(id: session.movesLeft) {
+            guard level <= 10, !instantWin else { return }
+            try? await Task.sleep(nanoseconds: 7_000_000_000)
+            if !Task.isCancelled && session.state == .playing && intro == nil {
+                session.tutorialHint()
+                Track.log("idle_hint", ["level": level])
+            }
+        }
         .onChange(of: session.state) { s in
+            if s != .lost { showLose = false }
             if s == .won { won() }
             else if s == .lost {
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.7) {
+                    if session.state == .lost { showLose = true }
+                }
                 Sound.shared.play(.fail)
                 // level_end is logged once, when the attempt really ends (retry / quit / win)
                 Track.log("out_of_moves", ["level": level, "extra_bought": session.extraMovesBought])
@@ -253,8 +274,8 @@ struct LevelView: View {
         DispatchQueue.main.asyncAfter(deadline: .now() + arrive) { Haptic.win(); Sound.shared.play(.win) }
         let left = session.movesLeft
         // the finale takes at most ~1.6 s however many moves are left
-        let tick = left > 0 ? min(0.12, 1.6 / Double(left)) : 0
-        let start = arrive + 0.6
+        let tick = left > 0 ? min(0.1, 1.0 / Double(left)) : 0
+        let start = arrive + 0.4
         if left > 0 {
             DispatchQueue.main.asyncAfter(deadline: .now() + start) {
                 Task { @MainActor in
@@ -268,7 +289,7 @@ struct LevelView: View {
                 }
             }
         }
-        DispatchQueue.main.asyncAfter(deadline: .now() + start + tick * Double(left) + 0.5) { showWin = true }
+        DispatchQueue.main.asyncAfter(deadline: .now() + start + tick * Double(left) + 0.3) { showWin = true }
     }
 
     private func buyMoves() {

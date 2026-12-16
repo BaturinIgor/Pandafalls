@@ -101,7 +101,7 @@ struct TileView: View {
             if t.ice > 0 {
                 // ice sits on top and does not turn; every tap breaks a layer
                 ZStack {
-                    Sprite("ov_ice").opacity(t.ice > 1 ? 0.95 : 0.8)
+                    Sprite("ov_ice").opacity(t.ice > 1 ? 0.78 : 0.6)   // see-through: the pipe under it reads
                     if t.ice > 1 {
                         ZStack { Sprite("count_badge"); GameText("\(t.ice)", size: max(12, size * 0.2)) }
                             .frame(width: size * 0.36, height: size * 0.36)
