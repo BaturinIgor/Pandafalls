@@ -44,7 +44,6 @@ enum Loc {
         "island_n": ("Остров %d", "Island %d"),
         "island_done": ("Остров восстановлен!", "Island restored!"),
         "next_island": ("Новый остров", "Next island"),
-        "no_lives": ("Жизни кончились", "No lives left"),
         "next_life": ("Новая жизнь через %@", "Next life in %@"),
         "full": ("Полно", "Full"),
         "hint": ("Компас", "Compass"),
