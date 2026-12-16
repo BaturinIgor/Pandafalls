@@ -74,7 +74,7 @@ struct LevelView: View {
 
                 if showWin {
                     Scrim().transition(.opacity)
-                    WinPopup(level: level, movesLeft: session.movesLeft, total: session.def.moves) { next() }
+                    WinPopup(level: level, movesLeft: session.ownMovesLeft, total: session.def.moves, need: session.def.need) { next() }
                         .transition(.opacity)
                 }
                 if session.state == .lost {
@@ -115,7 +115,10 @@ struct LevelView: View {
             Track.levelStart(level, moves: session.def.moves, lives: player.save.lives)
             Sound.shared.music("level")
             if tutorial { session.tutorialHint() }
-            if !instantWin, let m = LevelStore.shared.introMechanic(level) { intro = m }
+            if !instantWin, let m = LevelStore.shared.introMechanic(level), !player.save.introsSeen.contains(m) {
+                intro = m
+                Player.shared.update { $0.introsSeen.append(m) }
+            }
             if instantWin && session.state == .won { showWin = true }
         }
         .onChange(of: session.movesLeft) { m in
@@ -140,7 +143,7 @@ struct LevelView: View {
         return HStack(spacing: 8) {
             Button {
                 Sound.shared.play(.tick)
-                if session.movesLeft < session.def.moves && session.state == .playing {
+                if session.movesLeft < session.movesGranted && session.state == .playing {
                     showQuit = true
                 } else {
                     Router.shared.go(.home)
@@ -152,7 +155,8 @@ struct LevelView: View {
             Spacer(minLength: 0)
             GoalBar(session: session, height: h)
             Spacer(minLength: 0)
-            MovesPlaque(moves: finaleMoves ?? session.movesLeft, height: h, total: session.def.moves)
+            MovesPlaque(moves: finaleMoves ?? session.movesLeft, height: h,
+                        total: session.state == .playing ? session.def.moves : 0)
                 .overlay(
                     ZStack {
                         ForEach(coinPops, id: \.self) { id in CoinPop(id: id) }
@@ -196,6 +200,7 @@ struct LevelView: View {
     }
 
     private var plaqueText: String {
+        if !session.flow.leaking.isEmpty && session.state == .playing { return L("leak_plaque") }
         if tutorial { return L(level == 1 ? "tap_to_turn" : "lead_water") }
         switch LevelKind.of(level) {
         case .boss: return L("boss_level", level)
@@ -217,10 +222,10 @@ struct LevelView: View {
         // Pay at once (safe if the app is killed on the popup); the popup only shows it.
         if !paidOut {
             paidOut = true
-            let coins = Player.winCoins(movesLeft: session.movesLeft, level: level)
-            let stars = Player.winStars(movesLeft: session.movesLeft, total: session.def.moves)
+            let coins = Player.winCoins(movesLeft: session.ownMovesLeft, level: level)
+            let stars = Player.winStars(movesLeft: session.ownMovesLeft, total: session.def.moves, need: session.def.need)
             Player.shared.endAttempt(won: true)
-            Player.shared.win(level: level, movesLeft: session.movesLeft, total: session.def.moves)
+            Player.shared.win(level: level, movesLeft: session.ownMovesLeft, total: session.def.moves, need: session.def.need)
             if level <= 2 { Player.shared.update { $0.tutorialDone = true } }
             Track.earn("coins", coins, from: "level_win")
             Track.earn("stars", stars, from: "level_win")
@@ -277,6 +282,7 @@ struct LevelView: View {
             Router.shared.restart(level)
         } else {
             Router.shared.go(.home)
+            Router.shared.say(L("no_lives"))
         }
     }
 
@@ -380,7 +386,7 @@ struct MovesPlaque: View {
     var total: Int = 30
 
     var body: some View {
-        let alarm = moves <= min(5, max(2, total / 4))
+        let alarm = total > 0 && moves <= min(5, max(2, total / 4))
         let w = height * 1.15
         ZStack {
             if alarm {
@@ -467,6 +473,7 @@ struct WinPopup: View {
     let level: Int
     let movesLeft: Int
     var total: Int = 10
+    var need: Int = 0
     let onNext: () -> Void
     @State private var shown = 10
     @State private var appear = false
@@ -474,7 +481,7 @@ struct WinPopup: View {
     @State private var lit = 0
 
     var body: some View {
-        let stars = Player.winStars(movesLeft: movesLeft, total: total)
+        let stars = Player.winStars(movesLeft: movesLeft, total: total, need: need)
         let coinsTotal = Player.winCoins(movesLeft: movesLeft, level: level)
         VStack(spacing: 0) {
             ZStack {
@@ -508,7 +515,7 @@ struct WinPopup: View {
                     HStack(spacing: 22) {
                         HStack(spacing: 6) {
                             Sprite("cur_star").frame(width: 44, height: 44)
-                            GameText("+\(stars)", size: 26)
+                            GameText("+\(min(stars, lit))", size: 26)
                         }
                         HStack(spacing: 6) {
                             Sprite("cur_coins").frame(width: 44, height: 44)
@@ -519,7 +526,7 @@ struct WinPopup: View {
                     if movesLeft > 0 {
                         HStack(spacing: 6) {
                             CascadeSprite().frame(width: 34, height: 44)
-                            GameText(L("moves_to_coins", movesLeft, movesLeft * 2)
+                            GameText(L("moves_to_coins", movesWord(movesLeft), movesLeft * 2)
                                      + (LevelKind.of(level).coinFactor > 1 ? "  ×\(LevelKind.of(level).coinFactor)" : ""), size: 15)
                         }
                         .opacity(appear ? 1 : 0)
@@ -590,7 +597,7 @@ struct LosePopup: View {
                                     }
                                 }
                             }
-                            Text(L(partly ? "lose_text" : "lose_text_far"))
+                            Text(L(!session.flow.leaking.isEmpty ? "lose_leak" : (partly ? "lose_text" : "lose_text_far")))
                                 .font(Theme.font(15))
                                 .foregroundColor(Theme.ink)
                                 .multilineTextAlignment(.center)

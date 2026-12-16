@@ -45,6 +45,11 @@ final class GameSession: ObservableObject {
 
     func tap(_ c: Cell) {
         guard state == .playing, board[c].turnable, movesLeft > 0 else { return }
+        if board[c].fog {
+            // revealing a fogged tile is free: the player must see it before turning it
+            board[c].fog = false
+            return
+        }
         let before = flow.filled
         if board.turn(c) { spins[c.y * board.w + c.x] += 1 }
         movesLeft -= 1
@@ -108,6 +113,8 @@ final class GameSession: ObservableObject {
 
     private(set) var adContinues = 0
     var canContinueForAd: Bool { adContinues < 1 }
+    /// Moves left out of the level's own budget (bought and video moves don't earn stars or coins).
+    var ownMovesLeft: Int { max(0, movesLeft - (movesGranted - def.moves)) }
 
     func buyMoves(_ n: Int = 5, paid: Bool = true) {
         guard state == .lost else { return }

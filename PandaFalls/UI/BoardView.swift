@@ -108,6 +108,9 @@ struct TileView: View {
                 }
                 .transition(.opacity)
             }
+            if session.flow.leaking.contains(cell) {
+                LeakDrip(size: size)
+            }
             if t.fog {
                 Sprite("ov_fog").scaleEffect(1.12).transition(.opacity)
             }
@@ -192,5 +195,25 @@ struct HintMark: View {
                 .bob(5, period: 0.5)
         }
         .allowsHitTesting(false)
+    }
+}
+
+/// Water dripping out of a leaky pipe that the flow reached (Gemini tear drops, moved by code).
+struct LeakDrip: View {
+    let size: CGFloat
+    @State private var t = false
+    var body: some View {
+        ZStack {
+            ForEach(0..<3, id: \.self) { i in
+                Sprite(["fx_tear_a", "fx_tear_b", "fx_tear_c"][i])
+                    .frame(width: size * 0.2, height: size * 0.28)
+                    .offset(x: CGFloat(i - 1) * size * 0.22, y: t ? size * 0.55 : size * 0.1)
+                    .opacity(t ? 0 : 1)
+                    .animation(.easeIn(duration: 0.9).repeatForever(autoreverses: false).delay(Double(i) * 0.3), value: t)
+            }
+        }
+        .rotationEffect(.degrees(t ? 2 : -2))
+        .allowsHitTesting(false)
+        .onAppear { t = true }
     }
 }

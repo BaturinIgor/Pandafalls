@@ -58,7 +58,10 @@ enum Loc {
         "sound": ("Звук", "Sound"),
         "music": ("Музыка", "Music"),
         "coins_won": ("+%d", "+%d"),
-        "moves_to_coins": ("%d ходов → +%d", "%d moves → +%d"),
+        "moves_to_coins": ("%@ → +%d", "%@ → +%d"),
+        "leak_plaque": ("Вода утекает! Поверни дырявую трубу", "Water is leaking! Turn the leaky pipe"),
+        "lose_leak": ("Вода утекла в дырявую трубу. Поверни её поперёк!", "The water drained into a leaky pipe. Turn it across!"),
+        "no_lives": ("Жизни кончились. Новая скоро появится", "Out of lives. A new one comes soon"),
         "daily": ("Подарки", "Gifts"),
         "need_gems": ("Не хватает кристаллов", "Not enough gems"),
         "lose_text_far": ("Не хватило ходов. Попробуй другой путь!", "Out of moves. Try another path!"),
@@ -80,6 +83,14 @@ enum Loc {
         "ad_not_ready": ("Видео пока не готово", "Video not ready yet"),
         "moves_for_ad": ("+3 хода за видео", "+3 moves for a video"),
     ]
+}
+
+/// Russian plural for "ход": 1 ход, 2 хода, 5 ходов.
+func movesWord(_ n: Int) -> String {
+    guard Loc.lang == "ru" else { return n == 1 ? "1 move" : "\(n) moves" }
+    let m10 = n % 10, m100 = n % 100
+    let w = (m10 == 1 && m100 != 11) ? "ход" : ((2...4).contains(m10) && !(12...14).contains(m100) ? "хода" : "ходов")
+    return "\(n) \(w)"
 }
 
 func L(_ key: String) -> String {

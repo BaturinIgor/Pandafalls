@@ -136,7 +136,7 @@ struct Board: Equatable {
     @discardableResult
     mutating func turn(_ c: Cell) -> Bool {
         guard inside(c), self[c].turnable else { return false }
-        self[c].fog = false
+        if self[c].fog { self[c].fog = false; return false }   // first tap only reveals
         if self[c].ice > 0 { self[c].ice -= 1; return false }
         self[c].rotation = (self[c].rotation + 1) % 4
         return true

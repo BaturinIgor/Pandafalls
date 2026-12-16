@@ -28,6 +28,7 @@ struct PlayerSave: Codable, Equatable {
     var giftShown: String = ""
     var adLivesDay: String = ""
     var adLives = 0
+    var introsSeen: [String] = []
 
     init() {}
     // Tolerant decoding: fields added later keep their defaults on old saves.
@@ -52,6 +53,7 @@ struct PlayerSave: Codable, Equatable {
         giftShown = (try? c.decode(String.self, forKey: .giftShown)) ?? z.giftShown
         adLivesDay = (try? c.decode(String.self, forKey: .adLivesDay)) ?? z.adLivesDay
         adLives = (try? c.decode(Int.self, forKey: .adLives)) ?? z.adLives
+        introsSeen = (try? c.decode([String].self, forKey: .introsSeen)) ?? z.introsSeen
     }
 }
 
@@ -182,14 +184,16 @@ final class Player: ObservableObject {
         (10 + 2 * movesLeft) * LevelKind.of(level).coinFactor
     }
 
-    /// 1–3 stars by the share of moves left: 3 at 30 % or more, 2 at 12 % or more.
-    static func winStars(movesLeft: Int, total: Int) -> Int {
-        let f = Double(movesLeft) / Double(max(1, total))
-        return f >= 0.3 ? 3 : (f >= 0.12 ? 2 : 1)
+    /// 1–3 stars by how much of the level's slack (budget minus the fewest taps) is left:
+    /// 3 at half or more, 2 at a fifth or more. Bought/video moves never count.
+    static func winStars(movesLeft: Int, total: Int, need: Int = 0) -> Int {
+        let slack = max(1, total - need)
+        let f = Double(min(movesLeft, slack)) / Double(slack)
+        return f >= 0.5 ? 3 : (f >= 0.2 ? 2 : 1)
     }
 
-    func win(level: Int, movesLeft: Int, total: Int = 10) {
-        let stars = Self.winStars(movesLeft: movesLeft, total: total)
+    func win(level: Int, movesLeft: Int, total: Int = 10, need: Int = 0) {
+        let stars = Self.winStars(movesLeft: movesLeft, total: total, need: need)
         update { s in
             if level == s.level { s.level += 1 }
             s.stars += stars
@@ -268,7 +272,7 @@ enum LevelKind {
     case normal, boss, golden
     static func of(_ n: Int) -> LevelKind {
         if n >= 10 && n % 10 == 0 { return .boss }
-        if n > 8 && n % 8 == 4 { return .golden }
+        if n > 8 && n % 8 == 4 && LevelStore.shared.introMechanic(n) == nil { return .golden }
         return .normal
     }
     var coinFactor: Int { self == .boss ? 2 : (self == .golden ? 3 : 1) }
