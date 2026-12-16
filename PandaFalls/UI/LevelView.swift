@@ -769,6 +769,7 @@ struct MechanicIntro: View {
             VStack(spacing: 14) {
                 GameText(L("mech_\(mech)_title"), size: 26, title: true)
                 ZStack {
+                    Sprite("floor_paving")
                     Sprite("ch_dry_straight")
                     Sprite(art)
                 }

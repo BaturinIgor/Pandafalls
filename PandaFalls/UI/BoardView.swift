@@ -45,6 +45,10 @@ struct BoardView: View {
             Sprite(art, stretch: true).frame(width: islandW, height: islandH)
                 .offset(x: -plazaDX, y: -plazaDY)
                 .allowsHitTesting(false)
+            // one seamless paved floor under the whole grid: it never turns, only the channels do
+            FloorPaving(tile: tile)
+                .frame(width: gridW, height: gridH)
+                .allowsHitTesting(false)
             grid(tile: tile)
                 .frame(width: gridW, height: gridH)
         }
@@ -116,7 +120,7 @@ struct TileView: View {
                     .animation(.easeOut(duration: 0.5).delay(delay), value: filled)
             default:
                 ZStack {
-                    // one seamless paved floor: each tile is a whole Gemini floor square with its channel
+                    // the channel alone (transparent around it) on the shared floor
                     Sprite("ch_dry_" + art(t.kind))
                     Sprite((gold ? "ch_gold_" : "ch_wet_") + art(t.kind))
                         .opacity(wet ? 1 : 0)
@@ -389,6 +393,18 @@ struct HiveSprite: View {
                 Sprite("ch_gold_end").rotationEffect(.degrees(Double(rotation) * 90))
                 Sprite("goal_honey").frame(width: size * 0.34, height: size * 0.48)
             }
+        }
+    }
+}
+
+/// The plaza floor: Igor's seamless paving texture repeated, about 2.5 tiles per texture.
+struct FloorPaving: View {
+    let tile: CGFloat
+    var body: some View {
+        if let i = Art.image("floor_paving") {
+            Rectangle().fill(ImagePaint(image: Image(uiImage: i), scale: tile * 2.5 / max(1, i.size.width)))
+        } else {
+            Color.clear
         }
     }
 }
