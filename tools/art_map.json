@@ -565,6 +565,11 @@
   "islands/*.png": "{stem}",
   "story/story_1.png": "story_1",
   "story/story_2.png": "story_2",
-  "story/story_3.png": "story_3"
+  "story/story_3.png": "story_3",
+  "map/map_world_1.png": "map_world_1",
+  "map/map_world_2.png": "map_world_2",
+  "map/map_world_3.png": "map_world_3",
+  "map/map_world_4.png": "map_world_4",
+  "map/map_world_5.png": "map_world_5"
  }
 }

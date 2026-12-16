@@ -12,35 +12,42 @@ struct MapView: View {
 
     static let perPage = 10
     /// node centres on the page (0...1), first level at the bottom, winding up like a path
-    static func spot(_ i: Int) -> CGPoint {
-        let t = Double(i) / Double(perPage - 1)
-        return CGPoint(x: 0.5 + 0.27 * sin(t * .pi * 2.6), y: 0.93 - t * 0.84)
-    }
+    /// Platform centres on Igor's map pictures (map_world_1…5, 756×1344), level 1 at the bottom.
+    static let spots: [[CGPoint]] = [
+        [CGPoint(x: 0.492, y: 0.841), CGPoint(x: 0.622, y: 0.748), CGPoint(x: 0.787, y: 0.662), CGPoint(x: 0.582, y: 0.588), CGPoint(x: 0.344, y: 0.543), CGPoint(x: 0.251, y: 0.458), CGPoint(x: 0.470, y: 0.398), CGPoint(x: 0.721, y: 0.346), CGPoint(x: 0.622, y: 0.257), CGPoint(x: 0.489, y: 0.190)],
+        [CGPoint(x: 0.430, y: 0.841), CGPoint(x: 0.615, y: 0.766), CGPoint(x: 0.761, y: 0.685), CGPoint(x: 0.496, y: 0.629), CGPoint(x: 0.225, y: 0.573), CGPoint(x: 0.357, y: 0.487), CGPoint(x: 0.615, y: 0.428), CGPoint(x: 0.800, y: 0.353), CGPoint(x: 0.615, y: 0.286), CGPoint(x: 0.470, y: 0.190)],
+        [CGPoint(x: 0.410, y: 0.844), CGPoint(x: 0.622, y: 0.770), CGPoint(x: 0.807, y: 0.699), CGPoint(x: 0.615, y: 0.625), CGPoint(x: 0.377, y: 0.565), CGPoint(x: 0.231, y: 0.487), CGPoint(x: 0.489, y: 0.428), CGPoint(x: 0.741, y: 0.365), CGPoint(x: 0.608, y: 0.294), CGPoint(x: 0.430, y: 0.219)],
+        [CGPoint(x: 0.377, y: 0.826), CGPoint(x: 0.608, y: 0.755), CGPoint(x: 0.813, y: 0.681), CGPoint(x: 0.688, y: 0.606), CGPoint(x: 0.423, y: 0.562), CGPoint(x: 0.251, y: 0.487), CGPoint(x: 0.509, y: 0.417), CGPoint(x: 0.708, y: 0.350), CGPoint(x: 0.489, y: 0.290), CGPoint(x: 0.331, y: 0.223)],
+        [CGPoint(x: 0.443, y: 0.837), CGPoint(x: 0.648, y: 0.763), CGPoint(x: 0.807, y: 0.681), CGPoint(x: 0.602, y: 0.614), CGPoint(x: 0.364, y: 0.573), CGPoint(x: 0.231, y: 0.495), CGPoint(x: 0.483, y: 0.432), CGPoint(x: 0.734, y: 0.376), CGPoint(x: 0.635, y: 0.298), CGPoint(x: 0.489, y: 0.216)]
+    ]
+    static let artSize = CGSize(width: 756, height: 1344)
 
     var body: some View {
         GeometryReader { g in
             let w = min(g.size.width, 520)
             let first = page * Self.perPage + 1
+            let world = page % Self.spots.count
             ZStack {
-                Backdrop("bg_world_\(min(Island.count, page * Self.perPage / 24 + 1))")
-                    .id(page / 3)
+                // the picture fills the whole screen; the level buttons stand on its stone platforms
+                GeometryReader { full in
+                    let s = max(full.size.width / Self.artSize.width, full.size.height / Self.artSize.height)
+                    ZStack {
+                        Backdrop("map_world_\(world + 1)")
+                        ForEach(0..<Self.perPage, id: \.self) { i in
+                            let p = Self.spots[world][i]
+                            node(first + i)
+                                .position(x: full.size.width / 2 + (p.x - 0.5) * Self.artSize.width * s,
+                                          y: full.size.height / 2 + (p.y - 0.5) * Self.artSize.height * s - 14)
+                        }
+                    }
+                    .id(page)
                     .transition(.opacity)
-                VStack(spacing: 8) {
+                }
+                .ignoresSafeArea()
+                VStack {
                     header(width: w - Theme.margin * 2, first: first)
                         .padding(.top, 4)
-                    GeometryReader { pg in
-                        ZStack {
-                            ForEach(0..<Self.perPage, id: \.self) { i in
-                                let p = Self.spot(i)
-                                node(first + i)
-                                    .position(x: p.x * pg.size.width, y: p.y * pg.size.height)
-                            }
-                        }
-                        .id(page)
-                        .transition(.opacity)
-                    }
-                    pager(width: w - Theme.margin * 2)
-                        .padding(.bottom, 8)
+                    Spacer()
                 }
                 .frame(width: w)
                 .frame(maxWidth: .infinity)
@@ -57,24 +64,13 @@ struct MapView: View {
             }
             .buttonStyle(PressStyle())
             Spacer(minLength: 0)
+            arrow(-1, ok: page > 0)
             ZStack {
                 Stretch("plaque", cap: 0.3)
-                GameText(L("levels_range", first, first + Self.perPage - 1), size: 18)
+                GameText(L("levels_range", first, first + Self.perPage - 1), size: 16)
             }
-            .frame(width: 210, height: 50)
-            Spacer(minLength: 0)
-            Color.clear.frame(width: 52, height: 52)
-        }
-        .frame(width: width)
-    }
-
-    private func pager(width: CGFloat) -> some View {
-        let last = (player.save.level - 1) / Self.perPage
-        return HStack(spacing: 24) {
-            arrow(-1, ok: page > 0)
-            ArtButton(art: "btn_green", title: L("play"), subtitle: L("level_n", player.save.level),
-                      width: 190, height: 70) { open(player.save.level) }
-            arrow(1, ok: page < last + 1)
+            .frame(width: 168, height: 50)
+            arrow(1, ok: page < (player.save.level - 1) / Self.perPage + 1)
         }
         .frame(width: width)
     }
