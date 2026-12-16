@@ -495,7 +495,8 @@ struct IslandGallery: View {
         GeometryReader { g in
             let w = min(g.size.width - Theme.margin * 2, 420)
             // title (~40) + arrows (52) + gaps leave room above the home bar on every phone
-            let h = min(g.size.height - 170, w * 1344 / 756)
+            // keep clear of the top HUD (~70) and the bottom home bar (~110)
+            let h = min(g.size.height - 300, w * 1344 / 756)
             let picW = h * 756 / 1344
             VStack(spacing: 12) {
                 GameText(L("island_n", shown), size: 26, title: true)
@@ -520,6 +521,7 @@ struct IslandGallery: View {
                 }
             }
             .frame(width: g.size.width, height: g.size.height)
+            .offset(y: -10)
             .animation(.easeInOut(duration: 0.25), value: shown)
         }
     }

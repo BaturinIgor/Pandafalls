@@ -229,8 +229,8 @@ struct LevelView: View {
                     .frame(width: 92 * k, height: 92 * k)
                     .offset(y: -26 * k)
                 Button(action: restartTapped) {
-                    ZStack { Sprite("btn_round_gold"); Sprite("ic_restart").padding(11 * k) }
-                        .frame(width: 50 * k, height: 50 * k)
+                    // the restart art is a whole round button already
+                    Sprite("ic_restart").frame(width: 54 * k, height: 54 * k)
                 }
                 .buttonStyle(PressStyle())
                 .padding(.bottom, 4)
