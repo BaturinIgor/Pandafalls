@@ -133,7 +133,7 @@ final class PlayerTests: XCTestCase {
         XCTAssertEqual(p.save.gems, 100)
         p.loseLife(now: Date())
         XCTAssertTrue(p.buyFullLives())
-        XCTAssertEqual(p.save.gems, 100 - Prices.refillLives)
+        XCTAssertEqual(p.save.gems, 100 - Prices.refill(missing: 1))   // one life missing: 12 gems, not 60
         XCTAssertEqual(p.save.lives, Player.maxLives)
     }
 
