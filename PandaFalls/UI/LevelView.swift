@@ -32,6 +32,7 @@ struct LevelView: View {
     @ObservedObject var session: GameSession
     @ObservedObject private var player = Player.shared
     @ObservedObject private var ads = Ads.shared
+    @ObservedObject private var router = Router.shared
     @State private var paidOut = false
     /// set once a leave/retry/buy action runs, so a double tap during the fade can't run it twice
     @State private var busy = false
@@ -74,6 +75,9 @@ struct LevelView: View {
                     // spills out under them (drawn first), the tiles never do
                     GeometryReader { bg in
                         BoardView(session: session, size: bg.size)
+                            // idle loops on the board rest under any popup or overlay
+                            .loops(session.state == .playing && !showWin && !showLose && !showQuit
+                                   && !showRestart && intro == nil && !router.shop && !router.lives && !router.offer)
                     }
                     .frame(maxHeight: .infinity)
                     .zIndex(-1)
@@ -88,7 +92,8 @@ struct LevelView: View {
                     // confetti falls behind the popup, never over its text and buttons
                     ConfettiRain().allowsHitTesting(false).transition(.opacity)
                     WinPopup(level: level, movesLeft: session.ownMovesLeft, total: session.def.moves, need: session.def.need,
-                             prevBest: prevBest[String(level)] ?? 0, replay: replay, shells: shellsWon) { next() }
+                             prevBest: prevBest[String(level)] ?? 0, replay: replay, shells: shellsWon,
+                             adReady: ads.rewardedReady, doubled: doubled, onDouble: doubleCoins) { next() }
                         .transition(.opacity)
                 }
                 // win finale: a tap anywhere skips straight to the popup
@@ -298,6 +303,8 @@ struct LevelView: View {
     // MARK: results
 
     @State private var shellsWon = 0
+    /// win coins doubled for a rewarded video (once per win)
+    @State private var doubled = false
 
     private func won() {
         // Pay at once (safe if the app is killed on the popup); the popup only shows it.
@@ -357,6 +364,20 @@ struct LevelView: View {
         }
     }
 
+    /// Win popup: watch a video, get the level's coins once more.
+    private func doubleCoins() {
+        guard !doubled else { return }
+        let coins = Player.winCoins(movesLeft: session.ownMovesLeft, level: level) / (replay ? 3 : 1)
+        guard coins > 0 else { return }
+        Ads.shared.showRewarded(placement: "win_x2") { ok in
+            guard ok, !doubled else { return }
+            Player.shared.update { $0.coins += coins }
+            Track.earn("coins", coins, from: "win_x2")
+            Cloud.shared.push()
+            doubled = true
+        }
+    }
+
     /// Restart button: free before the first move, otherwise (after our own popup) it costs a life.
     private func restartTapped() {
         Sound.shared.play(.tick)
@@ -370,7 +391,7 @@ struct LevelView: View {
         track("restart")
         Player.shared.endAttempt(won: false)
         if Player.shared.hasLives { Router.shared.restart(level) }
-        else { Router.shared.go(.home); Router.shared.openLives("restart") }
+        else { busy = false; Router.shared.openLives("restart") }   // over the level: refill and play on
     }
 
     private func retry() {
@@ -381,7 +402,8 @@ struct LevelView: View {
         if Player.shared.hasLives {
             Router.shared.restart(level)
         } else {
-            Router.shared.go(.home)
+            // the lives popup opens over the level, so a refill leads straight back into it
+            busy = false
             Router.shared.openLives("retry")
         }
     }
@@ -403,7 +425,16 @@ struct LevelView: View {
     private func next() {
         Sound.shared.play(.tick)
         Ads.shared.askTrackingIfNeeded(level: level)
-        Router.shared.go(replay ? .map : .home)
+        let p = Player.shared
+        if replay { Router.shared.go(.map); return }
+        // Home only when there is something to do there (stars to build with); otherwise keep playing.
+        let canBuild = (p.nextStepCost.map { p.save.stars >= $0 } ?? false)
+            || (p.allIslandsDone && p.save.stars >= Player.starChestCost)
+        if !canBuild && p.hasLives {
+            Router.shared.go(.level(p.save.level))
+        } else {
+            Router.shared.go(.home)
+        }
     }
 }
 
@@ -593,6 +624,9 @@ struct WinPopup: View {
     var replay = false
     /// expedition shells for this win (0: no expedition running)
     var shells = 0
+    var adReady = false
+    var doubled = false
+    var onDouble: () -> Void = {}
     let onNext: () -> Void
     @State private var shown = 0
     @State private var appear = false
@@ -667,8 +701,16 @@ struct WinPopup: View {
                         }
                         .opacity(appear ? 1 : 0)
                     }
-                    ArtButton(art: "btn_green", title: L("next"), width: 230, height: 72, action: onNext)
-                        .pulse(0.04)
+                    HStack(spacing: 8) {
+                        if coinsTotal > 0 {
+                            // ×2 coins for a video: greyed while no ad is loaded or once used, never hidden
+                            ArtButton(art: "btn_orange", title: "×2", icon: "ic_play", width: 112, height: 72,
+                                      enabled: adReady && !doubled,
+                                      whyDisabled: L(doubled ? "x2_done" : "ad_not_ready"), action: onDouble)
+                        }
+                        ArtButton(art: "btn_green", title: L("next"), width: coinsTotal > 0 ? 176 : 230, height: 72, action: onNext)
+                            .pulse(0.04)
+                    }
                 }
                 .padding(.top, 34)
                 .padding(.bottom, 26)
@@ -692,6 +734,20 @@ struct WinPopup: View {
                 Haptic.tap()
                 Sound.shared.play(.coin, volume: 0.35)
                 try? await Task.sleep(nanoseconds: 90_000_000)
+            }
+        }
+        .onChange(of: doubled) { d in
+            guard d else { return }
+            Task { @MainActor in
+                let target = coinsTotal * 2
+                let step = max(2, coinsTotal / 12)
+                Sound.shared.play(.sparkle, volume: 0.8)
+                while shown < target {
+                    shown = min(target, shown + step)
+                    Haptic.tap()
+                    Sound.shared.play(.coin, volume: 0.35)
+                    try? await Task.sleep(nanoseconds: 70_000_000)
+                }
             }
         }
     }

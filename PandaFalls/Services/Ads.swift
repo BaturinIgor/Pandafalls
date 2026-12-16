@@ -29,6 +29,7 @@ enum AdUnit {
 final class Ads: NSObject, ObservableObject {
     static let shared = Ads()
     @Published private(set) var rewardedReady = false
+    private var retryDelay: Double = 30
     private var started = false
     private var onReward: ((Bool) -> Void)?
     private var earned = false
@@ -91,12 +92,22 @@ final class Ads: NSObject, ObservableObject {
                 guard let self else { return }
                 if let ad {
                     ad.fullScreenContentDelegate = self
+                    // ad revenue goes to analytics (Firebase links it to LTV / ROAS)
+                    ad.paidEventHandler = { value in
+                        Track.log("ad_impression", ["ad_platform": "admob", "ad_format": "rewarded",
+                                                    "value": value.value.doubleValue, "currency": value.currencyCode,
+                                                    "precision": value.precision.rawValue])
+                    }
                     self.rewarded = ad
                     self.rewardedReady = true
+                    self.retryDelay = 30
                 } else {
                     self.rewardedReady = false
                     Track.log("ad_load_fail", ["error": String(describing: error?.localizedDescription ?? "").prefix(90).description])
-                    DispatchQueue.main.asyncAfter(deadline: .now() + 30) { self.load() }
+                    // back off 30 → 60 → … ≤ 600 s (offline must not retry every 30 s forever)
+                    let wait = self.retryDelay
+                    self.retryDelay = min(600, self.retryDelay * 2)
+                    DispatchQueue.main.asyncAfter(deadline: .now() + wait) { self.load() }
                 }
             }
         }

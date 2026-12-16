@@ -60,19 +60,46 @@ struct PressStyle: ButtonStyle {
     }
 }
 
+/// Endless idle loops stop in Low Power mode, with Reduce Motion, and wherever a parent sets
+/// `.loops(false)` (the board under a win/lose popup), so a still screen costs no CPU or GPU.
+enum Motion {
+    static var calm: Bool { UIAccessibility.isReduceMotionEnabled || ProcessInfo.processInfo.isLowPowerModeEnabled }
+
+    /// Starts `set(true)` on a repeating animation, or puts the value back at rest without animation.
+    static func drive(_ run: Bool, _ animation: Animation, _ set: @escaping (Bool) -> Void) {
+        if run && !calm {
+            withAnimation(animation) { set(true) }
+        } else {
+            var t = Transaction(); t.disablesAnimations = true
+            withTransaction(t) { set(false) }
+        }
+    }
+}
+
+private struct LoopsOnKey: EnvironmentKey { static let defaultValue = true }
+extension EnvironmentValues {
+    var loopsOn: Bool {
+        get { self[LoopsOnKey.self] }
+        set { self[LoopsOnKey.self] = newValue }
+    }
+}
+
 /// Gentle repeating pulse (for the main call to action). repeatForever, not a redraw loop.
 struct Pulse: ViewModifier {
     var amount: CGFloat = 0.05
     var active = true
+    @Environment(\.loopsOn) private var loopsOn
     @State private var on = false
 
     func body(content: Content) -> some View {
         content
-            .scaleEffect(active && on ? 1 + amount : 1)
-            .onAppear {
-                guard active else { return }
-                withAnimation(.easeInOut(duration: 0.9).repeatForever(autoreverses: true)) { on = true }
-            }
+            .scaleEffect(on ? 1 + amount : 1)
+            .onAppear { run() }
+            .onChange(of: loopsOn) { _ in run() }
+            .onChange(of: active) { _ in run() }
+    }
+    private func run() {
+        Motion.drive(active && loopsOn, .easeInOut(duration: 0.9).repeatForever(autoreverses: true)) { on = $0 }
     }
 }
 
@@ -80,15 +107,23 @@ struct Pulse: ViewModifier {
 struct Bob: ViewModifier {
     var height: CGFloat = 6
     var period: Double = 1.6
+    @Environment(\.loopsOn) private var loopsOn
     @State private var up = false
 
     func body(content: Content) -> some View {
         content
             .offset(y: up ? -height : 0)
-            .onAppear {
-                withAnimation(.easeInOut(duration: period).repeatForever(autoreverses: true)) { up = true }
-            }
+            .onAppear { run() }
+            .onChange(of: loopsOn) { _ in run() }
     }
+    private func run() {
+        Motion.drive(loopsOn, .easeInOut(duration: period).repeatForever(autoreverses: true)) { up = $0 }
+    }
+}
+
+extension View {
+    /// Switches every idle loop below on or off.
+    func loops(_ on: Bool) -> some View { environment(\.loopsOn, on) }
 }
 
 extension View {

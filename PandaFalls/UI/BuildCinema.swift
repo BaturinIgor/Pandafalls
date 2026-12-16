@@ -18,7 +18,16 @@ struct BuildShot: Equatable {
 }
 
 enum ChangeFinder {
-    private static var cache: [String: CGRect] = [:]
+    /// Precomputed by tools/build_focus.py (no image diff on the main thread at the tap);
+    /// anything missing there is computed once below and cached.
+    private static var cache: [String: CGRect] = {
+        guard let url = Bundle.main.url(forResource: "build_focus", withExtension: "json"),
+              let data = try? Data(contentsOf: url),
+              let raw = try? JSONDecoder().decode([String: [Double]].self, from: data) else { return [:] }
+        var out: [String: CGRect] = [:]
+        for (k, v) in raw where v.count == 4 { out[k] = CGRect(x: v[0], y: v[1], width: v[2], height: v[3]) }
+        return out
+    }()
 
     /// Bounding box of what differs between two pictures (normalized), or the middle when unsure.
     static func rect(_ a: String, _ b: String) -> CGRect {

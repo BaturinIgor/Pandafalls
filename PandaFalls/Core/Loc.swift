@@ -74,6 +74,7 @@ enum Loc {
         "rw_stars": ("для острова", "for island"),
         "rw_stars_chest": ("для сундука", "for a chest"),
         "rw_coins": ("монеты", "coins"),
+        "x2_done": ("Монеты уже удвоены", "Coins already doubled"),
         "rw_shells": ("ракушки", "shells"),
         "moves_to_coins": ("%@ → +%d", "%@ → +%d"),
         "leak_plaque": ("Утечка! Поверни дырявую трубу", "Leak! Turn the leaky pipe"),

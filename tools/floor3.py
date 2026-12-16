@@ -9,7 +9,7 @@ import sys, os
 import numpy as np
 from PIL import Image
 
-N = 1024; SIZE = 384
+N = 1024; SIZE = 256   # ~1:1 with the largest on-screen tile (Pro Max 3x)
 OPEN = {"straight": "LR", "corner": "LD", "t": "LRD", "cross": "LRUD", "end": "L", "leak": "LR", "gate": "LR", "gateup": "LR"}
 src = os.path.join(sys.argv[1], "floor")
 out = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "PandaFalls", "Resources", "Art")
@@ -81,6 +81,13 @@ B = (N / 2 - half, N / 2 + half)
 for k, opens in OPEN.items():
     for kind in ("dry", "wet"):
         w = warp(rgba(os.path.join(src, f"ch_{kind}_{k}.png")), opens, B)
+        if kind == "dry":
+            # the dry bed reads as a darker, warmer groove against the sandstone floor
+            rgb = w[..., :3].astype(float)
+            lum = rgb.mean(2, keepdims=True)
+            rgb = (rgb - lum) * 1.25 + lum          # a little more colour
+            rgb = rgb * np.array([0.78, 0.71, 0.64]) # darker, warm brown
+            w = np.dstack([np.clip(rgb, 0, 255), w[..., 3]])
         save(w, f"ch_{kind}_{k}.png")
         if kind == "wet":
             g = gold(w); save(g, f"ch_gold_{k}.png")

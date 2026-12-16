@@ -92,9 +92,6 @@ struct TileView: View {
 
         ZStack {
             switch t.kind {
-            case .spring, .pond, .garden, .rock, .mill, .hive, .honeyPot: Sprite("floor_plain")
-            default: EmptyView()
-            }
             switch t.kind {
             case .spring:
                 SourceSprite()
@@ -141,6 +138,8 @@ struct TileView: View {
                                    delay: delay * 2.4)
                     }
                 }
+                // 1.5 % larger: neighbouring channels overlap by a hair, no light seam across the water
+                .scaleEffect(1.015)
                 .rotationEffect(.degrees(Double(spin) * 90))
                 .animation(.easeInOut(duration: 0.22), value: spin)
             }
@@ -226,38 +225,21 @@ struct TileView: View {
 
 /// Spring: the Gemini gushing-water frames, cross-faded slowly so the source flows instead of jumping.
 struct SourceSprite: View {
-    @State private var on = false
+    @Environment(\.loopsOn) private var loopsOn
+    @State private var a = false
+    @State private var b = false
     var body: some View {
         ZStack {
             Sprite("source_0")
-            Sprite("source_1").opacity(on ? 1 : 0)
-                .animation(.easeInOut(duration: 0.9).repeatForever(autoreverses: true), value: on)
-            Sprite("source_2").opacity(on ? 0.7 : 0)
-                .animation(.easeInOut(duration: 1.3).repeatForever(autoreverses: true), value: on)
+            Sprite("source_1").opacity(a ? 1 : 0)
+            Sprite("source_2").opacity(b ? 0.7 : 0)
         }
-        .onAppear { on = true }
+        .onAppear { run() }
+        .onChange(of: loopsOn) { _ in run() }
     }
-}
-
-/// A wet channel whose water moves: wet_<kind>_0..3 (the wet tile with the flow frames' water
-/// laid in, tools/flow_frames.py) cross-fade on Core Animation loops, cheap and smooth.
-struct FlowSprite: View {
-    static let kinds: Set<String> = ["straight", "corner", "t", "cross"]
-    let kind: String
-    var running = true
-    @State private var on = false
-    var body: some View {
-        ZStack {
-            Sprite("wet_\(kind)_0")
-            Sprite("wet_\(kind)_1").opacity(on ? 1 : 0)
-                .animation(.easeInOut(duration: 0.8).repeatForever(autoreverses: true), value: on)
-            Sprite("wet_\(kind)_2").opacity(on ? 0.8 : 0)
-                .animation(.easeInOut(duration: 1.1).repeatForever(autoreverses: true).delay(0.3), value: on)
-            Sprite("wet_\(kind)_3").opacity(on ? 0.6 : 0)
-                .animation(.easeInOut(duration: 1.5).repeatForever(autoreverses: true).delay(0.6), value: on)
-        }
-        .onAppear { if running { on = true } }
-        .onChange(of: running) { r in if r { on = true } }
+    private func run() {
+        Motion.drive(loopsOn, .easeInOut(duration: 0.9).repeatForever(autoreverses: true)) { a = $0 }
+        Motion.drive(loopsOn, .easeInOut(duration: 1.3).repeatForever(autoreverses: true)) { b = $0 }
     }
 }
 
@@ -276,20 +258,25 @@ struct HintMark: View {
 /// Water dripping out of a leaky pipe that the flow reached (Gemini tear drops, moved by code).
 struct LeakDrip: View {
     let size: CGFloat
-    @State private var t = false
+    @Environment(\.loopsOn) private var loopsOn
+    @State private var t = [false, false, false]
     var body: some View {
         ZStack {
             ForEach(0..<3, id: \.self) { i in
                 Sprite(["fx_tear_a", "fx_tear_b", "fx_tear_c"][i])
                     .frame(width: size * 0.2, height: size * 0.28)
-                    .offset(x: CGFloat(i - 1) * size * 0.22, y: t ? size * 0.55 : size * 0.1)
-                    .opacity(t ? 0 : 1)
-                    .animation(.easeIn(duration: 0.9).repeatForever(autoreverses: false).delay(Double(i) * 0.3), value: t)
+                    .offset(x: CGFloat(i - 1) * size * 0.22, y: t[i] ? size * 0.55 : size * 0.1)
+                    .opacity(t[i] ? 0 : 1)
             }
         }
-        .rotationEffect(.degrees(t ? 2 : -2))
         .allowsHitTesting(false)
-        .onAppear { t = true }
+        .onAppear { run() }
+        .onChange(of: loopsOn) { _ in run() }
+    }
+    private func run() {
+        for i in 0..<3 {
+            Motion.drive(loopsOn, .easeIn(duration: 0.9).repeatForever(autoreverses: false).delay(Double(i) * 0.3)) { t[i] = $0 }
+        }
     }
 }
 
@@ -312,7 +299,6 @@ struct EdgeFall: View {
             ZStack {
                 Sprite(name + "0")
                 Sprite(name + "1").opacity(shimmer ? 1 : 0)
-                    .animation(.easeInOut(duration: 0.45).repeatForever(autoreverses: true), value: shimmer)
             }
             .frame(width: width, height: h)
             .mask(alignment: .top) { Rectangle().frame(width: width * 1.2, height: h * reveal) }
@@ -325,7 +311,8 @@ struct EdgeFall: View {
         .frame(width: width, height: h, alignment: .top)
         .offset(y: h / 2)
         .onAppear {
-            shimmer = true
+            // a few shimmers while the panda slides, then the water rests (no endless loop under the popup)
+            if !Motion.calm { withAnimation(.easeInOut(duration: 0.45).repeatCount(7, autoreverses: true)) { shimmer = true } }
             withAnimation(.easeIn(duration: 0.7).delay(0.25)) { reveal = 1 }
             withAnimation(.easeIn(duration: 1.6).delay(0.6)) { slide = 1 }
             // the panda has reached the pond: fade it out instead of leaving it hanging
@@ -355,6 +342,7 @@ struct WaterGlint: View {
 /// The panda's paw taps the tile: Gemini "point" and "tap" frames cross-faded with a small press.
 struct PawTap: View {
     let size: CGFloat
+    @Environment(\.loopsOn) private var loopsOn
     @State private var down = false
     var body: some View {
         ZStack {
@@ -364,9 +352,18 @@ struct PawTap: View {
         .frame(width: size * 0.95, height: size * 0.95)
         // the pad of the pointing toe sits on the middle of the tile
         .offset(x: size * 0.06, y: (down ? -0.36 : -0.44) * size)
-        .animation(.easeInOut(duration: 0.45).repeatForever(autoreverses: true), value: down)
-        .onAppear { down = true }
+        .onAppear { run() }
+        .onChange(of: loopsOn) { _ in run() }
         .allowsHitTesting(false)
+    }
+    private func run() {
+        // the tutorial paw keeps tapping even with Reduce Motion: it is the instruction itself
+        if loopsOn {
+            withAnimation(.easeInOut(duration: 0.45).repeatForever(autoreverses: true)) { down = true }
+        } else {
+            var t = Transaction(); t.disablesAnimations = true
+            withTransaction(t) { down = false }
+        }
     }
 }
 

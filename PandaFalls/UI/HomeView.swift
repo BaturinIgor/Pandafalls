@@ -37,6 +37,8 @@ struct HomeView: View {
                         withAnimation(.easeInOut(duration: 0.4)) { cinema = nil }
                         if !Player.shared.save.notifyAsked {
                             DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) { showNotify = true }
+                        } else {
+                            Rating.askAfterBuild()
                         }
                     }
                     .transition(.asymmetric(insertion: .identity, removal: .opacity))

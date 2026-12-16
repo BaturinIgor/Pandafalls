@@ -9,8 +9,9 @@ import UIKit
 
 enum Art {
     private static let cache: NSCache<NSString, UIImage> = {
+        // limited by decoded bytes, not count: a few full-screen island JPGs are 4 MB each
         let c = NSCache<NSString, UIImage>()
-        c.countLimit = 160
+        c.totalCostLimit = 80 << 20
         return c
     }()
 
@@ -19,8 +20,11 @@ enum Art {
         let bundle = Bundle(for: BundleToken.self)
         let path = bundle.path(forResource: name, ofType: "png", inDirectory: "Art")
             ?? bundle.path(forResource: name, ofType: "jpg", inDirectory: "Art")
-        guard let p = path, let img = UIImage(contentsOfFile: p) else { return nil }
-        cache.setObject(img, forKey: name as NSString)
+        guard let p = path, let raw = UIImage(contentsOfFile: p) else { return nil }
+        // decode once here instead of on every first draw
+        let img = raw.preparingForDisplay() ?? raw
+        let px = Int(img.size.width * img.scale * img.size.height * img.scale)
+        cache.setObject(img, forKey: name as NSString, cost: px * 4)
         return img
     }
 
