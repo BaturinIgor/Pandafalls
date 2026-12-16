@@ -1,0 +1,461 @@
+{
+ "_doc": "sheet (relative to RAW dir) -> sprite names in reading order (rows top to bottom, left to right). size = longest side in px. null = skip sprite.",
+ "sheets": {
+  "channels_dry.png": {
+   "size": 256,
+   "names": [
+    "ch_dry_straight",
+    "ch_dry_corner",
+    "ch_dry_t",
+    "ch_dry_cross",
+    "ch_dry_end",
+    "ch_dry_leak",
+    "ch_dry_gate",
+    "ch_dry_rock"
+   ]
+  },
+  "channels_wet.png": {
+   "size": 256,
+   "names": [
+    "ch_wet_straight",
+    "ch_wet_corner",
+    "ch_wet_t",
+    "ch_wet_cross",
+    "ch_wet_end",
+    "ch_wet_leak",
+    "ch_wet_gate",
+    "ch_wet_rock"
+   ]
+  },
+  "channels_gold.png": {
+   "size": 256,
+   "names": [
+    "ch_gold_straight",
+    "ch_gold_corner",
+    "ch_gold_t",
+    "ch_gold_cross",
+    "ch_gold_end",
+    "ch_gold_leak",
+    "ch_gold_gate",
+    "ch_gold_rock"
+   ]
+  },
+  "overlays_top.png": {
+   "size": 256,
+   "names": [
+    "ov_pond_dry",
+    "ov_pond_wet",
+    "ov_pond_honey",
+    "ov_garden",
+    "ov_flowers",
+    "ov_ice",
+    "ov_fog",
+    "ov_hatch"
+   ]
+  },
+  "overlays_top_2.png": {
+   "size": 256,
+   "names": [
+    "ov_crack_straight",
+    "ov_crack_corner",
+    "ov_gate_open",
+    "ov_gate_t",
+    "ov_split",
+    "fx_wind",
+    "fx_leaf",
+    "ov_lock",
+    "ov_hint_frame",
+    "fx_leaf2"
+   ]
+  },
+  "fx/anim_water_flow_1.png": {
+   "size": 256,
+   "names": [
+    "flow_straight_0",
+    "flow_straight_1",
+    "flow_straight_2",
+    "flow_straight_3",
+    "flow_corner_0",
+    "flow_corner_1",
+    "flow_corner_2",
+    "flow_corner_3"
+   ]
+  },
+  "fx/anim_water_flow_2.png": {
+   "size": 256,
+   "names": [
+    "flow_t_0",
+    "flow_t_1",
+    "flow_t_2",
+    "flow_t_3",
+    "flow_cross_0",
+    "flow_cross_1",
+    "flow_cross_2",
+    "flow_cross_3"
+   ]
+  },
+  "fx/waterfall_frames.png": {
+   "size": 384,
+   "names": [
+    "waterfall_0",
+    "waterfall_1",
+    "waterfall_2",
+    "waterfall_3"
+   ]
+  },
+  "fx/windmill_parts.png": {
+   "size": 256,
+   "names": [
+    "windmill_body",
+    "windmill_blades"
+   ]
+  },
+  "ui/goal_icons.png": {
+   "size": 192,
+   "names": [
+    "goal_windmill",
+    "goal_pond",
+    "goal_flowers",
+    "goal_chest",
+    "goal_fish",
+    "goal_ice",
+    "goal_rock",
+    "goal_drop",
+    "goal_honey",
+    "ic_check",
+    "ic_restart",
+    "ui_plank"
+   ]
+  },
+  "ui/icons_currency.png": {
+   "size": 160,
+   "names": [
+    "cur_coin",
+    "cur_coins",
+    "cur_coinpile",
+    "cur_gem",
+    "cur_gems",
+    "cur_lightning",
+    "cur_heart",
+    "cur_star",
+    "cur_key",
+    "cur_ticket",
+    "cur_hourglass",
+    "cur_clock",
+    "cur_trophy",
+    "cur_crown",
+    "cur_potion",
+    "cur_gift"
+   ]
+  },
+  "ui/icons_actions.png": {
+   "size": 160,
+   "names": [
+    "ic_gear",
+    "ic_shop",
+    "ic_home",
+    "ic_sound",
+    "ic_mute",
+    "ic_music",
+    "ic_info",
+    "ic_help",
+    "ic_share",
+    "ic_mail",
+    "ic_calendar",
+    "ic_podium",
+    "ic_scroll",
+    "ic_friends",
+    "ic_play",
+    "ic_camera"
+   ]
+  },
+  "ui/ui_buttons.png": {
+   "size": 512,
+   "names": [
+    "btn_orange",
+    "btn_brown",
+    "btn_grey",
+    "btn_green",
+    "btn_red",
+    "btn_gold",
+    "btn_blue",
+    "btn_purple",
+    "btn_round_gold",
+    "btn_round_brown",
+    "btn_teal",
+    "btn_pill"
+   ]
+  },
+  "ui/ui_bars.png": {
+   "size": 512,
+   "names": [
+    "bar_track",
+    "bar_green",
+    "bar_yellow",
+    "bar_blue",
+    "plaque",
+    "plaque_grey",
+    "toggle_on",
+    "toggle_off",
+    "slider",
+    "pill_plus",
+    "btn_close",
+    "btn_back"
+   ]
+  },
+  "ui/ui_panels.png": {
+   "size": 640,
+   "names": [
+    "panel_board",
+    "panel_banner",
+    "panel_dark",
+    "panel_parchment",
+    "panel_parchment_small",
+    "panel_plank"
+   ]
+  },
+  "ui/level_nodes.png": {
+   "size": 256,
+   "names": [
+    "node_done",
+    "node_current",
+    null,
+    "node_locked",
+    null,
+    "node_boss",
+    "node_storm",
+    "node_wood"
+   ]
+  },
+  "ui/boosters.png": {
+   "size": 192,
+   "names": [
+    "bst_compass",
+    "bst_hammer",
+    "bst_free_turn",
+    "bst_rain",
+    null,
+    null,
+    null,
+    null
+   ]
+  },
+  "ui/ui_stars.png": {
+   "size": 192,
+   "names": [
+    "star_gold_1",
+    "star_gold_2",
+    "star_gold_3",
+    "star_empty_1",
+    "star_empty_2",
+    "star_empty_3"
+   ]
+  },
+  "ui/win_ribbon_rays.png": {
+   "size": 768,
+   "names": [
+    "win_ribbon",
+    "fx_sparkle_a",
+    "fx_sparkle_b",
+    null
+   ]
+  },
+  "ui/lose_ribbon.png": {
+   "size": 640,
+   "names": [
+    "lose_ribbon",
+    "lose_star",
+    "lose_cloud",
+    "fx_tear_a",
+    "fx_tear_b",
+    "fx_tear_c"
+   ]
+  },
+  "ui/ui_badges.png": {
+   "size": 128,
+   "names": [
+    "badge_dot",
+    "badge_ring",
+    "badge_check",
+    "badge_alert",
+    "badge_lock",
+    "badge_unlock",
+    "badge_corner",
+    "badge_burst",
+    "badge_ribbon"
+   ]
+  },
+  "ui/ui_hand.png": {
+   "size": 192,
+   "names": [
+    "hand_point",
+    "hand_tap",
+    null,
+    "fx_arrow",
+    "fx_ring"
+   ]
+  },
+  "redesign/channels_dry_variants.png": {
+   "size": 256,
+   "names": [
+    "ch_dry_straight",
+    "ch_dry_corner",
+    "ch_dry_t",
+    "ch_dry_cross",
+    "ch_dry_end",
+    "ch_dry_leak",
+    "ch_dry_gate",
+    "ch_dry_rock"
+   ]
+  },
+  "redesign/channels_wet_alive.png": {
+   "size": 256,
+   "names": [
+    "ch_wet_straight",
+    "ch_wet_corner",
+    "ch_wet_t",
+    "ch_wet_cross",
+    "ch_wet_end",
+    "ch_wet_leak",
+    "ch_wet_gate",
+    "ch_wet_rock"
+   ]
+  },
+  "redesign/goal_slots.png": {
+   "size": 640,
+   "names": [
+    "goal_bar",
+    "goal_socket",
+    "goal_socket_done",
+    "count_badge"
+   ]
+  },
+  "redesign/moves_alarm.png": {
+   "size": 256,
+   "names": [
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    "moves_alarm"
+   ]
+  },
+  "redesign/island_progress.png": {
+   "size": 640,
+   "names": [
+    "progress_track",
+    "progress_fill",
+    "progress_chest",
+    "progress_island"
+   ]
+  },
+  "redesign/build_bubble.png": {
+   "size": 384,
+   "names": [
+    "build_bubble",
+    "build_ghost_bridge",
+    "star_ribbon"
+   ]
+  },
+  "redesign/home_hooks.png": {
+   "size": 384,
+   "names": [
+    "offer_cloud",
+    "event_card",
+    "dot_red",
+    "dot_alert"
+   ]
+  }
+ },
+ "singles": {
+  "panda/panda_master.png": {
+   "size": 512,
+   "name": "panda_master"
+  },
+  "panda/panda_win.png": {
+   "size": 512,
+   "name": "panda_win"
+  },
+  "panda/panda_lose.png": {
+   "size": 512,
+   "name": "panda_lose"
+  },
+  "panda/panda_hint.png": {
+   "size": 512,
+   "name": "panda_hint"
+  },
+  "panda/panda_wave.png": {
+   "size": 512,
+   "name": "panda_wave"
+  },
+  "panda/panda_wow.png": {
+   "size": 512,
+   "name": "panda_wow"
+  },
+  "panda/panda_leaf.png": {
+   "size": 512,
+   "name": "panda_leaf"
+  },
+  "panda/panda_sleep.png": {
+   "size": 512,
+   "name": "panda_sleep"
+  },
+  "panda/panda_tail_up.png": {
+   "size": 512,
+   "name": "panda_tail_up"
+  },
+  "panda/panda_tail_down.png": {
+   "size": 512,
+   "name": "panda_tail_down"
+  },
+  "ui/logo.png": {
+   "size": 900,
+   "name": "logo"
+  },
+  "redesign/board_island.png": {
+   "size": 1024,
+   "name": "board_island"
+  }
+ },
+ "frames": {
+  "panda/panda_idle_frames.png": {
+   "size": 512,
+   "names": [
+    "panda_blink_0",
+    "panda_blink_1",
+    "panda_blink_2",
+    "panda_blink_3"
+   ]
+  },
+  "redesign/board_source.png": {
+   "size": 256,
+   "names": [
+    "source_0",
+    "source_1",
+    "source_2",
+    "source_3"
+   ]
+  },
+  "redesign/moves_cascade.png": {
+   "size": 192,
+   "names": [
+    "cascade_0",
+    "cascade_1",
+    "cascade_2",
+    "cascade_3"
+   ]
+  }
+ },
+ "backgrounds": {
+  "bg/bg_world_1.png": "bg_world_1",
+  "bg/bg_world_2.png": "bg_world_2",
+  "bg/bg_world_3.png": "bg_world_3",
+  "bg/bg_world_4.png": "bg_world_4",
+  "bg/bg_world_5.png": "bg_world_5",
+  "ui/bg_menu.png": "bg_menu",
+  "islands/*.png": "{stem}"
+ }
+}

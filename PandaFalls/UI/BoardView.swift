@@ -1,0 +1,152 @@
+//
+//  BoardView.swift
+//  The level board: the island under the grid, the tiles, the water front, the hint hand.
+//
+
+import SwiftUI
+
+/// Where the flat stone inside board_island.png sits (fractions of the art), measured on the art.
+enum BoardArt {
+    static let inner = CGRect(x: 0.205, y: 0.175, width: 0.59, height: 0.545)
+    static var aspect: CGFloat { Art.aspect("board_island") }
+}
+
+struct BoardView: View {
+    @ObservedObject var session: GameSession
+    let size: CGSize   // space available for the whole island
+
+    var body: some View {
+        let b = session.board
+        // island scale: the grid must fit inside the inner stone area
+        let gridAspect = CGFloat(b.w) / CGFloat(b.h)
+        let maxIslandW = min(size.width, size.height * BoardArt.aspect)
+        let innerW0 = maxIslandW * BoardArt.inner.width
+        let innerH0 = (maxIslandW / BoardArt.aspect) * BoardArt.inner.height
+        let tile = floor(min(innerW0 / CGFloat(b.w), innerH0 / CGFloat(b.h)))
+        let gridW = tile * CGFloat(b.w), gridH = tile * CGFloat(b.h)
+        // grow the island a little so a narrow grid still sits on stone
+        let islandW = max(maxIslandW, gridW / BoardArt.inner.width * (gridAspect < 0.8 ? 1.0 : 1.0))
+        let islandH = islandW / BoardArt.aspect
+        let innerCenterY = (BoardArt.inner.minY + BoardArt.inner.height / 2) * islandH - islandH / 2
+
+        ZStack {
+            Sprite("board_island").frame(width: islandW, height: islandH)
+            grid(tile: tile)
+                .frame(width: gridW, height: gridH)
+                .offset(y: innerCenterY)
+        }
+        .frame(width: size.width, height: size.height)
+    }
+
+    private func grid(tile: CGFloat) -> some View {
+        let b = session.board
+        return VStack(spacing: 0) {
+            ForEach(0..<b.h, id: \.self) { y in
+                HStack(spacing: 0) {
+                    ForEach(0..<b.w, id: \.self) { x in
+                        let c = Cell(y: y, x: x)
+                        TileView(session: session, cell: c, size: tile)
+                    }
+                }
+            }
+        }
+    }
+}
+
+struct TileView: View {
+    @ObservedObject var session: GameSession
+    let cell: Cell
+    let size: CGFloat
+    @State private var bump = false
+
+    var body: some View {
+        let t = session.board[cell]
+        let wet = session.flow.wet.contains(cell)
+        let filled = session.flow.filled.contains(cell)
+        let delay = Double(session.flow.order[cell] ?? 0) * 0.05
+        let spin = session.spins[cell.y * session.board.w + cell.x]
+
+        ZStack {
+            switch t.kind {
+            case .spring:
+                SourceSprite()
+                    .rotationEffect(.degrees(Double(t.rotation + 1) * 90))
+            case .pond:
+                Sprite("ov_pond_dry")
+                Sprite("ov_pond_wet").opacity(filled ? 1 : 0)
+                    .scaleEffect(filled ? 1 : 0.6)
+                    .animation(.spring(response: 0.45, dampingFraction: 0.55).delay(delay), value: filled)
+            case .garden:
+                Sprite("ov_garden")
+                Sprite("ov_flowers").opacity(filled ? 1 : 0)
+                    .scaleEffect(filled ? 1 : 0.5)
+                    .animation(.spring(response: 0.5, dampingFraction: 0.5).delay(delay), value: filled)
+            case .rock:
+                Sprite("ch_dry_rock")
+            default:
+                ZStack {
+                    Sprite("ch_dry_" + art(t.kind))
+                    Sprite("ch_wet_" + art(t.kind))
+                        .opacity(wet ? 1 : 0)
+                        .animation(.easeOut(duration: 0.18).delay(wet ? delay : 0), value: wet)
+                }
+                .rotationEffect(.degrees(Double(spin) * 90))
+                .animation(.spring(response: 0.28, dampingFraction: 0.62), value: spin)
+            }
+            if t.fixed {
+                Sprite("badge_lock").frame(width: size * 0.3, height: size * 0.3)
+                    .offset(x: size * 0.32, y: -size * 0.32)
+            }
+            if session.hint == cell {
+                HintMark(size: size)
+            }
+        }
+        .frame(width: size, height: size)
+        .scaleEffect(bump ? 0.9 : 1)
+        .contentShape(Rectangle())
+        .onTapGesture {
+            guard t.turnable, session.state == .playing else { return }
+            Haptic.tap()
+            withAnimation(.spring(response: 0.16, dampingFraction: 0.5)) { bump = true }
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.1) {
+                withAnimation(.spring(response: 0.3, dampingFraction: 0.45)) { bump = false }
+            }
+            session.tap(cell)
+        }
+        .accessibilityLabel(Text("\(t.kind)"))
+    }
+
+    private func art(_ k: TileKind) -> String {
+        switch k {
+        case .straight: return "straight"
+        case .corner: return "corner"
+        case .tee: return "t"
+        case .cross: return "cross"
+        default: return "end"
+        }
+    }
+}
+
+/// Spring: the 4 Gemini frames of gushing water (art opening points down).
+struct SourceSprite: View {
+    var body: some View {
+        TimelineView(.periodic(from: .now, by: 0.14)) { ctx in
+            let f = Int(ctx.date.timeIntervalSinceReferenceDate / 0.14) % 4
+            Sprite("source_\(f)")
+        }
+    }
+}
+
+/// Compass hint: golden dashed frame + tapping hand.
+struct HintMark: View {
+    let size: CGFloat
+    var body: some View {
+        ZStack {
+            Sprite("ov_hint_frame").pulse(0.08)
+            Sprite("hand_tap").frame(width: size * 0.7, height: size * 0.7)
+                .offset(x: size * 0.3, y: size * 0.35)
+                .bob(5, period: 0.5)
+        }
+        .allowsHitTesting(false)
+    }
+}

@@ -1,0 +1,85 @@
+//
+//  Art.swift
+//  Every picture on screen comes from Igor's Gemini art (Resources/Art, cut by tools/cut_art.py).
+//  Code never draws art: no shapes, no SF Symbols, no emoji. Missing art shows nothing.
+//
+
+import SwiftUI
+import UIKit
+
+enum Art {
+    private static let cache: NSCache<NSString, UIImage> = {
+        let c = NSCache<NSString, UIImage>()
+        c.countLimit = 160
+        return c
+    }()
+
+    static func image(_ name: String) -> UIImage? {
+        if let i = cache.object(forKey: name as NSString) { return i }
+        let bundle = Bundle(for: BundleToken.self)
+        let path = bundle.path(forResource: name, ofType: "png", inDirectory: "Art")
+            ?? bundle.path(forResource: name, ofType: "jpg", inDirectory: "Art")
+        guard let p = path, let img = UIImage(contentsOfFile: p) else { return nil }
+        cache.setObject(img, forKey: name as NSString)
+        return img
+    }
+
+    static func aspect(_ name: String) -> CGFloat {
+        guard let i = image(name), i.size.height > 0 else { return 1 }
+        return i.size.width / i.size.height
+    }
+}
+
+private final class BundleToken {}
+
+/// A sprite, scaled to fit.
+struct Sprite: View {
+    let name: String
+    init(_ name: String) { self.name = name }
+
+    var body: some View {
+        if let i = Art.image(name) {
+            Image(uiImage: i).resizable().interpolation(.high).scaledToFit()
+        } else {
+            Color.clear
+        }
+    }
+}
+
+/// A framed piece of art (panel, plank, button) stretched without bending its corners.
+struct Stretch: View {
+    let name: String
+    var cap: CGFloat = 0.32
+
+    init(_ name: String, cap: CGFloat = 0.32) { self.name = name; self.cap = cap }
+
+    var body: some View {
+        if let i = Art.image(name) {
+            let w = i.size.width * cap, h = i.size.height * cap
+            Image(uiImage: i)
+                .resizable(capInsets: EdgeInsets(top: h, leading: w, bottom: h, trailing: w), resizingMode: .stretch)
+                .interpolation(.high)
+        } else {
+            Color.clear
+        }
+    }
+}
+
+/// Full-screen background: fills the screen without widening the layout (lesson from Bug Restorers).
+struct Backdrop: View {
+    let name: String
+    init(_ name: String) { self.name = name }
+
+    var body: some View {
+        Color.clear
+            .overlay(
+                Group {
+                    if let i = Art.image(name) {
+                        Image(uiImage: i).resizable().scaledToFill()
+                    }
+                }
+            )
+            .clipped()
+            .ignoresSafeArea()
+    }
+}

@@ -1,0 +1,77 @@
+//
+//  Levels.swift
+//  Loads Resources/levels.json (made by tools/gen_levels.py). Every level carries its intended
+//  solution ("sol"), used by the compass hint and by the tests that prove each level is solvable.
+//
+
+import Foundation
+
+struct LevelDef: Decodable, Equatable {
+    let id: Int
+    let w: Int
+    let h: Int
+    let moves: Int
+    let need: Int
+    let tiles: [String]
+    let sol: [String]
+
+    var board: Board {
+        let t = tiles.flatMap { $0.split(separator: " ").compactMap { Tile(code: $0) } }
+        return Board(w: w, h: h, tiles: t)
+    }
+
+    var solution: [Int] {
+        sol.flatMap { $0.split(separator: " ").compactMap { Int($0) } }
+    }
+
+    /// A rotation is right if the tile's openings match the solution's (a straight has two right ones).
+    func isRight(_ board: Board, _ c: Cell) -> Bool {
+        let t = board[c]
+        let want = solution[c.y * w + c.x]
+        return t.openings() == t.openings(want)
+    }
+
+    /// Cells on the intended water path (channels that must be turned right), springs excluded.
+    func pathCells(_ board: Board) -> [Cell] {
+        var solved = board
+        for c in board.allCells where board[c].turnable { solved[c].rotation = solution[c.y * w + c.x] }
+        let f = solved.flow()
+        return board.allCells.filter { f.wet.contains($0) && board[$0].turnable }
+    }
+
+    /// Goal counts by kind, for the goal bar.
+    var goals: [(TileKind, Int)] {
+        let b = board
+        var out: [(TileKind, Int)] = []
+        for k in [TileKind.pond, .garden] {
+            let n = b.allCells.filter { b[$0].kind == k }.count
+            if n > 0 { out.append((k, n)) }
+        }
+        return out
+    }
+}
+
+final class LevelStore {
+    static let shared = LevelStore()
+    let levels: [LevelDef]
+
+    private struct File: Decodable { let levels: [LevelDef] }
+
+    init(bundle: Bundle = .main) {
+        if let url = bundle.url(forResource: "levels", withExtension: "json"),
+           let data = try? Data(contentsOf: url),
+           let f = try? JSONDecoder().decode(File.self, from: data) {
+            levels = f.levels
+        } else {
+            levels = []
+        }
+    }
+
+    /// Level n (1-based). Past the last one the late levels repeat, so the game never runs dry.
+    func level(_ n: Int) -> LevelDef? {
+        guard !levels.isEmpty else { return nil }
+        if n <= levels.count { return levels[max(0, n - 1)] }
+        let tail = min(60, levels.count)
+        return levels[levels.count - tail + (n - levels.count - 1) % tail]
+    }
+}
