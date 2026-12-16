@@ -51,7 +51,8 @@ enum Remote {
             var d: [String: Any] = [:]
             for k in keys {
                 let v = rc.configValue(forKey: k)
-                if v.source == .remote, let s = v.stringValue, !s.isEmpty { d[k] = s }
+                let s = v.stringValue
+                if v.source == .remote, !s.isEmpty { d[k] = s }
             }
             DispatchQueue.main.async {
                 cache = d
