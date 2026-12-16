@@ -68,7 +68,13 @@ jobs:
           ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
           ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
         run: |
-          if [ -n "$GSI" ]; then echo "$GSI" | base64 --decode > PandaFalls/Resources/Secrets/GoogleService-Info.plist; echo "Firebase plist: yes"; else echo "Firebase plist: NO (analytics off in this build)"; fi
+          # Firebase is not wired in yet: a broken or missing plist must never stop the build.
+          F=PandaFalls/Resources/Secrets/GoogleService-Info.plist
+          if [ -n "$GSI" ]; then
+            if printf '%s' "$GSI" | tr -d ' \r\n' | base64 --decode > "$F" 2>/dev/null && grep -q "<plist" "$F"; then echo "Firebase plist: yes (base64)"
+            elif printf '%s' "$GSI" | grep -q "<plist"; then printf '%s\n' "$GSI" > "$F"; echo "Firebase plist: yes (raw xml)"
+            else rm -f "$F"; echo "::warning::GOOGLE_SERVICE_INFO_PLIST_B64 is neither base64 nor plist xml, skipped"; fi
+          else echo "Firebase plist: NO (analytics off in this build)"; fi
           if [ -n "$ASC_KEY_P8" ]; then
             mkdir -p "$RUNNER_TEMP/asc"; printf '%s\n' "$ASC_KEY_P8" > "$RUNNER_TEMP/asc/AuthKey_$ASC_KEY_ID.p8"
             echo "ASC_KEY_PATH=$RUNNER_TEMP/asc/AuthKey_$ASC_KEY_ID.p8" >> "$GITHUB_ENV"
