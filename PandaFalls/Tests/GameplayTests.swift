@@ -1,0 +1,117 @@
+//
+//  GameplayTests.swift
+//  CI mode `gameplay`: a bot plays real levels live in the simulator while we grab a frame every
+//  0.35 s. The frames go to branch `gameplay`; tools/storyboard.py turns them into contact sheets
+//  so reviewers can judge motion, timing and feedback, not only static screenshots.
+//
+
+import XCTest
+import SwiftUI
+@testable import PandaFalls
+
+@MainActor
+final class GameplayTests: XCTestCase {
+
+    private let size = CGSize(width: 393, height: 852)
+    private let step: TimeInterval = 0.35
+    private var dir = ""
+    private var window: UIWindow?
+
+    private struct Beat { let at: TimeInterval; let act: () -> Void }
+
+    private func record<V: View>(_ name: String, _ view: V, length: TimeInterval, beats: [Beat]) throws {
+        let frame = CGRect(origin: .zero, size: size)
+        let w: UIWindow
+        if let x = window { w = x }
+        else if let scene = UIApplication.shared.connectedScenes.compactMap({ $0 as? UIWindowScene }).first {
+            w = UIWindow(windowScene: scene); window = w
+        } else { w = UIWindow(frame: frame); window = w }
+        w.frame = frame
+        let root = view
+            .safeAreaInset(edge: .top, spacing: 0) { Color.clear.frame(height: 59) }
+            .safeAreaInset(edge: .bottom, spacing: 0) { Color.clear.frame(height: 34) }
+            .frame(width: size.width, height: size.height)
+        let host = UIHostingController(rootView: root)
+        if #available(iOS 16.4, *) { host.safeAreaRegions = [] }
+        host.view.frame = frame
+        w.rootViewController = host
+        w.isHidden = false
+        w.makeKeyAndVisible()
+        let start = Date()
+        var pending = beats.sorted { $0.at < $1.at }
+        var n = 0
+        let fmt = UIGraphicsImageRendererFormat(); fmt.scale = 1
+        while Date().timeIntervalSince(start) < length {
+            let t = Date().timeIntervalSince(start)
+            while let b = pending.first, b.at <= t { b.act(); pending.removeFirst() }
+            RunLoop.main.run(until: Date().addingTimeInterval(step))
+            let img = UIGraphicsImageRenderer(size: size, format: fmt).image { ctx in
+                if !host.view.drawHierarchy(in: frame, afterScreenUpdates: false) { host.view.layer.render(in: ctx.cgContext) }
+            }
+            if let d = img.jpegData(compressionQuality: 0.6) {
+                try d.write(to: URL(fileURLWithPath: dir).appendingPathComponent(String(format: "%@_%03d.jpg", name, n)))
+            }
+            n += 1
+        }
+        w.rootViewController = nil
+    }
+
+    /// Bot moves for a session: each wrong path tile is turned until it is right; `mistakes` decoy
+    /// or extra taps are mixed in, like a real player who tries things.
+    private func botBeats(_ s: GameSession, start: TimeInterval, gap: TimeInterval, mistakes: Int) -> [Beat] {
+        var taps: [Cell] = []
+        var b = s.board
+        for c in s.def.pathCells(b) {
+            var k = 0
+            while !s.def.isRight(b, c) && k < 4 { b.turn(c); taps.append(c); k += 1 }
+        }
+        let decoys = s.board.allCells.filter { s.board[$0].turnable && !s.def.pathCells(s.board).contains($0) }
+        for i in 0..<mistakes {
+            if let d = decoys.isEmpty ? nil : decoys[i % decoys.count] {
+                let at = min(taps.count, 1 + i * 3)
+                taps.insert(d, at: at)   // a tap on a tile that is not on the path: costs a move
+            }
+        }
+        return taps.enumerated().map { i, c in Beat(at: start + Double(i) * gap) { s.tap(c) } }
+    }
+
+    func testRecordGameplay() throws {
+        guard let d = ProcessInfo.processInfo.environment["GAMEPLAY_DIR"], !d.isEmpty else {
+            throw XCTSkip("GAMEPLAY_DIR not set")
+        }
+        dir = d
+        try FileManager.default.createDirectory(atPath: dir, withIntermediateDirectories: true)
+        let saved = Player.shared.save
+        defer { Player.shared.replace(saved) }
+        Loc.lang = "ru"
+
+        // 1. First launch: home, then tutorial level 1 played slowly.
+        var fresh = PlayerSave(); fresh.level = 1; fresh.coins = 200; fresh.gems = 10; fresh.lives = 5
+        Player.shared.replace(fresh)
+        try record("01_home_first", HomeView(), length: 4, beats: [])
+        let s1 = GameSession(def: LevelStore.shared.level(1)!)
+        try record("02_level1_tutorial", LevelView(level: 1, session: s1), length: 9,
+                   beats: botBeats(s1, start: 2.0, gap: 0.9, mistakes: 0))
+
+        // 2. Mid game: level 14 with two mistakes, through the win celebration and coin count.
+        var mid = PlayerSave(); mid.level = 14; mid.stars = 2; mid.coins = 1240; mid.gems = 35; mid.lives = 4
+        mid.islandStep = 3
+        Player.shared.replace(mid)
+        let s14 = GameSession(def: LevelStore.shared.level(14)!)
+        let b14 = botBeats(s14, start: 1.0, gap: 0.6, mistakes: 2)
+        try record("03_level14_win", LevelView(level: 14, session: s14),
+                   length: 1.0 + Double(b14.count) * 0.6 + 7, beats: b14)
+
+        // 3. A loss: the bot wastes all moves on one tile, then the lose popup.
+        let s9 = GameSession(def: LevelStore.shared.level(9)!)
+        let c9 = s9.board.allCells.first { s9.board[$0].turnable && !s9.def.isRight(s9.board, $0) }!
+        let lose = (0..<s9.movesLeft).map { i in Beat(at: 1.0 + Double(i) * 0.4) { s9.tap(c9) } }
+        try record("04_level9_lose", LevelView(level: 9, session: s9),
+                   length: 1.0 + Double(lose.count) * 0.4 + 4, beats: lose)
+
+        // 4. Home with stars to spend (build bubble, pulses) after the win.
+        var rich = mid; rich.stars = 6; rich.level = 15
+        Player.shared.replace(rich)
+        try record("05_home_stars", HomeView(), length: 5, beats: [])
+    }
+}

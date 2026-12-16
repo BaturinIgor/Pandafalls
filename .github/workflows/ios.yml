@@ -9,11 +9,11 @@ on:
   workflow_dispatch:
     inputs:
       mode:
-        description: "compile | test | screens | testflight"
+        description: "compile | test | screens | gameplay | testflight"
         required: true
         default: compile
         type: choice
-        options: [compile, test, screens, testflight]
+        options: [compile, test, screens, gameplay, testflight]
       marketing_version:
         description: "Version shown in the store (e.g. 1.0.0)"
         required: false
@@ -92,7 +92,7 @@ jobs:
           restore-keys: spm-
 
       - name: Compile (simulator, unsigned)
-        if: inputs.mode == 'compile' || inputs.mode == 'test' || inputs.mode == 'screens'
+        if: inputs.mode == 'compile' || inputs.mode == 'test' || inputs.mode == 'screens' || inputs.mode == 'gameplay'
         working-directory: PandaFalls
         run: |
           set -o pipefail
@@ -135,6 +135,26 @@ jobs:
           git -c user.name=ci -c user.email=ci@users.noreply.github.com commit -qm "screens run ${{ github.run_number }} (${{ github.sha }})"
           B=screens; case ",${{ inputs.sizes }}," in *,store,*) B=store-screens;; esac
           git push -q -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" "screens:$B"
+
+      - name: Gameplay recording (bot plays, frames every 0.35 s)
+        if: inputs.mode == 'gameplay'
+        working-directory: PandaFalls
+        run: |
+          set -o pipefail
+          SIM=$(xcrun simctl list devices available -j | python3 -c "import json,sys; d=json.load(sys.stdin)['devices']; print(next(x['udid'] for k,v in sorted(d.items(), reverse=True) if 'iOS' in k for x in v if x['name'].startswith('iPhone')))")
+          export TEST_RUNNER_GAMEPLAY_DIR="$RUNNER_TEMP/gameplay"
+          xcodebuild test -project PandaFalls.xcodeproj -scheme PandaFalls -destination "id=$SIM" \
+            -clonedSourcePackagesDirPath ~/spm -only-testing:PandaFallsTests/GameplayTests \
+            CODE_SIGNING_ALLOWED=NO CURRENT_PROJECT_VERSION="$BUILD_NUMBER" 2>&1 | tee "$RUNNER_TEMP/gameplay.log" | xcbeautify --renderer github-actions
+          ls "$RUNNER_TEMP/gameplay" | wc -l
+
+      - name: Push gameplay frames to branch `gameplay`
+        if: always() && inputs.mode == 'gameplay'
+        run: |
+          cd "$RUNNER_TEMP/gameplay"
+          git init -q -b gameplay && git add -A
+          git -c user.name=ci -c user.email=ci@users.noreply.github.com commit -qm "gameplay run ${{ github.run_number }} (${{ github.sha }})"
+          git push -q -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" "gameplay:gameplay"
 
       - name: Snapshot throw-away signing certs
         if: inputs.mode == 'testflight'
