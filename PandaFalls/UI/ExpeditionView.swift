@@ -20,9 +20,9 @@ struct ExpeditionView: View {
         GeometryReader { g in
             let w = min(g.size.width, 520) - Theme.margin * 2
             let s = player.save
-            let next = min(s.expClaimed, Expedition.goals.count - 1)
+            let next = min(s.expClaimed, Expedition.goals(s).count - 1)
             let shown = sel ?? next
-            let reached = s.expShells >= Expedition.goals[shown]
+            let reached = s.expShells >= Expedition.goals(s)[shown]
             let small = g.size.height < 700
             ZStack {
                 Backdrop("bg_menu")
@@ -122,9 +122,9 @@ struct ExpeditionView: View {
     }
 
     private func bar(width: CGFloat, s: PlayerSave, next: Int) -> some View {
-        let goal = Expedition.goals[next]
-        let prev = next == 0 ? 0 : Expedition.goals[next - 1]
-        let p = s.expClaimed >= Expedition.goals.count ? 1
+        let goal = Expedition.goals(s)[next]
+        let prev = next == 0 ? 0 : Expedition.goals(s)[next - 1]
+        let p = s.expClaimed >= Expedition.goals(s).count ? 1
             : min(1, max(0, CGFloat(s.expShells - prev) / CGFloat(goal - prev)))
         let bw = width - 60
         return HStack(spacing: 6) {
@@ -145,9 +145,9 @@ struct ExpeditionView: View {
 
     private func medals(width: CGFloat, s: PlayerSave, shown: Int) -> some View {
         HStack(spacing: 0) {
-            ForEach(0..<Expedition.goals.count, id: \.self) { i in
+            ForEach(0..<Expedition.goals(s).count, id: \.self) { i in
                 let done = i < s.expClaimed
-                let ready = i == s.expClaimed && s.expShells >= Expedition.goals[i]
+                let ready = i == s.expClaimed && s.expShells >= Expedition.goals(s)[i]
                 Button { Sound.shared.play(.tick); sel = i } label: {
                     VStack(spacing: 2) {
                         ZStack {
@@ -169,7 +169,7 @@ struct ExpeditionView: View {
                         }
                         .scaleEffect(shown == i ? 1.12 : 1)
                         .pulse(0.08, active: ready)
-                        GameText("\(Expedition.goals[i])", size: 13)
+                        GameText("\(Expedition.goals(s)[i])", size: 13)
                     }
                     .frame(width: width / 5)
                 }
@@ -188,7 +188,7 @@ struct ExpeditionView: View {
                     if r.coins > 0 { reward("cur_coins", r.coins) }
                     if r.gems > 0 { reward("cur_gems", r.gems) }
                     if let b = r.booster { reward(Self.boosterArt[b] ?? "cur_gift", 1) }
-                    if s.expClaimed == Expedition.goals.count - 1 { Sprite("prize_fountain").frame(width: 40, height: 40) }
+                    if s.expClaimed == Expedition.goals(s).count - 1 { Sprite("prize_fountain").frame(width: 40, height: 40) }
                 }
                 ArtButton(art: "btn_gold", title: L("exp_claim"), width: min(260, width), height: 76) {
                     // one tap = one chapter: a fast double tap must not open the next one unseen
@@ -206,7 +206,7 @@ struct ExpeditionView: View {
                 }
                 .pulse(0.05)
             }
-        } else if s.expClaimed >= Expedition.goals.count {
+        } else if s.expClaimed >= Expedition.goals(s).count {
             GameText(L("exp_done"), size: 22, title: true)
         } else if !Expedition.active(s) {
             GameText(L("exp_next", left(s, to: Expedition.nextStart(s))), size: 18)

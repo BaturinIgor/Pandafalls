@@ -48,6 +48,11 @@ struct PlayerSave: Codable, Equatable {
     var expShells = 0
     var expClaimed = 0
     var expRun = 0
+    /// the run's own length and goals, fixed when it starts (Remote Config changes never hit a running season)
+    var expDays = 0
+    var expGoals: [Int] = []
+    /// transaction id -> product id of every granted purchase (to re-add it if a cloud copy lacks it)
+    var paidLog: [String: String] = [:]
     /// bumped on every change: the cloud copy is taken only when it is newer than this phone's
     var rev = 0
     var fountain = false
@@ -92,6 +97,9 @@ struct PlayerSave: Codable, Equatable {
         expShells = (try? c.decode(Int.self, forKey: .expShells)) ?? z.expShells
         expClaimed = (try? c.decode(Int.self, forKey: .expClaimed)) ?? z.expClaimed
         expRun = (try? c.decode(Int.self, forKey: .expRun)) ?? z.expRun
+        expDays = (try? c.decode(Int.self, forKey: .expDays)) ?? z.expDays
+        expGoals = (try? c.decode([Int].self, forKey: .expGoals)) ?? z.expGoals
+        paidLog = (try? c.decode([String: String].self, forKey: .paidLog)) ?? z.paidLog
         rev = (try? c.decode(Int.self, forKey: .rev)) ?? z.rev
         fountain = (try? c.decode(Bool.self, forKey: .fountain)) ?? z.fountain
         introSeen = (try? c.decode(Bool.self, forKey: .introSeen)) ?? (((try? c.decode(Int.self, forKey: .level)) ?? 1) > 1)
@@ -191,8 +199,14 @@ final class Player: ObservableObject {
         if let d = try? JSONEncoder().encode(s) { defaults.set(d, forKey: key) }
     }
 
-    /// Test / screenshot hook: replace the whole save.
-    func replace(_ s: PlayerSave) { update { $0 = s } }
+    /// Replace the whole save (cloud restore, tests, screenshots). The revision is kept at least as
+    /// high as the incoming copy's, so the same cloud copy never "wins" again on the next pull.
+    func replace(_ s: PlayerSave) {
+        var n = s
+        n.rev = max(s.rev, save.rev)
+        save = n
+        if let d = try? JSONEncoder().encode(n) { defaults.set(d, forKey: key) }
+    }
 
     // MARK: lives
 
@@ -339,7 +353,7 @@ final class Player: ObservableObject {
     }
 
     func spendGems(_ n: Int) -> Bool {
-        guard save.gems >= n else { return false }
+        guard n > 0, save.gems >= n else { return false }
         update { $0.gems -= n }
         return true
     }

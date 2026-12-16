@@ -190,4 +190,53 @@ final class PlayerTests: XCTestCase {
         XCTAssertEqual(p.save.level, 2)
         XCTAssertEqual(p.save.best["1"], 3)
     }
+    func testUnclaimedChaptersAreGivenBeforeANewSeason() {
+        let p = fresh()
+        p.update { $0.level = 9 }
+        p.startExpeditionIfNeeded()
+        p.update { $0.expShells = 120 }            // chapters 1 and 2 reached, none claimed
+        let gems = p.save.gems, coins = p.save.coins
+        p.update { $0.expStart = Date().addingTimeInterval(-16.1 * 86_400) }
+        p.startExpeditionIfNeeded()
+        XCTAssertEqual(p.save.gems, gems + 20, "chapter 2 gems were given, not burnt")
+        XCTAssertEqual(p.save.coins, coins + 300)
+        XCTAssertEqual(p.save.expClaimed, 0)
+        XCTAssertEqual(p.save.expGoals, [40, 100, 180, 280, 400], "the season keeps its own goals")
+    }
+
+    func testRepeatFountainPaysGems() {
+        let p = fresh()
+        p.update { $0.level = 9; $0.fountain = true }
+        p.startExpeditionIfNeeded()
+        p.update { $0.expShells = 400 }
+        let gems = p.save.gems
+        for _ in 0..<5 { _ = p.claimChapter() }
+        XCTAssertEqual(p.save.gems, gems + 110 + 100)
+    }
+
+    func testRemoteValuesAreClamped() {
+        XCTAssertEqual(Remote.clamp("price_life", raw: "-5", 12), 12)
+        XCTAssertEqual(Remote.clamp("price_life", raw: "0", 12), 12)
+        XCTAssertEqual(Remote.clamp("price_life", raw: "15", 12), 15)
+        XCTAssertEqual(Remote.clamp("exp_pause_days", raw: "-1", 2), 2)
+        XCTAssertEqual(Remote.clamp("unknown", raw: "-3", 7), 7)
+        XCTAssertEqual(Remote.parseInts("1,1,1,1,1", [40, 100, 180, 280, 400]), [40, 100, 180, 280, 400])
+        XCTAssertEqual(Remote.parseInts("30,80,150,250,350", [40, 100, 180, 280, 400]), [30, 80, 150, 250, 350])
+        XCTAssertEqual(Remote.parseInts("50,-1,150", [50, 90, 150]), [50, 90, 150])
+    }
+
+    func testCloudRestoreKeepsPurchasesAndDoesNotWinTwice() {
+        var cloud = PlayerSave(); cloud.level = 30; cloud.gems = 10; cloud.rev = 50; cloud.grantedTx = ["1"]
+        var local = PlayerSave(); local.level = 1; local.gems = 100; local.rev = 3
+        local.grantedTx = ["2"]; local.paidLog = ["2": ShopItem.gemPacks[0].id]
+        XCTAssertTrue(Cloud.cloudWins(cloud: cloud, local: local))
+        let m = Cloud.merge(cloud: cloud, local: local)
+        XCTAssertEqual(m.gems, 10 + ShopItem.gemPacks[0].gems, "the gems bought on this phone are kept")
+        XCTAssertTrue(m.grantedTx.contains("1") && m.grantedTx.contains("2"))
+        let p = fresh()
+        p.replace(m)
+        XCTAssertEqual(p.save.rev, 50)
+        XCTAssertFalse(Cloud.cloudWins(cloud: cloud, local: p.save), "the same cloud copy never wins again")
+        XCTAssertFalse(p.spendGems(-5), "no negative spend")
+    }
 }

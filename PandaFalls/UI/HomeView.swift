@@ -10,6 +10,7 @@ struct HomeView: View {
     @ObservedObject private var player = Player.shared
     @State private var now = Date()
     @State private var buildPop = false
+    @State private var cinema: BuildShot?
     @State private var showGift = false
     @State private var showSettings = false
     @State private var showNotify = false
@@ -28,6 +29,18 @@ struct HomeView: View {
                 // expedition grand prize: the rainbow fountain on the island's lower left
                 FountainDecor()
                     .position(x: g.size.width * 0.2, y: g.size.height * 0.68)
+                    .opacity(cinema == nil ? 1 : 0)
+
+                // under the interface, which fades away on top of it
+                if let shot = cinema {
+                    BuildCinema(shot: shot) {
+                        withAnimation(.easeInOut(duration: 0.4)) { cinema = nil }
+                        if !Player.shared.save.notifyAsked {
+                            DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) { showNotify = true }
+                        }
+                    }
+                    .transition(.asymmetric(insertion: .identity, removal: .opacity))
+                }
 
                 VStack(spacing: 10) {
                     hud(width: w - Theme.margin * 2)
@@ -47,9 +60,12 @@ struct HomeView: View {
                 }
                 .frame(width: w)
                 .frame(maxWidth: .infinity)
+                .opacity(cinema == nil ? 1 : 0)
+                .allowsHitTesting(cinema == nil)
 
                 BuildBurst(trigger: sparkle)
                     .allowsHitTesting(false)
+
 
                 if showGift {
                     Scrim().transition(.opacity)
@@ -78,6 +94,7 @@ struct HomeView: View {
             .animation(.easeInOut(duration: 0.25), value: showSettings)
             .animation(.easeInOut(duration: 0.25), value: showNotify)
             .animation(.easeInOut(duration: 0.25), value: showGallery)
+            .animation(.easeInOut(duration: 0.35), value: cinema)
         }
         .onAppear {
             // the starter pack opens by itself once: after the first boss (level 10) or when lives run out
@@ -182,19 +199,19 @@ struct HomeView: View {
                 }
                 return
             }
+            let before = player.islandImage
             if Player.shared.build() {
                 Track.build(island: player.save.island, step: player.save.islandStep, stars: cost ?? 0)
                 Cloud.shared.push(force: true)
-                Haptic.win()
-                Sound.shared.play(.sparkle)
-                Sound.shared.play(.reveal, volume: 0.5)
-                sparkle += 1
-                withAnimation(.spring(response: 0.3, dampingFraction: 0.4)) { buildPop = true }
-                if !Player.shared.save.notifyAsked {
-                    DispatchQueue.main.asyncAfter(deadline: .now() + 1.6) { showNotify = true }
-                }
-                DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) {
-                    withAnimation(.spring(response: 0.4, dampingFraction: 0.6)) { buildPop = false }
+                let after = player.islandImage
+                if before != after, !Services.isTesting {
+                    // the show: UI away, camera to the new building, "magic" swap, back (tap to skip)
+                    cinema = BuildShot(old: before, new: after, rect: ChangeFinder.rect(before, after))
+                } else {
+                    Haptic.win(); Sound.shared.play(.sparkle); sparkle += 1
+                    if !Player.shared.save.notifyAsked {
+                        DispatchQueue.main.asyncAfter(deadline: .now() + 1.6) { showNotify = true }
+                    }
                 }
             } else if let c = cost {
                 Router.shared.say(L("need_stars", c - player.save.stars))

@@ -77,17 +77,29 @@ final class Cloud {
                       let cloud = try? JSONDecoder().decode(PlayerSave.self, from: d) else { return }
                 let local = Player.shared.save
                 if Self.cloudWins(cloud: cloud, local: local) {
-                    var merged = cloud
-                    merged.grantedTx = Array(Set(cloud.grantedTx).union(local.grantedTx))
-                    merged.introSeen = true
-                    Player.shared.replace(merged)
+                    Player.shared.replace(Self.merge(cloud: cloud, local: local))
                     Track.log("cloud_restore", ["level": cloud.level])
+                    push(force: true)   // the cloud now holds this exact copy: it won't win again
                 }
             } catch {
                 Track.log("cloud_fail", ["error": String(error.localizedDescription.prefix(90)), "op": "read"])
             }
         }
         #endif
+    }
+
+    /// The cloud copy, plus every purchase this phone granted that the cloud copy has not seen
+    /// (bought offline or just before the first read): paid gems are never lost.
+    static func merge(cloud: PlayerSave, local: PlayerSave) -> PlayerSave {
+        var m = cloud
+        for tx in local.grantedTx where !cloud.grantedTx.contains(tx) {
+            if let pid = local.paidLog[tx], let item = ShopItem.find(pid), !tx.hasPrefix("r") { Store.add(item, to: &m) }
+            m.grantedTx.append(tx)
+            if let pid = local.paidLog[tx] { m.paidLog[tx] = pid }
+        }
+        m.introSeen = true
+        m.rev = max(cloud.rev, local.rev)
+        return m
     }
 
     /// Newer revision wins; an old cloud copy without revisions wins only over a brand-new local save.
@@ -97,5 +109,10 @@ final class Cloud {
     }
 
     /// On going to background: flush a write that was held back.
-    func flush() { if pending { push(force: true) } }
+    func flush() { wasAway = true; if pending { push(force: true) } }
+
+    /// Back from the background: read the cloud once (another device may have played). Plain
+    /// focus changes (notification centre, purchase sheet) don't re-read.
+    private var wasAway = false
+    func resume() { guard wasAway else { return }; wasAway = false; pull() }
 }

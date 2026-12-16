@@ -732,13 +732,16 @@ struct LosePopup: View {
                                 .fixedSize(horizontal: false, vertical: true)
                         }
                     }
-                    ArtButton(art: "btn_green", title: L("plus5"), subtitle: "\(price)", icon: "cur_gem",
+                    // honest price: short of gems, the button says so (and leads to the shop)
+                    ArtButton(art: gems >= price ? "btn_green" : "btn_orange", title: L("plus5"),
+                              subtitle: gems >= price ? "\(price)" : L("gems_short", price, gems), icon: "cur_gem",
                               width: 250, height: 68, action: buy)
-                    ArtButton(art: "btn_orange", title: L("moves_for_ad"), icon: "ic_play",
+                    ArtButton(art: "btn_orange", title: L("moves_for_ad"), subtitle: adReady ? nil : L("ad_loading"), icon: "ic_play",
                               width: 250, height: 58, enabled: adReady, whyDisabled: L("ad_not_ready"), action: watchAd)
                     HStack(spacing: 10) {
-                        ArtButton(art: "btn_blue", title: L("retry"), subtitle: L("minus_life"), width: 130, height: 58, action: retry)
-                        ArtButton(art: "btn_red", title: L("give_up"), subtitle: L("minus_life"), width: 130, height: 58, action: giveUp)
+                        let lifeNote = Player.shared.unlimited ? L("lives_free") : L("minus_life")
+                        ArtButton(art: "btn_blue", title: L("retry"), subtitle: lifeNote, width: 130, height: 58, action: retry)
+                        ArtButton(art: "btn_red", title: L("give_up"), subtitle: lifeNote, width: 130, height: 58, action: giveUp)
                     }
                 }
                 .padding(.top, 34)

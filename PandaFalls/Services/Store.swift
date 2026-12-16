@@ -116,6 +116,15 @@ final class Store: ObservableObject {
         return granted
     }
 
+    /// What a purchase gives, applied to any save (used again when a cloud copy lacks a purchase).
+    nonisolated static func add(_ item: ShopItem, to s: inout PlayerSave) {
+        s.gems += item.gems
+        s.coins += item.coins
+        for (k, v) in item.boosters { s.boosters[k, default: 0] += v }
+        if item.unlimitedHours > 0 { s.unlimitedUntil = max(s.unlimitedUntil, Date()).addingTimeInterval(item.unlimitedHours * 3600) }
+        if item.id == ShopItem.starter.id { s.starterBought = true }
+    }
+
     @discardableResult
     private func grant(_ item: ShopItem, tx: String, price: Decimal?) -> Bool {
         let pl = Player.shared
@@ -123,11 +132,8 @@ final class Store: ObservableObject {
         pl.update { s in
             s.grantedTx.append(tx)
             if s.grantedTx.count > 200 { s.grantedTx.removeFirst(s.grantedTx.count - 200) }
-            s.gems += item.gems
-            s.coins += item.coins
-            for (k, v) in item.boosters { s.boosters[k, default: 0] += v }
-            if item.unlimitedHours > 0 { s.unlimitedUntil = max(s.unlimitedUntil, Date()).addingTimeInterval(item.unlimitedHours * 3600) }
-            if item.id == ShopItem.starter.id { s.starterBought = true }
+            s.paidLog[tx] = item.id
+            Store.add(item, to: &s)
             s.paidCount += 1
         }
         Sound.shared.play(.coin)
