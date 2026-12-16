@@ -90,7 +90,7 @@ final class PlayerTests: XCTestCase {
         let p = fresh()
         p.win(level: 1, movesLeft: 3, total: 10)
         XCTAssertEqual(p.save.level, 2)
-        XCTAssertEqual(p.save.stars, 3)
+        XCTAssertEqual(p.save.stars, 2)   // 3 of 10 slack left: 30 % -> 2 stars
         XCTAssertEqual(p.save.coins, 200 + 16)
     }
 
