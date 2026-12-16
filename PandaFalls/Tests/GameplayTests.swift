@@ -63,7 +63,7 @@ final class GameplayTests: XCTestCase {
         var b = s.board
         for c in s.def.pathCells(b) {
             var k = 0
-            while !s.def.isRight(b, c) && k < 4 { b.turn(c); taps.append(c); k += 1 }
+            while !s.def.isRight(b, c) && k < 8 { b.turn(c); taps.append(c); k += 1 }
         }
         let decoys = s.board.allCells.filter { s.board[$0].turnable && !s.def.pathCells(s.board).contains($0) }
         for i in 0..<mistakes {
@@ -108,6 +108,16 @@ final class GameplayTests: XCTestCase {
         let lose = (0..<s9.movesLeft).map { i in Beat(at: 1.0 + Double(i) * 0.4) { s9.tap(c9) } }
         try record("04_level9_lose", LevelView(level: 9, session: s9),
                    length: 1.0 + Double(lose.count) * 0.4 + 4, beats: lose)
+
+        // 3b. New mechanics: level 26 (intro popup for leaky pipes, then ice + leak) and a golden level.
+        for n in [26, 36, 28] {
+            var lv = mid; lv.level = n
+            Player.shared.replace(lv)
+            let s = GameSession(def: LevelStore.shared.level(n)!)
+            let b = botBeats(s, start: 3.0, gap: 0.5, mistakes: 0)
+            try record(String(format: "06_level%d", n), LevelView(level: n, session: s),
+                       length: 3.0 + Double(b.count) * 0.5 + 5, beats: b)
+        }
 
         // 4. Home with stars to spend (build bubble, pulses) after the win.
         var rich = mid; rich.stars = 6; rich.level = 15

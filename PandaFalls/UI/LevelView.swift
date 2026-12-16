@@ -41,6 +41,9 @@ struct LevelView: View {
     @State private var showQuit = false
     /// first level with a new mechanic: a short popup explains it before the first move
     @State private var intro: String?
+    /// win finale: moves left burn down one by one, each one a coin popping off the plaque
+    @State private var finaleMoves: Int?
+    @State private var coinPops: [Int] = []
     @State private var shop: String?
     /// Screenshot hook: open with the win popup already up.
     var instantWin = false
@@ -148,7 +151,13 @@ struct LevelView: View {
             Spacer(minLength: 0)
             GoalBar(session: session, height: h)
             Spacer(minLength: 0)
-            MovesPlaque(moves: session.movesLeft, height: h, total: session.def.moves)
+            MovesPlaque(moves: finaleMoves ?? session.movesLeft, height: h, total: session.def.moves)
+                .overlay(
+                    ZStack {
+                        ForEach(coinPops, id: \.self) { id in CoinPop(id: id) }
+                    }
+                    .allowsHitTesting(false)
+                )
         }
         .frame(width: width, height: h)
     }
@@ -221,7 +230,24 @@ struct LevelView: View {
         // the fanfare when the water reaches the last goal (dead-end branches don't count), then the popup
         let arrive = Double(session.board.goalCells.compactMap { session.flow.order[$0] }.max() ?? 0) * 0.05 + 0.35
         DispatchQueue.main.asyncAfter(deadline: .now() + arrive) { Haptic.win(); Sound.shared.play(.win) }
-        DispatchQueue.main.asyncAfter(deadline: .now() + arrive + 0.9) { showWin = true }
+        let left = session.movesLeft
+        // the finale takes at most ~1.6 s however many moves are left
+        let tick = left > 0 ? min(0.12, 1.6 / Double(left)) : 0
+        let start = arrive + 0.6
+        if left > 0 {
+            DispatchQueue.main.asyncAfter(deadline: .now() + start) {
+                Task { @MainActor in
+                    for m in stride(from: left - 1, through: 0, by: -1) {
+                        finaleMoves = m
+                        coinPops.append(left - m)
+                        Sound.shared.play(.coin, volume: 0.45)
+                        Haptic.tap()
+                        try? await Task.sleep(nanoseconds: UInt64(tick * 1_000_000_000))
+                    }
+                }
+            }
+        }
+        DispatchQueue.main.asyncAfter(deadline: .now() + start + tick * Double(left) + 0.5) { showWin = true }
     }
 
     private func buyMoves() {
@@ -704,5 +730,20 @@ struct CascadeSprite: View {
                     f = (f + 1) % 4
                 }
             }
+    }
+}
+
+/// One coin jumping off the moves plaque during the win finale (Gemini coin art, code only moves it).
+struct CoinPop: View {
+    let id: Int
+    @State private var go = false
+    var body: some View {
+        let dx = CGFloat((id * 37) % 60 - 30)
+        Sprite("cur_coin")
+            .frame(width: 30, height: 30)
+            .offset(x: go ? dx : 0, y: go ? -34 - CGFloat(id % 3) * 10 : 0)
+            .scaleEffect(go ? 1.15 : 0.5)
+            .opacity(go ? 0 : 1)
+            .onAppear { withAnimation(.easeOut(duration: 0.7)) { go = true } }
     }
 }
