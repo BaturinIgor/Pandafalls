@@ -55,6 +55,12 @@ def main():
             for i in cand[:cnt]:
                 ice[i] = 2 if (n >= 60 and rng.random() < 0.35) else 1
                 extra += ice[i]
+            # from 21: as much ice again on tiles that don't need a turn (decoys, already right),
+            # so ice is something to read, not a marker on the answer
+            if n >= 21:
+                bluff = [i for i in turnable if not ice[i] and (i not in path or need(i) == 0)]
+                rng.shuffle(bluff)
+                for i in bluff[:cnt]: ice[i] = 1
             if cand: mech.append("ice")
         # leak: a straight on the path becomes a tee with a branch toward a decoy, and that decoy is a
         # leaky pipe pointed at the branch. Solved: the leak turned across, so the branch is a dead end.

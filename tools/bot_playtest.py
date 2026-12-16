@@ -10,14 +10,16 @@ D = [(-1, 0), (0, 1), (1, 0), (0, -1)]
 ops = lambda k, r: frozenset((d + r) % 4 for d in B[k])
 
 def parse(rows):
+    """[kind, rot, fixed, ice, fog] per cell."""
     out = []
     for r in rows:
         for c in r.split():
-            out.append([c[0], int(''.join(ch for ch in c[1:] if ch.isdigit()) or 0), '!' in c])
+            out.append([c[0], int(''.join(ch for ch in c[1:] if ch.isdigit()) or 0), '!' in c, c.count('*'), '?' in c])
     return out
 
 def flow(t, w, h):
-    q = [i for i, x in enumerate(t) if x[0] == 'S']; seen = set(q); wet = set(q); filled = set(); i = 0
+    """wet, filled, leaking — leaks drain (water goes no further)."""
+    q = [i for i, x in enumerate(t) if x[0] == 'S']; seen = set(q); wet = set(q); filled = set(); leak = set(); i = 0
     while i < len(q):
         c = q[i]; i += 1
         if t[c][0] in 'PG': continue
@@ -27,32 +29,46 @@ def flow(t, w, h):
             n = ny * w + nx
             if n in seen or (d + 2) % 4 not in ops(t[n][0], t[n][1]): continue
             seen.add(n)
-            (filled if t[n][0] in 'PG' else wet).add(n)
-            if t[n][0] not in 'PG': q.append(n)
-    return wet, filled
+            if t[n][0] in 'PG': filled.add(n)
+            elif t[n][0] == 'L': wet.add(n); leak.add(n)
+            else: wet.add(n); q.append(n)
+    return wet, filled, leak
 
 SKILL = {"novice": (0.45, 0.35), "average": (0.25, 0.2), "strong": (0.1, 0.08)}  # (decoy-turn chance, overshoot chance)
 
 def play(lv, skill, rng):
     w, h = lv['w'], lv['h']; t = parse(lv['tiles']); sol = [int(v) for r in lv['sol'] for v in r.split()]
+    TURN = 'sctxeL'
     goals = {i for i, x in enumerate(t) if x[0] in 'PG'}
-    st = [[k, sol[i] if (k in 'sctxe' and not f) else r, f] for i, (k, r, f) in enumerate(t)]
-    path = [i for i in flow(st, w, h)[0] if t[i][0] in 'sctxe' and not t[i][2]]
-    decoys = [i for i, x in enumerate(t) if x[0] in 'sctxe' and not x[2] and i not in path]
+    st = [[x[0], sol[i] if (x[0] in TURN and not x[2]) else x[1], x[2], 0, False] for i, x in enumerate(t)]
+    path = [i for i in flow(st, w, h)[0] if t[i][0] in TURN and not t[i][2]] + [i for i, x in enumerate(t) if x[0] == 'L' and not x[2]]
+    decoys = [i for i, x in enumerate(t) if x[0] in TURN and not x[2] and i not in path]
     moves = lv['moves']; pdec, pover = SKILL[skill]
-    while moves > 0:
-        if flow(t, w, h)[1] == goals: return True, moves
-        wrong = [i for i in path if ops(t[i][0], t[i][1]) != ops(t[i][0], sol[i])]
-        if not wrong: return True, moves
+    right = lambda i: ops(t[i][0], t[i][1]) == ops(t[i][0], sol[i])
+    def won():
+        _, f, lk = flow(t, w, h); return f == goals and not lk
+    def tap(i):
+        nonlocal moves
+        if t[i][4]: t[i][4] = False; return          # fog: first tap reveals, free
+        moves -= 1
+        if t[i][3] > 0: t[i][3] -= 1; return         # ice layer breaks
+        t[i][1] = (t[i][1] + 1) % 4
+    guard = 0
+    while moves > 0 and guard < 2000:
+        guard += 1
+        if won(): return True, moves
+        # the player can't judge a fogged tile: it reveals fogged path tiles first
+        wrong = [i for i in path if t[i][4] or not right(i)]
+        if not wrong: return won(), moves
         if decoys and rng.random() < pdec:
             i = rng.choice(decoys)
         else:
             i = rng.choice(wrong)
-            if rng.random() < pover and ops(t[i][0], (t[i][1] + 1) % 4) == ops(t[i][0], sol[i]):
-                t[i][1] = (t[i][1] + 1) % 4; moves -= 1  # lands right but taps again by mistake
+            if not t[i][4] and t[i][3] == 0 and rng.random() < pover and ops(t[i][0], (t[i][1] + 1) % 4) == ops(t[i][0], sol[i]):
+                tap(i)                                   # lands right but taps again by mistake
                 if moves == 0: break
-        t[i][1] = (t[i][1] + 1) % 4; moves -= 1
-    return flow(t, w, h)[1] == goals, 0
+        tap(i)
+    return won(), moves
 
 def main():
     rng = random.Random(7); N = 200
@@ -72,7 +88,7 @@ def main():
     easy = [r["id"] for r in rows if r["id"] > 10 and r["average"] > 0.97]
     out += ["", f"Average-player win rate overall: {statistics.mean(r['average'] for r in rows):.0%}",
             f"Hard spikes (average < 35%): {spikes}", f"Too easy after level 10 (average > 97%): {easy}",
-            "", "Economy: 1 star per win, island = 22 stars (costs 1,2,2,3,3,3,4,4); 5 islands = 110 stars."]
+            "", "Economy: 1-3 stars per win (by slack left), island = 51 stars (costs 2,4,5,6,7,8,9,10); 5 islands = 255 stars."]
     open(os.path.join(ROOT, "reports/bot_playtest.md"), "w").write("\n".join(out) + "\n")
     print("\n".join(out[-5:]))
 
