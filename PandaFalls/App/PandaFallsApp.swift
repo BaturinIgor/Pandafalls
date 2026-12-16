@@ -3,14 +3,35 @@
 //
 
 import SwiftUI
+import UIKit
+
+final class AppDelegate: NSObject, UIApplicationDelegate {
+    func application(_ application: UIApplication,
+                     didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]? = nil) -> Bool {
+        Services.configure()
+        return true
+    }
+}
 
 @main
 struct PandaFallsApp: App {
+    @UIApplicationDelegateAdaptor(AppDelegate.self) private var appDelegate
+    @Environment(\.scenePhase) private var phase
+
     var body: some Scene {
         WindowGroup {
             RootView()
                 .preferredColorScheme(.light)
                 .statusBarHidden(false)
+                .task {
+                    Track.setUser("island", "\(Player.shared.save.island)")
+                    Track.log("app_open", ["level": Player.shared.save.level])
+                    try? await Task.sleep(nanoseconds: 800_000_000)
+                    Ads.shared.bootstrap()
+                }
+        }
+        .onChange(of: phase) { p in
+            if p == .background { Cloud.shared.flush() }
         }
     }
 }
@@ -29,7 +50,17 @@ final class Router: ObservableObject {
     private var toastTask: Task<Void, Never>?
 
     func go(_ s: Screen) {
+        switch s {
+        case .home: Track.screen("home")
+        case .level: Track.screen("level")
+        }
         withAnimation(.easeInOut(duration: 0.3)) { screen = s }
+    }
+
+    /// Tap on a feature that is not there yet: toast + analytics (shows what players want next).
+    func soon(_ feature: String) {
+        Track.soonTap(feature)
+        say(L("soon"))
     }
 
     func say(_ text: String) {

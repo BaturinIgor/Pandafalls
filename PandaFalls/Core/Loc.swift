@@ -47,6 +47,9 @@ enum Loc {
         "sound": ("Звук", "Sound"),
         "music": ("Музыка", "Music"),
         "coins_won": ("+%d", "+%d"),
+        "life_for_ad": ("Жизнь за видео", "Life for a video"),
+        "ad_not_ready": ("Видео пока не готово", "Video not ready yet"),
+        "moves_for_ad": ("+3 хода за видео", "+3 moves for a video"),
     ]
 }
 

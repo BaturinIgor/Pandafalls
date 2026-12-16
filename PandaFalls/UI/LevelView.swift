@@ -32,6 +32,7 @@ struct LevelView: View {
     @ObservedObject var session: GameSession
     @ObservedObject private var player = Player.shared
     @State private var paidOut = false
+    @State private var boostersUsed = 0
 
     var body: some View {
         GeometryReader { g in
@@ -60,10 +61,18 @@ struct LevelView: View {
                     LosePopup(canBuy: player.save.gems >= 20, gems: player.save.gems,
                               buy: {
                                   if Player.shared.spendGems(20) {
+                                      Track.spend("gems", 20, on: "plus5_moves")
                                       withAnimation(.easeInOut(duration: 0.25)) { session.buyMoves() }
                                   }
                               },
+                              watchAd: {
+                                  Ads.shared.showRewarded(placement: "moves") { ok in
+                                      if ok { withAnimation(.easeInOut(duration: 0.25)) { session.buyMoves(3) } }
+                                      else { Router.shared.say(L("ad_not_ready")) }
+                                  }
+                              },
                               giveUp: {
+                                  track("give_up")
                                   Player.shared.loseLife()
                                   Router.shared.go(.home)
                               })
@@ -72,8 +81,16 @@ struct LevelView: View {
             }
             .animation(.easeInOut(duration: 0.3), value: session.state)
         }
+        .onAppear {
+            Track.levelStart(level, moves: session.def.moves, lives: player.save.lives)
+        }
         .onChange(of: session.state) { s in
-            if s == .won { Haptic.win() }
+            if s == .won {
+                Haptic.win()
+                track("win")
+            } else if s == .lost {
+                track("out_of_moves")
+            }
         }
     }
 
@@ -83,7 +100,10 @@ struct LevelView: View {
         let h: CGFloat = 76
         return HStack(spacing: 8) {
             Button {
-                if session.movesLeft < session.def.moves && session.state == .playing { Player.shared.loseLife() }
+                if session.movesLeft < session.def.moves && session.state == .playing {
+                    track("quit")
+                    Player.shared.loseLife()
+                }
                 Router.shared.go(.home)
             } label: {
                 Sprite("btn_back").frame(width: 52, height: 52)
@@ -107,25 +127,42 @@ struct LevelView: View {
             Spacer(minLength: 0)
             BoosterButton(art: "bst_compass", count: player.save.boosters["compass"] ?? 0,
                           enabled: session.state == .playing) {
-                guard (Player.shared.save.boosters["compass"] ?? 0) > 0 else { Router.shared.say(L("soon")); return }
-                if session.showHint() { _ = Player.shared.useBooster("compass"); Haptic.thud() }
+                guard (Player.shared.save.boosters["compass"] ?? 0) > 0 else { Router.shared.soon("booster_shop"); return }
+                if session.showHint() { _ = Player.shared.useBooster("compass"); used("compass") }
             }
             BoosterButton(art: "bst_free_turn", count: player.save.boosters["turn"] ?? 0,
                           enabled: session.state == .playing) {
-                guard (Player.shared.save.boosters["turn"] ?? 0) > 0 else { Router.shared.say(L("soon")); return }
-                if session.fixOne() { _ = Player.shared.useBooster("turn"); Haptic.thud() }
+                guard (Player.shared.save.boosters["turn"] ?? 0) > 0 else { Router.shared.soon("booster_shop"); return }
+                if session.fixOne() { _ = Player.shared.useBooster("turn"); used("turn") }
             }
             BoosterButton(art: "bst_hammer", count: player.save.boosters["hammer"] ?? 0, enabled: false) {
-                Router.shared.say(L("soon"))
+                Router.shared.soon("hammer")
             }
         }
         .frame(width: width, height: 108)
     }
 
+    private func used(_ id: String) {
+        boostersUsed += 1
+        Haptic.thud()
+        Track.booster(id, level: level)
+    }
+
+    private func track(_ result: String) {
+        Track.levelEnd(level, result: result, movesLeft: session.movesLeft,
+                       movesUsed: session.def.moves + session.extraMovesBought * 5 - session.movesLeft,
+                       extraBought: session.extraMovesBought, boosters: boostersUsed)
+    }
+
     private func next() {
         guard !paidOut else { return }
         paidOut = true
+        let coins = Player.winCoins(movesLeft: session.movesLeft)
         Player.shared.win(level: level, movesLeft: session.movesLeft)
+        Track.earn("coins", coins, from: "level_win")
+        Track.earn("stars", 1, from: "level_win")
+        Cloud.shared.push()
+        Ads.shared.askTrackingIfNeeded(level: level)
         Router.shared.go(.home)
     }
 }
@@ -324,6 +361,7 @@ struct LosePopup: View {
     let canBuy: Bool
     let gems: Int
     let buy: () -> Void
+    var watchAd: () -> Void = {}
     let giveUp: () -> Void
 
     var body: some View {
@@ -345,12 +383,14 @@ struct LosePopup: View {
                         .fixedSize(horizontal: false, vertical: true)
                     ArtButton(art: "btn_green", title: L("plus5"), subtitle: "20", icon: "cur_gem",
                               width: 240, height: 72, enabled: canBuy, action: buy)
-                    ArtButton(art: "btn_red", title: L("give_up"), width: 200, height: 56, action: giveUp)
+                    ArtButton(art: "btn_orange", title: L("moves_for_ad"), icon: "ic_play",
+                              width: 240, height: 60, action: watchAd)
+                    ArtButton(art: "btn_red", title: L("give_up"), width: 200, height: 52, action: giveUp)
                 }
                 .padding(.top, 34)
                 .padding(.bottom, 24)
             }
-            .frame(width: 320, height: 440)
+            .frame(width: 320, height: 500)
             .offset(y: -30)
         }
     }

@@ -62,7 +62,7 @@ struct HomeView: View {
             CurrencyPill(icon: "cur_coin", value: fmt(player.save.coins), width: pillW)
             CurrencyPill(icon: "cur_gem", value: fmt(player.save.gems), width: pillW)
             Spacer(minLength: 0)
-            RoundButton(icon: "ic_gear", size: 48) { Router.shared.say(L("soon")) }
+            RoundButton(icon: "ic_gear", size: 48) { Router.shared.soon("settings") }
         }
         .frame(width: width)
     }
@@ -72,12 +72,12 @@ struct HomeView: View {
     private func sideButtons(width: CGFloat) -> some View {
         HStack(alignment: .top) {
             VStack(spacing: 14) {
-                RoundButton(icon: "ic_calendar", caption: L("soon"), size: 58, dot: true) { Router.shared.say(L("soon")) }
-                RoundButton(icon: "cur_trophy", caption: L("rating"), size: 58) { Router.shared.say(L("soon")) }
+                RoundButton(icon: "ic_calendar", caption: L("soon"), size: 58, dot: true) { Router.shared.soon("daily") }
+                RoundButton(icon: "cur_trophy", caption: L("rating"), size: 58) { Router.shared.soon("rating") }
             }
             Spacer(minLength: 0)
             VStack(spacing: 14) {
-                Button { Router.shared.say(L("soon")) } label: {
+                Button { Router.shared.soon("event") } label: {
                     ZStack(alignment: .topTrailing) {
                         Sprite("event_card").frame(width: 76, height: 92)
                         Sprite("dot_red").frame(width: 18, height: 18).offset(x: 2, y: -2)
@@ -85,7 +85,7 @@ struct HomeView: View {
                 }
                 .buttonStyle(PressStyle())
                 .bob(4, period: 2.0)
-                Button { Router.shared.say(L("soon")) } label: {
+                Button { Router.shared.soon("offer") } label: {
                     Sprite("offer_cloud").frame(width: 84, height: 70)
                 }
                 .buttonStyle(PressStyle())
@@ -106,13 +106,17 @@ struct HomeView: View {
         return Button {
             if cost == nil {
                 if player.save.island < Island.count {
+                    Track.islandDone(player.save.island)
                     withAnimation(.easeInOut(duration: 0.6)) { Player.shared.nextIsland() }
+                    Cloud.shared.push(force: true)
                 } else {
                     Router.shared.say(L("island_done"))
                 }
                 return
             }
             if Player.shared.build() {
+                Track.build(island: player.save.island, step: player.save.islandStep, stars: cost ?? 0)
+                Cloud.shared.push()
                 Haptic.win()
                 withAnimation(.spring(response: 0.3, dampingFraction: 0.4)) { buildPop = true }
                 DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) {
@@ -159,9 +163,21 @@ struct HomeView: View {
 
     private var playButton: some View {
         let hasLives = player.save.lives > 0
-        return ArtButton(art: "btn_green", title: L("play"), subtitle: L("level_n", player.save.level),
-                         width: 270, height: 88, enabled: hasLives) {
-            Router.shared.go(.level(player.save.level))
+        return Group {
+            if hasLives {
+                ArtButton(art: "btn_green", title: L("play"), subtitle: L("level_n", player.save.level),
+                          width: 270, height: 88) {
+                    Router.shared.go(.level(player.save.level))
+                }
+            } else {
+                ArtButton(art: "btn_orange", title: L("life_for_ad"), icon: "cur_heart",
+                          width: 270, height: 88) {
+                    Ads.shared.showRewarded(placement: "life") { ok in
+                        if ok { Player.shared.update { $0.lives = max($0.lives, 1) } }
+                        else { Router.shared.say(L("ad_not_ready")) }
+                    }
+                }
+            }
         }
         .modifier(Pulse(amount: 0.04, active: hasLives))
         .id("play\(hasLives)")
@@ -186,7 +202,7 @@ struct HomeView: View {
                 ForEach(items, id: \.0) { item in
                     let selected = item.1 == "island"
                     Button {
-                        if !selected { Router.shared.say(L("soon")) }
+                        if !selected { Router.shared.soon(item.1) }
                     } label: {
                         VStack(spacing: 0) {
                             Sprite(item.0).frame(width: cell * (selected ? 0.72 : 0.6), height: cell * (selected ? 0.72 : 0.6))
