@@ -1,0 +1,357 @@
+//
+//  LevelView.swift
+//  One level: goal bar, moves, the board on its island, the panda, boosters, win / lose popups.
+//
+
+import SwiftUI
+
+struct LevelScreen: View {
+    let level: Int
+    @StateObject private var session: GameSession
+    @ObservedObject private var player = Player.shared
+
+    init(level: Int) {
+        self.level = level
+        let def = LevelStore.shared.level(level) ?? LevelDef.empty
+        _session = StateObject(wrappedValue: GameSession(def: def))
+    }
+
+    /// Screenshot / test hook: show an existing session.
+    init(level: Int, session: GameSession) {
+        self.level = level
+        _session = StateObject(wrappedValue: session)
+    }
+
+    var body: some View {
+        LevelView(level: level, session: session)
+    }
+}
+
+struct LevelView: View {
+    let level: Int
+    @ObservedObject var session: GameSession
+    @ObservedObject private var player = Player.shared
+    @State private var paidOut = false
+
+    var body: some View {
+        GeometryReader { g in
+            let w = min(g.size.width, 520)
+            ZStack {
+                Backdrop("bg_world_\(min(Island.count, max(1, player.save.island)))")
+                VStack(spacing: 8) {
+                    topBar(width: w - Theme.margin * 2)
+                        .padding(.top, 4)
+                    BoardView(session: session,
+                              size: CGSize(width: w - Theme.margin, height: max(100, g.size.height - 250)))
+                        .frame(maxHeight: .infinity)
+                    bottomBar(width: w - Theme.margin * 2)
+                        .padding(.bottom, 6)
+                }
+                .frame(width: w)
+                .frame(maxWidth: .infinity)
+
+                if session.state == .won {
+                    Scrim().transition(.opacity)
+                    WinPopup(level: level, movesLeft: session.movesLeft) { next() }
+                        .transition(.opacity)
+                }
+                if session.state == .lost {
+                    Scrim().transition(.opacity)
+                    LosePopup(canBuy: player.save.gems >= 20, gems: player.save.gems,
+                              buy: {
+                                  if Player.shared.spendGems(20) {
+                                      withAnimation(.easeInOut(duration: 0.25)) { session.buyMoves() }
+                                  }
+                              },
+                              giveUp: {
+                                  Player.shared.loseLife()
+                                  Router.shared.go(.home)
+                              })
+                        .transition(.opacity)
+                }
+            }
+            .animation(.easeInOut(duration: 0.3), value: session.state)
+        }
+        .onChange(of: session.state) { s in
+            if s == .won { Haptic.win() }
+        }
+    }
+
+    // MARK: top bar: back, goals, moves
+
+    private func topBar(width: CGFloat) -> some View {
+        let h: CGFloat = 76
+        return HStack(spacing: 8) {
+            Button {
+                if session.movesLeft < session.def.moves && session.state == .playing { Player.shared.loseLife() }
+                Router.shared.go(.home)
+            } label: {
+                Sprite("btn_back").frame(width: 52, height: 52)
+            }
+            .buttonStyle(PressStyle())
+
+            GoalBar(session: session, height: h)
+                .frame(maxWidth: .infinity)
+
+            MovesPlaque(moves: session.movesLeft, height: h)
+        }
+        .frame(width: width, height: h)
+    }
+
+    // MARK: bottom: panda + boosters
+
+    private func bottomBar(width: CGFloat) -> some View {
+        HStack(alignment: .bottom, spacing: 10) {
+            PandaIdle(state: session.state)
+                .frame(width: 104, height: 104)
+            Spacer(minLength: 0)
+            BoosterButton(art: "bst_compass", count: player.save.boosters["compass"] ?? 0,
+                          enabled: session.state == .playing) {
+                guard (Player.shared.save.boosters["compass"] ?? 0) > 0 else { Router.shared.say(L("soon")); return }
+                if session.showHint() { _ = Player.shared.useBooster("compass"); Haptic.thud() }
+            }
+            BoosterButton(art: "bst_free_turn", count: player.save.boosters["turn"] ?? 0,
+                          enabled: session.state == .playing) {
+                guard (Player.shared.save.boosters["turn"] ?? 0) > 0 else { Router.shared.say(L("soon")); return }
+                if session.fixOne() { _ = Player.shared.useBooster("turn"); Haptic.thud() }
+            }
+            BoosterButton(art: "bst_hammer", count: player.save.boosters["hammer"] ?? 0, enabled: false) {
+                Router.shared.say(L("soon"))
+            }
+        }
+        .frame(width: width, height: 108)
+    }
+
+    private func next() {
+        guard !paidOut else { return }
+        paidOut = true
+        Player.shared.win(level: level, movesLeft: session.movesLeft)
+        Router.shared.go(.home)
+    }
+}
+
+extension LevelDef {
+    /// Fallback when levels.json is missing: never crash, show an empty board.
+    static let empty = LevelDef(id: 0, w: 3, h: 3, moves: 1, need: 0,
+                                tiles: ["R R R", "R R R", "R R R"], sol: ["0 0 0", "0 0 0", "0 0 0"])
+}
+
+/// Goal: wooden bar with one socket per goal kind, icon + how many are left, a check when done.
+struct GoalBar: View {
+    @ObservedObject var session: GameSession
+    let height: CGFloat
+
+    var body: some View {
+        let goals = session.goalsLeft
+        ZStack {
+            Stretch("goal_bar", cap: 0.3)
+            HStack(spacing: 6) {
+                ForEach(Array(goals.enumerated()), id: \.offset) { _, g in
+                    let done = g.1 == 0
+                    ZStack {
+                        Sprite(done ? "goal_socket_done" : "goal_socket")
+                        Sprite(icon(g.0)).padding(height * 0.14)
+                            .scaleEffect(done ? 0.9 : 1)
+                        if done {
+                            Sprite("ic_check").frame(width: height * 0.34, height: height * 0.34)
+                                .offset(x: height * 0.22, y: height * 0.2)
+                                .transition(.scale.combined(with: .opacity))
+                        } else {
+                            ZStack {
+                                Sprite("count_badge")
+                                GameText("\(g.1)", size: height * 0.2)
+                            }
+                            .frame(width: height * 0.36, height: height * 0.36)
+                            .offset(x: height * 0.22, y: height * 0.2)
+                        }
+                    }
+                    .frame(width: height * 0.78, height: height * 0.78)
+                    .animation(.spring(response: 0.4, dampingFraction: 0.5), value: done)
+                }
+            }
+        }
+        .frame(height: height)
+    }
+
+    private func icon(_ k: TileKind) -> String {
+        k == .garden ? "goal_flowers" : "goal_pond"
+    }
+}
+
+/// Moves left on a plaque; at 5 and below the alarm art takes over and pulses.
+struct MovesPlaque: View {
+    let moves: Int
+    let height: CGFloat
+
+    var body: some View {
+        let alarm = moves <= 5
+        ZStack {
+            Sprite(alarm ? "moves_alarm" : "plaque")
+            VStack(spacing: -2) {
+                GameText(L("moves"), size: 12)
+                GameText("\(moves)", size: height * 0.36, color: alarm ? Color(red: 1, green: 0.86, blue: 0.8) : Theme.cream)
+                    .contentTransition(.numericText())
+                    .animation(.spring(response: 0.3, dampingFraction: 0.6), value: moves)
+            }
+        }
+        .frame(width: height * 1.15, height: height)
+        .modifier(Pulse(amount: 0.06, active: alarm))
+        .id(alarm)
+    }
+}
+
+/// Booster: round wooden button, booster art, count badge. Greyed (not hidden) when it can't be used.
+struct BoosterButton: View {
+    let art: String
+    let count: Int
+    var enabled = true
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            ZStack {
+                Sprite("btn_round_brown")
+                Sprite(art).padding(10)
+                ZStack {
+                    Sprite("count_badge")
+                    GameText("\(count)", size: 13)
+                }
+                .frame(width: 26, height: 26)
+                .offset(x: 22, y: 22)
+            }
+            .frame(width: 64, height: 64)
+            .saturation(enabled ? 1 : 0)
+            .opacity(enabled ? 1 : 0.75)
+        }
+        .buttonStyle(PressStyle())
+        .disabled(!enabled)
+    }
+}
+
+/// The panda by the board: blinks now and then, cheers on a win, sad on a loss.
+struct PandaIdle: View {
+    let state: GameSession.State
+    @State private var frame = 0
+
+    var body: some View {
+        Group {
+            switch state {
+            case .won: Sprite("panda_win")
+            case .lost: Sprite("panda_lose")
+            case .playing: Sprite(frame == 0 ? "panda_master" : "panda_blink_\(frame)")
+            }
+        }
+        .bob(3, period: 2.2)
+        .task {
+            // Blink every few seconds: a short task loop, cancelled with the view (no stuck timeline).
+            while !Task.isCancelled {
+                try? await Task.sleep(nanoseconds: UInt64.random(in: 2_500_000_000...4_500_000_000))
+                for f in [1, 2, 3, 0] {
+                    if Task.isCancelled { return }
+                    frame = f
+                    try? await Task.sleep(nanoseconds: 70_000_000)
+                }
+            }
+        }
+    }
+}
+
+/// Win: ribbon, happy panda, star, coins counting up (leftover moves turn into coins), one button.
+struct WinPopup: View {
+    let level: Int
+    let movesLeft: Int
+    let onNext: () -> Void
+    @State private var shown = 10
+    @State private var appear = false
+
+    var body: some View {
+        let total = Player.winCoins(movesLeft: movesLeft)
+        VStack(spacing: 0) {
+            ZStack {
+                Stretch("win_ribbon", cap: 0.3).frame(width: 320, height: 92)
+                GameText(L("win_title"), size: 30, title: true).offset(y: -6)
+            }
+            .zIndex(1)
+            ZStack {
+                Stretch("panel_parchment", cap: 0.3)
+                VStack(spacing: 10) {
+                    Sprite("panda_win").frame(width: 150, height: 150)
+                        .scaleEffect(appear ? 1 : 0.4)
+                    HStack(spacing: 22) {
+                        HStack(spacing: 6) {
+                            Sprite("cur_star").frame(width: 44, height: 44)
+                            GameText("+1", size: 26)
+                        }
+                        HStack(spacing: 6) {
+                            Sprite("cur_coins").frame(width: 44, height: 44)
+                            GameText("+\(shown)", size: 26)
+                                .frame(width: 70, alignment: .leading)
+                        }
+                    }
+                    if movesLeft > 0 {
+                        HStack(spacing: 4) {
+                            ForEach(0..<min(movesLeft, 4), id: \.self) { i in
+                                Sprite("cascade_\(i % 4)").frame(width: 30, height: 30)
+                            }
+                        }
+                        .opacity(appear ? 1 : 0)
+                    }
+                    ArtButton(art: "btn_green", title: L("next"), width: 230, height: 72, action: onNext)
+                        .pulse(0.04)
+                }
+                .padding(.top, 34)
+                .padding(.bottom, 26)
+            }
+            .frame(width: 320, height: 400)
+            .offset(y: -30)
+        }
+        .onAppear {
+            withAnimation(.spring(response: 0.5, dampingFraction: 0.55)) { appear = true }
+            Task { @MainActor in
+                try? await Task.sleep(nanoseconds: 400_000_000)
+                while shown < total {
+                    shown = min(total, shown + 2)
+                    Haptic.tap()
+                    try? await Task.sleep(nanoseconds: 90_000_000)
+                }
+            }
+        }
+    }
+}
+
+/// Lose: offer 5 more moves for gems (greyed if not enough), or give up and lose a life.
+struct LosePopup: View {
+    let canBuy: Bool
+    let gems: Int
+    let buy: () -> Void
+    let giveUp: () -> Void
+
+    var body: some View {
+        VStack(spacing: 0) {
+            ZStack {
+                Stretch("lose_ribbon", cap: 0.3).frame(width: 320, height: 92)
+                GameText(L("lose_title"), size: 24, title: true).offset(y: -6)
+            }
+            .zIndex(1)
+            ZStack {
+                Stretch("panel_parchment", cap: 0.3)
+                VStack(spacing: 12) {
+                    Sprite("panda_lose").frame(width: 130, height: 130)
+                    Text(L("lose_text"))
+                        .font(Theme.font(17))
+                        .foregroundColor(Theme.ink)
+                        .multilineTextAlignment(.center)
+                        .frame(width: 250)
+                        .fixedSize(horizontal: false, vertical: true)
+                    ArtButton(art: "btn_green", title: L("plus5"), subtitle: "20", icon: "cur_gem",
+                              width: 240, height: 72, enabled: canBuy, action: buy)
+                    ArtButton(art: "btn_red", title: L("give_up"), width: 200, height: 56, action: giveUp)
+                }
+                .padding(.top, 34)
+                .padding(.bottom, 24)
+            }
+            .frame(width: 320, height: 440)
+            .offset(y: -30)
+        }
+    }
+}

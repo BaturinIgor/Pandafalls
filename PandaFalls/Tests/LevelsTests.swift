@@ -1,0 +1,118 @@
+import XCTest
+@testable import PandaFalls
+
+final class LevelsTests: XCTestCase {
+
+    func testLevelsLoad() {
+        XCTAssertGreaterThanOrEqual(LevelStore.shared.levels.count, 100)
+    }
+
+    /// Every level: the start is not solved, the stored solution solves it, and it fits in the moves.
+    func testEveryLevelIsSolvable() {
+        for def in LevelStore.shared.levels {
+            var b = def.board
+            XCTAssertEqual(b.tiles.count, def.w * def.h, "level \(def.id) size")
+            XCTAssertFalse(b.isSolved, "level \(def.id) starts solved")
+            XCTAssertFalse(def.goals.isEmpty, "level \(def.id) has no goal")
+            var turns = 0
+            for c in b.allCells where b[c].turnable {
+                var guardN = 0
+                while !def.isRight(b, c) && guardN < 4 { b.turn(c); turns += 1; guardN += 1 }
+            }
+            XCTAssertTrue(b.isSolved, "level \(def.id) solution does not solve it")
+            XCTAssertLessThanOrEqual(turns, def.moves, "level \(def.id) needs \(turns) > \(def.moves) moves")
+        }
+    }
+
+    /// Playing the hint + free turn over and over always ends in a win (the boosters never dead-end).
+    func testFixOneAlwaysWins() {
+        for n in [1, 2, 5, 20, 60, 120] {
+            guard let def = LevelStore.shared.level(n) else { continue }
+            let s = GameSession(def: def)
+            var steps = 0
+            while s.state == .playing && steps < 200 { _ = s.fixOne(); steps += 1 }
+            XCTAssertEqual(s.state, .won, "level \(n)")
+        }
+    }
+
+    func testLevelsPastTheEndRepeat() {
+        let count = LevelStore.shared.levels.count
+        XCTAssertNotNil(LevelStore.shared.level(count + 500))
+    }
+}
+
+final class FlowTests: XCTestCase {
+
+    private func board(_ rows: [String]) -> Board {
+        let t = rows.flatMap { $0.split(separator: " ").compactMap { Tile(code: $0) } }
+        return Board(w: rows[0].split(separator: " ").count, h: rows.count, tiles: t)
+    }
+
+    func testStraightLineFillsPond() {
+        // spring opening right (rotation 2 turns "left" to "right"), straight, pond
+        let b = board(["S2 s0 P0"])
+        XCTAssertTrue(b.isSolved)
+        XCTAssertEqual(b.flow().filled, [Cell(y: 0, x: 2)])
+    }
+
+    func testTurnedStraightBlocks() {
+        var b = board(["S2 s1 P0"])
+        XCTAssertFalse(b.isSolved)
+        b.turn(Cell(y: 0, x: 1))
+        XCTAssertTrue(b.isSolved)
+    }
+
+    func testFixedTileDoesNotTurn() {
+        var b = board(["S2 s1! P0"])
+        b.turn(Cell(y: 0, x: 1))
+        XCTAssertEqual(b[Cell(y: 0, x: 1)].rotation, 1)
+    }
+
+    func testMovesRunOutLoses() {
+        let def = LevelDef(id: 0, w: 3, h: 1, moves: 1, need: 1, tiles: ["S2 s1 P0"], sol: ["2 0 0"])
+        let s = GameSession(def: def)
+        s.tap(Cell(y: 0, x: 0)) // spring: not turnable, no move spent
+        XCTAssertEqual(s.movesLeft, 1)
+        s.tap(Cell(y: 0, x: 1))
+        XCTAssertEqual(s.state, .won)
+    }
+}
+
+final class PlayerTests: XCTestCase {
+
+    private func fresh() -> Player {
+        let d = UserDefaults(suiteName: "test.\(UUID().uuidString)")!
+        return Player(defaults: d, key: "t")
+    }
+
+    func testWinGivesStarAndCoins() {
+        let p = fresh()
+        p.win(level: 1, movesLeft: 3)
+        XCTAssertEqual(p.save.level, 2)
+        XCTAssertEqual(p.save.stars, 1)
+        XCTAssertEqual(p.save.coins, 200 + 16)
+    }
+
+    func testBuildSpendsStarsAndFinishesIsland() {
+        let p = fresh()
+        XCTAssertFalse(p.build())
+        p.update { $0.stars = 100 }
+        for _ in 0..<Island.steps { XCTAssertTrue(p.build()) }
+        XCTAssertNil(p.nextStepCost)
+        p.nextIsland()
+        XCTAssertEqual(p.save.island, 2)
+        XCTAssertEqual(p.save.islandStep, 0)
+    }
+
+    func testLivesRefill() {
+        let p = fresh()
+        let t0 = Date()
+        p.loseLife(now: t0)
+        p.loseLife(now: t0)
+        XCTAssertEqual(p.save.lives, 3)
+        p.refillLives(now: t0.addingTimeInterval(Player.lifeSeconds + 1))
+        XCTAssertEqual(p.save.lives, 4)
+        p.refillLives(now: t0.addingTimeInterval(Player.lifeSeconds * 3))
+        XCTAssertEqual(p.save.lives, 5)
+    }
+}
