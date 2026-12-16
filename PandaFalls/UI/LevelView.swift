@@ -55,14 +55,13 @@ struct LevelView: View {
                 VStack(spacing: 6) {
                     topBar(width: w - Theme.margin * 2)
                         .padding(.top, 4)
-                    if tutorial {
-                        // keeps its height after the win so the board never jumps
-                        TutorialPlaque(text: L(level == 1 ? "tap_to_turn" : "lead_water"))
-                            .opacity(session.state == .playing ? 1 : 0)
-                            .animation(.easeOut(duration: 0.3), value: session.state)
-                    }
+                    // level number, or the tutorial line, or the boss / golden promise; it never
+                    // leaves, so the board never jumps
+                    TutorialPlaque(text: plaqueText, icon: plaqueIcon)
+                        .opacity(tutorial && session.state != .playing ? 0 : 1)
+                        .animation(.easeOut(duration: 0.3), value: session.state)
                     BoardView(session: session,
-                              size: CGSize(width: w, height: max(100, g.size.height - (tutorial ? 300 : 250))))
+                              size: CGSize(width: w, height: max(100, g.size.height - 300)))
                         .frame(maxHeight: .infinity)
                     bottomBar(width: w - Theme.margin * 2)
                         .padding(.bottom, 6)
@@ -72,7 +71,7 @@ struct LevelView: View {
 
                 if showWin {
                     Scrim().transition(.opacity)
-                    WinPopup(level: level, movesLeft: session.movesLeft) { next() }
+                    WinPopup(level: level, movesLeft: session.movesLeft, total: session.def.moves) { next() }
                         .transition(.opacity)
                 }
                 if session.state == .lost {
@@ -186,18 +185,35 @@ struct LevelView: View {
         }
     }
 
+    private var plaqueText: String {
+        if tutorial { return L(level == 1 ? "tap_to_turn" : "lead_water") }
+        switch LevelKind.of(level) {
+        case .boss: return L("boss_level", level)
+        case .golden: return L("golden_level", level)
+        case .normal: return L("level_n", level)
+        }
+    }
+    private var plaqueIcon: String? {
+        switch LevelKind.of(level) {
+        case .boss: return tutorial ? nil : "node_boss"
+        case .golden: return tutorial ? nil : "cur_coins"
+        case .normal: return nil
+        }
+    }
+
     // MARK: results
 
     private func won() {
         // Pay at once (safe if the app is killed on the popup); the popup only shows it.
         if !paidOut {
             paidOut = true
-            let coins = Player.winCoins(movesLeft: session.movesLeft)
+            let coins = Player.winCoins(movesLeft: session.movesLeft, level: level)
+            let stars = Player.winStars(movesLeft: session.movesLeft, total: session.def.moves)
             Player.shared.endAttempt(won: true)
-            Player.shared.win(level: level, movesLeft: session.movesLeft)
+            Player.shared.win(level: level, movesLeft: session.movesLeft, total: session.def.moves)
             if level <= 2 { Player.shared.update { $0.tutorialDone = true } }
             Track.earn("coins", coins, from: "level_win")
-            Track.earn("stars", 1, from: "level_win")
+            Track.earn("stars", stars, from: "level_win")
             Cloud.shared.push()
         }
         track("win")
@@ -261,10 +277,15 @@ struct LevelView: View {
 /// Tutorial line above the board (levels 1–2).
 struct TutorialPlaque: View {
     let text: String
+    var icon: String? = nil
     var body: some View {
         ZStack {
             Stretch("plaque", cap: 0.3)
-            GameText(text, size: 16).padding(.horizontal, 24)
+            HStack(spacing: 6) {
+                if let icon { Sprite(icon).frame(width: 30, height: 30) }
+                GameText(text, size: 16)
+            }
+            .padding(.horizontal, 24)
         }
         .frame(width: 320, height: 48)
     }
@@ -418,12 +439,16 @@ struct PandaIdle: View {
 struct WinPopup: View {
     let level: Int
     let movesLeft: Int
+    var total: Int = 10
     let onNext: () -> Void
     @State private var shown = 10
     @State private var appear = false
+    /// gold stars popped so far (they land one by one)
+    @State private var lit = 0
 
     var body: some View {
-        let total = Player.winCoins(movesLeft: movesLeft)
+        let stars = Player.winStars(movesLeft: movesLeft, total: total)
+        let coinsTotal = Player.winCoins(movesLeft: movesLeft, level: level)
         VStack(spacing: 0) {
             ZStack {
                 Stretch("win_ribbon", cap: 0.3).frame(width: 320, height: 92)
@@ -433,12 +458,30 @@ struct WinPopup: View {
             ZStack {
                 Stretch("panel_parchment", cap: 0.3)
                 VStack(spacing: 10) {
-                    Sprite("panda_win").frame(width: 150, height: 150)
-                        .scaleEffect(appear ? 1 : 0.4)
+                    ZStack(alignment: .bottom) {
+                        Sprite("panda_win").frame(width: 130, height: 130)
+                            .scaleEffect(appear ? 1 : 0.4)
+                        // three star sockets; the earned ones fill in one by one
+                        HStack(alignment: .bottom, spacing: 4) {
+                            ForEach(1...3, id: \.self) { i in
+                                let big: CGFloat = i == 2 ? 62 : 50
+                                ZStack {
+                                    Sprite("star_empty_\(i)")
+                                    Sprite("star_gold_\(i)")
+                                        .scaleEffect(lit >= i ? 1 : 1.8)
+                                        .opacity(lit >= i ? 1 : 0)
+                                }
+                                .frame(width: big, height: big)
+                                .offset(y: i == 2 ? -6 : 0)
+                            }
+                        }
+                        .offset(y: 30)
+                    }
+                    .frame(height: 150)
                     HStack(spacing: 22) {
                         HStack(spacing: 6) {
                             Sprite("cur_star").frame(width: 44, height: 44)
-                            GameText("+1", size: 26)
+                            GameText("+\(stars)", size: 26)
                         }
                         HStack(spacing: 6) {
                             Sprite("cur_coins").frame(width: 44, height: 44)
@@ -466,8 +509,15 @@ struct WinPopup: View {
             withAnimation(.spring(response: 0.5, dampingFraction: 0.55)) { appear = true }
             Sound.shared.play(.fanfare, volume: 0.7)
             try? await Task.sleep(nanoseconds: 400_000_000)
-            while shown < total && !Task.isCancelled {
-                shown = min(total, shown + 2)
+            for i in 1...stars where !Task.isCancelled {
+                withAnimation(.spring(response: 0.35, dampingFraction: 0.5)) { lit = i }
+                Sound.shared.play(.sparkle, volume: 0.6 + 0.15 * Double(i))
+                Haptic.thud()
+                try? await Task.sleep(nanoseconds: 320_000_000)
+            }
+            let step = max(2, (coinsTotal - 10) / 14)
+            while shown < coinsTotal && !Task.isCancelled {
+                shown = min(coinsTotal, shown + step)
                 Haptic.tap()
                 Sound.shared.play(.coin, volume: 0.35)
                 try? await Task.sleep(nanoseconds: 90_000_000)

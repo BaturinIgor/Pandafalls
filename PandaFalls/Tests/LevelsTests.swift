@@ -88,9 +88,9 @@ final class PlayerTests: XCTestCase {
 
     func testWinGivesStarAndCoins() {
         let p = fresh()
-        p.win(level: 1, movesLeft: 3)
+        p.win(level: 1, movesLeft: 3, total: 10)
         XCTAssertEqual(p.save.level, 2)
-        XCTAssertEqual(p.save.stars, 1)
+        XCTAssertEqual(p.save.stars, 3)
         XCTAssertEqual(p.save.coins, 200 + 16)
     }
 

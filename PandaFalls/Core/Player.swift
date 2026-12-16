@@ -82,7 +82,8 @@ enum Prices {
 enum Island {
     static let count = 5
     static let steps = 8
-    static let costs = [1, 2, 2, 3, 3, 3, 4, 4]
+    /// ~51 stars an island: about 25 levels at ~2 stars a level, so 5 islands span the 120 levels
+    static let costs = [2, 4, 5, 6, 7, 8, 9, 10]
 
     static func image(island: Int, step: Int) -> String {
         step == 0 ? "island_\(island)_base" : "island_\(island)_step\(step)"
@@ -176,14 +177,23 @@ final class Player: ObservableObject {
 
     // MARK: level results
 
-    /// Coins for a win: base + 2 per move left (the "cascade").
-    static func winCoins(movesLeft: Int) -> Int { 10 + 2 * movesLeft }
+    /// Coins for a win: base + 2 per move left (the "cascade"); bosses pay x2, golden levels x3.
+    static func winCoins(movesLeft: Int, level: Int = 1) -> Int {
+        (10 + 2 * movesLeft) * LevelKind.of(level).coinFactor
+    }
 
-    func win(level: Int, movesLeft: Int) {
+    /// 1–3 stars by the share of moves left: 3 at 30 % or more, 2 at 12 % or more.
+    static func winStars(movesLeft: Int, total: Int) -> Int {
+        let f = Double(movesLeft) / Double(max(1, total))
+        return f >= 0.3 ? 3 : (f >= 0.12 ? 2 : 1)
+    }
+
+    func win(level: Int, movesLeft: Int, total: Int = 10) {
+        let stars = Self.winStars(movesLeft: movesLeft, total: total)
         update { s in
             if level == s.level { s.level += 1 }
-            s.stars += 1
-            s.coins += Self.winCoins(movesLeft: movesLeft)
+            s.stars += stars
+            s.coins += Self.winCoins(movesLeft: movesLeft, level: level)
         }
     }
 
@@ -250,4 +260,16 @@ final class Player: ObservableObject {
             s.islandStep = 0
         }
     }
+}
+
+/// Every 10th level is a boss (hardest, pays double); every 8th (4, 12, 20 … not bosses) is golden:
+/// gold channels, triple coins.
+enum LevelKind {
+    case normal, boss, golden
+    static func of(_ n: Int) -> LevelKind {
+        if n >= 10 && n % 10 == 0 { return .boss }
+        if n > 8 && n % 8 == 4 { return .golden }
+        return .normal
+    }
+    var coinFactor: Int { self == .boss ? 2 : (self == .golden ? 3 : 1) }
 }

@@ -32,6 +32,8 @@ enum Loc {
         "mech_fog_title": ("Туман!", "Fog!"),
         "mech_fog_text": ("Туман прячет плитки. Он рассеивается, когда рядом течёт вода.", "Fog hides tiles. It clears when water flows next to it."),
         "got_it": ("Понятно!", "Got it!"),
+        "boss_level": ("Босс! Уровень %d · монеты ×2", "Boss! Level %d · coins ×2"),
+        "golden_level": ("Золотой уровень %d · монеты ×3", "Golden level %d · coins ×3"),
         "ad_lives_left": ("сегодня ещё %d", "%d left today"),
         "soon": ("Скоро", "Soon"),
         "shop": ("Магазин", "Shop"),

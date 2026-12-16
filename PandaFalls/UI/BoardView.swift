@@ -89,7 +89,7 @@ struct TileView: View {
             default:
                 ZStack {
                     Sprite("ch_dry_" + art(t.kind))
-                    Sprite("ch_wet_" + art(t.kind))
+                    Sprite((LevelKind.of(session.def.id) == .golden ? "ch_gold_" : "ch_wet_") + art(t.kind))
                         .opacity(wet ? 1 : 0)
                         .animation(.easeOut(duration: 0.18).delay(wet ? delay : 0), value: wet)
                 }
