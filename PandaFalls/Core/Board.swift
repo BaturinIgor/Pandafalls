@@ -21,11 +21,13 @@ enum Dir: Int, CaseIterable {
 enum TileKind: Character {
     case straight = "s", corner = "c", tee = "t", cross = "x", end = "e"
     case spring = "S", pond = "P", garden = "G", rock = "R"
+    /// leaky channel (opens like a straight): if water reaches it the level can't be won, so turn it away
+    case leak = "L"
 
     /// openings at rotation 0
     var baseOpenings: Set<Dir> {
         switch self {
-        case .straight: return [.left, .right]
+        case .straight, .leak: return [.left, .right]
         case .corner: return [.left, .bottom]
         case .tee: return [.left, .right, .bottom]
         case .cross: return [.left, .right, .top, .bottom]
@@ -50,6 +52,10 @@ struct Tile: Equatable {
     var kind: TileKind
     var rotation: Int
     var fixed: Bool = false
+    /// ice layers: each tap breaks one layer instead of turning the tile
+    var ice: Int = 0
+    /// fog hides the tile until water flows next to it (or it is tapped)
+    var fog: Bool = false
 
     var turnable: Bool { kind.canTurn && !fixed }
 
@@ -58,13 +64,15 @@ struct Tile: Equatable {
         return Set(kind.baseOpenings.map { $0.turned(rr) })
     }
 
-    /// Parses "c3", "s0!", "P0".
+    /// Parses "c3", "s0!", "P0", "c1*" (1 ice layer), "t2**" (2 layers), "s0?" (fog).
     init?(code: Substring) {
         guard let k = code.first.flatMap({ TileKind(rawValue: $0) }) else { return nil }
         kind = k
         let rest = code.dropFirst()
         rotation = Int(rest.filter(\.isNumber)) ?? 0
         fixed = rest.contains("!")
+        ice = rest.filter { $0 == "*" }.count
+        fog = rest.contains("?")
     }
 
     init(kind: TileKind, rotation: Int, fixed: Bool = false) {
@@ -95,6 +103,8 @@ struct Board: Equatable {
         var wet: Set<Cell> = []
         var filled: Set<Cell> = []
         var order: [Cell: Int] = [:]
+        /// leak tiles the water reached: while any, the level is not won
+        var leaking: Set<Cell> = []
     }
 
     func flow() -> Flow {
@@ -112,16 +122,36 @@ struct Board: Equatable {
                 let nt = self[n]
                 guard nt.openings().contains(d.opposite) else { continue }
                 f.order[n] = (f.order[c] ?? 0) + 1
-                if nt.kind.isGoal { f.filled.insert(n) } else { f.wet.insert(n); queue.append(n) }
+                if nt.kind.isGoal { f.filled.insert(n) }
+                else if nt.kind == .leak { f.wet.insert(n); f.leaking.insert(n) }   // drains, goes no further
+                else { f.wet.insert(n); queue.append(n) }
             }
         }
         return f
     }
 
-    var isSolved: Bool { Set(goalCells) == flow().filled }
+    var isSolved: Bool { let f = flow(); return Set(goalCells) == f.filled && f.leaking.isEmpty }
 
-    mutating func turn(_ c: Cell) {
-        guard inside(c), self[c].turnable else { return }
+    /// A tap: breaks one ice layer, or turns the tile. Returns true if it turned.
+    @discardableResult
+    mutating func turn(_ c: Cell) -> Bool {
+        guard inside(c), self[c].turnable else { return false }
+        self[c].fog = false
+        if self[c].ice > 0 { self[c].ice -= 1; return false }
         self[c].rotation = (self[c].rotation + 1) % 4
+        return true
+    }
+
+    /// Boosters melt ice at once.
+    mutating func melt(_ c: Cell) { if inside(c) { self[c].ice = 0; self[c].fog = false } }
+
+    /// Fog lifts next to the water.
+    mutating func liftFog(near wet: Set<Cell>) {
+        for c in wet {
+            for d in Dir.allCases {
+                let n = Cell(y: c.y + d.dy, x: c.x + d.dx)
+                if inside(n) && self[n].fog { self[n].fog = false }
+            }
+        }
     }
 }

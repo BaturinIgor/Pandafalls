@@ -96,6 +96,21 @@ struct TileView: View {
                 .rotationEffect(.degrees(Double(spin) * 90))
                 .animation(.spring(response: 0.28, dampingFraction: 0.62), value: spin)
             }
+            if t.ice > 0 {
+                // ice sits on top and does not turn; every tap breaks a layer
+                ZStack {
+                    Sprite("ov_ice").opacity(t.ice > 1 ? 0.95 : 0.8)
+                    if t.ice > 1 {
+                        ZStack { Sprite("count_badge"); GameText("\(t.ice)", size: max(12, size * 0.2)) }
+                            .frame(width: size * 0.36, height: size * 0.36)
+                            .offset(x: size * 0.3, y: size * 0.3)
+                    }
+                }
+                .transition(.opacity)
+            }
+            if t.fog {
+                Sprite("ov_fog").scaleEffect(1.12).transition(.opacity)
+            }
             if t.fixed {
                 Sprite("badge_lock").frame(width: size * 0.3, height: size * 0.3)
                     .offset(x: size * 0.32, y: -size * 0.32)
@@ -118,6 +133,8 @@ struct TileView: View {
             }
         }
         .frame(width: size, height: size)
+        .animation(.easeOut(duration: 0.35), value: t.ice)
+        .animation(.easeOut(duration: 0.6), value: t.fog)
         .scaleEffect(bump ? 0.9 : 1)
         .contentShape(Rectangle())
         .onTapGesture {
@@ -145,6 +162,7 @@ struct TileView: View {
     private func art(_ k: TileKind) -> String {
         switch k {
         case .straight: return "straight"
+        case .leak: return "leak"
         case .corner: return "corner"
         case .tee: return "t"
         case .cross: return "cross"

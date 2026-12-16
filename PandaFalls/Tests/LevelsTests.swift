@@ -18,7 +18,7 @@ final class LevelsTests: XCTestCase {
             // Only the tiles on the water path need turning; decoys may stay as they are.
             for c in def.pathCells(b) {
                 var guardN = 0
-                while !def.isRight(b, c) && guardN < 4 { b.turn(c); turns += 1; guardN += 1 }
+                while !def.isRight(b, c) && guardN < 8 { b.turn(c); turns += 1; guardN += 1 }
             }
             XCTAssertTrue(b.isSolved, "level \(def.id) solution does not solve it")
             XCTAssertLessThanOrEqual(turns, def.moves, "level \(def.id) needs \(turns) > \(def.moves) moves")

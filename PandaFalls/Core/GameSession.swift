@@ -26,8 +26,11 @@ final class GameSession: ObservableObject {
     init(def: LevelDef) {
         self.def = def
         let b = def.board
-        board = b
-        flow = b.flow()
+        var bb = b
+        let f0 = bb.flow()
+        bb.liftFog(near: f0.wet)
+        board = bb
+        flow = f0
         movesLeft = def.moves
         movesGranted = def.moves
         spins = b.tiles.map { $0.rotation }
@@ -43,11 +46,11 @@ final class GameSession: ObservableObject {
     func tap(_ c: Cell) {
         guard state == .playing, board[c].turnable, movesLeft > 0 else { return }
         let before = flow.filled
-        board.turn(c)
-        spins[c.y * board.w + c.x] += 1
+        if board.turn(c) { spins[c.y * board.w + c.x] += 1 }
         movesLeft -= 1
         if hint == c && def.isRight(board, c) { hint = nil }
         flow = board.flow()
+        board.liftFog(near: flow.wet)
         if let new = flow.filled.subtracting(before).first { lastFilled = new }
         if board.isSolved {
             state = .won
@@ -72,12 +75,14 @@ final class GameSession: ObservableObject {
         guard state == .playing else { return false }
         let wrong = def.pathCells(board).filter { !def.isRight(board, $0) }
         guard let c = hint.flatMap({ wrong.contains($0) ? $0 : nil }) ?? wrong.first else { return false }
+        board.melt(c)
         var guardN = 0
         while !def.isRight(board, c) && guardN < 4 {
             board.turn(c); spins[c.y * board.w + c.x] += 1; guardN += 1
         }
         hint = nil
         flow = board.flow()
+        board.liftFog(near: flow.wet)
         if board.isSolved { state = .won }
         return true
     }

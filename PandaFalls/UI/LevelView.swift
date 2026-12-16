@@ -39,6 +39,8 @@ struct LevelView: View {
     /// The win popup waits until the water has reached the goals and the panda cheered.
     @State private var showWin = false
     @State private var showQuit = false
+    /// first level with a new mechanic: a short popup explains it before the first move
+    @State private var intro: String?
     @State private var shop: String?
     /// Screenshot hook: open with the win popup already up.
     var instantWin = false
@@ -90,6 +92,10 @@ struct LevelView: View {
                     })
                     .transition(.opacity)
                 }
+                if let m = intro {
+                    Scrim().transition(.opacity)
+                    MechanicIntro(mech: m) { intro = nil }.transition(.opacity)
+                }
                 if let id = shop {
                     Scrim().transition(.opacity)
                     BoosterShopPopup(booster: id, coins: player.save.coins, adReady: ads.rewardedReady,
@@ -101,11 +107,13 @@ struct LevelView: View {
             .animation(.easeInOut(duration: 0.3), value: showWin)
             .animation(.easeInOut(duration: 0.25), value: showQuit)
             .animation(.easeInOut(duration: 0.25), value: shop)
+            .animation(.easeInOut(duration: 0.25), value: intro)
         }
         .onAppear {
             Track.levelStart(level, moves: session.def.moves, lives: player.save.lives)
             Sound.shared.music("level")
             if tutorial { session.tutorialHint() }
+            if !instantWin, let m = LevelStore.shared.introMechanic(level) { intro = m }
             if instantWin && session.state == .won { showWin = true }
         }
         .onChange(of: session.movesLeft) { m in
@@ -531,6 +539,36 @@ struct LosePopup: View {
 }
 
 /// Leaving a level after a move costs a life: ask first (own popup, never a system alert).
+/// A new mechanic, shown once on the first level that has it.
+struct MechanicIntro: View {
+    let mech: String
+    let close: () -> Void
+    private var art: String { ["ice": "ov_ice", "leak": "ch_wet_leak", "fog": "ov_fog"][mech] ?? "ov_ice" }
+    var body: some View {
+        ZStack {
+            Stretch("panel_parchment", cap: 0.3)
+            VStack(spacing: 14) {
+                GameText(L("mech_\(mech)_title"), size: 26, title: true)
+                ZStack {
+                    Sprite("ch_dry_straight")
+                    Sprite(art)
+                }
+                .frame(width: 110, height: 110)
+                .pulse(0.04, active: true)
+                Text(L("mech_\(mech)_text"))
+                    .font(Theme.font(16)).foregroundColor(Theme.ink)
+                    .multilineTextAlignment(.center).frame(width: 240)
+                    .fixedSize(horizontal: false, vertical: true)
+                ArtButton(art: "btn_green", title: L("got_it"), width: 220, height: 62) {
+                    Sound.shared.play(.tick); close()
+                }
+            }
+            .padding(.vertical, 26)
+        }
+        .frame(width: 310, height: 380)
+    }
+}
+
 struct QuitPopup: View {
     let stay: () -> Void
     let leave: () -> Void

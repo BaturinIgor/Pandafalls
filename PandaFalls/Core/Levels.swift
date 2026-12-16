@@ -14,6 +14,8 @@ struct LevelDef: Decodable, Equatable {
     let need: Int
     let tiles: [String]
     let sol: [String]
+    /// mechanics on this level ("ice", "leak", "fog"), for the first-time intro popup
+    var mech: [String]? = nil
 
     var board: Board {
         let t = tiles.flatMap { $0.split(separator: " ").compactMap { Tile(code: $0) } }
@@ -36,7 +38,8 @@ struct LevelDef: Decodable, Equatable {
         var solved = board
         for c in board.allCells where board[c].turnable { solved[c].rotation = solution[c.y * w + c.x] }
         let f = solved.flow()
-        return board.allCells.filter { f.wet.contains($0) && board[$0].turnable }
+        // leaks count too: in the solution they are turned away from the water
+        return board.allCells.filter { (f.wet.contains($0) || board[$0].kind == .leak) && board[$0].turnable }
     }
 
     /// Goal counts by kind, for the goal bar.
@@ -65,6 +68,15 @@ final class LevelStore {
         } else {
             levels = []
         }
+    }
+
+    /// The mechanic level n introduces (it is the first level that has it), if any.
+    func introMechanic(_ n: Int) -> String? {
+        guard n >= 1, n <= levels.count else { return nil }
+        for m in levels[n - 1].mech ?? [] where levels.first(where: { ($0.mech ?? []).contains(m) })?.id == n {
+            return m
+        }
+        return nil
     }
 
     /// Level n (1-based). Past the last one the late levels repeat, so the game never runs dry.
