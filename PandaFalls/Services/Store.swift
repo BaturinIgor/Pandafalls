@@ -42,13 +42,13 @@ final class Store: ObservableObject {
     func start() {
         guard updates == nil else { return }
         updates = Task { [weak self] in
-            for await r in Transaction.updates { await self?.handle(r) }
+            for await r in StoreKit.Transaction.updates { await self?.handle(r) }
         }
         Task {
             if let ps = try? await Product.products(for: ShopItem.all.map(\.id)) {
                 products = Dictionary(uniqueKeysWithValues: ps.map { ($0.id, $0) })
             }
-            for await r in Transaction.unfinished { await handle(r) }
+            for await r in StoreKit.Transaction.unfinished { await handle(r) }
         }
     }
 
@@ -76,11 +76,11 @@ final class Store: ObservableObject {
     /// Restore: the starter pack is non-consumable; gems were spent and can't come back.
     func restore() async {
         try? await AppStore.sync()
-        for await r in Transaction.currentEntitlements { await handle(r) }
+        for await r in StoreKit.Transaction.currentEntitlements { await handle(r) }
         Router.shared.say(L("restored"))
     }
 
-    private func handle(_ r: VerificationResult<Transaction>) async {
+    private func handle(_ r: VerificationResult<StoreKit.Transaction>) async {
         guard case .verified(let t) = r else { return }
         if t.revocationDate == nil, let item = ShopItem.find(t.productID) { grant(item, tx: String(t.id), price: t.price) }
         await t.finish()
