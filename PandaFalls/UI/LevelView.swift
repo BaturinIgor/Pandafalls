@@ -762,7 +762,7 @@ struct LosePopup: View {
 struct MechanicIntro: View {
     let mech: String
     let close: () -> Void
-    private var art: String { ["ice": "ov_ice", "leak": "ch_wet_leak", "fog": "ov_fog", "gate": "ch_dry_gate"][mech] ?? "ov_ice" }
+    private var art: String { ["ice": "ov_ice", "leak": "ch_wet_leak", "fog": "ov_fog", "gate": "ch_dry_gate", "mill": "windmill_body", "honey": "ov_pond_honey"][mech] ?? "ov_ice" }
     var body: some View {
         ZStack {
             Stretch("panel_parchment", cap: 0.3)
