@@ -118,15 +118,19 @@ enum DailyGift {
 
 /// Booster prices in coins (the coin sink) — the shop popup and "+5 moves" escalation.
 enum Prices {
-    static let booster: [String: Int] = ["compass": 150, "turn": 200, "hammer": 300]
+    static var booster: [String: Int] {
+        ["compass": Remote.int("price_compass", 150), "turn": Remote.int("price_turn", 200), "hammer": Remote.int("price_hammer", 300)]
+    }
     /// +5 moves on the lose popup: 50, 90, 150, then +60 each time within one attempt
     /// (the $0.99 pack of 100 gems always covers the next one).
-    static func plus5(_ bought: Int) -> Int { [50, 90, 150][min(bought, 2)] + max(0, bought - 2) * 60 }
+    static func plus5(_ bought: Int) -> Int {
+        Remote.ints("price_plus5", [50, 90, 150])[min(bought, 2)] + max(0, bought - 2) * Remote.int("price_plus5_step", 60)
+    }
     /// Out of lives: all 5 back for gems, or unlimited lives for a while.
     static let refillLives = 60
     /// 12 gems per missing life (60 for all five)
-    static func refill(missing: Int) -> Int { 12 * max(1, missing) }
-    static let unlimited1h = 90
+    static func refill(missing: Int) -> Int { Remote.int("price_life", 12) * max(1, missing) }
+    static var unlimited1h: Int { Remote.int("price_unlimited_1h", 90) }
     static let buildGems = 3        // every island step
     static let islandGems = 30      // finishing an island
 }
@@ -147,7 +151,7 @@ enum Island {
 final class Player: ObservableObject {
     static let shared = Player()
     static let maxLives = 5
-    static let adBoostersPerDay = 5
+    static var adBoostersPerDay: Int { Remote.int("ad_boosters_per_day", 5) }
 
     var adBoostersLeft: Int {
         save.adBoostDay == DailyGift.dayKey() ? max(0, Self.adBoostersPerDay - save.adBoostCount) : Self.adBoostersPerDay

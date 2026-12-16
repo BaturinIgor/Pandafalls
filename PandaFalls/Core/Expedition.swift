@@ -8,12 +8,12 @@
 import Foundation
 
 enum Expedition {
-    static let unlockLevel = 8
-    static let length: TimeInterval = 14 * 86_400
+    static var unlockLevel: Int { Remote.bool("exp_enabled", true) ? Remote.int("exp_unlock_level", 8) : Int.max }
+    static var length: TimeInterval { TimeInterval(Remote.int("exp_days", 14)) * 86_400 }
     /// a short rest between runs; then a new expedition starts by itself
-    static let pause: TimeInterval = 2 * 86_400
+    static var pause: TimeInterval { TimeInterval(Remote.int("exp_pause_days", 2)) * 86_400 }
     /// shells needed for chapters 1…4 and the grand prize (5)
-    static let goals = [40, 100, 180, 280, 400]
+    static var goals: [Int] { Remote.ints("exp_goals", [40, 100, 180, 280, 400]) }
     struct Reward { let coins: Int; let gems: Int; let booster: String? }
     static let rewards: [Reward] = [
         Reward(coins: 300, gems: 0, booster: "compass"),

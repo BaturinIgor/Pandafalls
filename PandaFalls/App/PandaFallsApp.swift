@@ -9,7 +9,7 @@ final class AppDelegate: NSObject, UIApplicationDelegate {
     func application(_ application: UIApplication,
                      didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]? = nil) -> Bool {
         Services.configure()
-        Cloud.shared.pull()
+        Cloud.shared.pull(); Remote.fetch()
         return true
     }
 }
@@ -36,7 +36,7 @@ struct PandaFallsApp: App {
         }
         .onChange(of: phase) { p in
             if p == .background { Cloud.shared.flush(); Notify.schedule() }
-            if p == .active { Cloud.shared.pull() }
+            if p == .active { Cloud.shared.pull(); Remote.fetch() }
         }
     }
 }

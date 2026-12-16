@@ -62,6 +62,8 @@ targets:
         product: FirebaseAuth
       - package: Firebase
         product: FirebaseFirestore
+      - package: Firebase
+        product: FirebaseRemoteConfig
       - package: GoogleMobileAds
         product: GoogleMobileAds
       - package: GoogleUMP
