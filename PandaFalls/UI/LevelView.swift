@@ -70,9 +70,13 @@ struct LevelView: View {
                         // hidden under any result popup (its ribbon would cover it on small phones)
                         .opacity((tutorial && session.state != .playing) || showWin || showLose ? 0 : 1)
                         .animation(.easeOut(duration: 0.3), value: session.state)
-                    BoardView(session: session,
-                              size: CGSize(width: w, height: max(100, g.size.height - 300)))
-                        .frame(maxHeight: .infinity)
+                    // the board takes every point left between the top and bottom bars; its island
+                    // spills out under them (drawn first), the tiles never do
+                    GeometryReader { bg in
+                        BoardView(session: session, size: bg.size)
+                    }
+                    .frame(maxHeight: .infinity)
+                    .zIndex(-1)
                     bottomBar(width: w - Theme.margin * 2)
                         .padding(.bottom, 6)
                 }
@@ -465,7 +469,7 @@ struct GoalBar: View {
     }
 
     private func icon(_ k: TileKind) -> String {
-        k == .garden ? "goal_flowers" : "goal_pond"
+        goalIcon(k)
     }
 }
 
@@ -718,7 +722,7 @@ struct LosePopup: View {
                             HStack(spacing: 8) {
                                 ForEach(Array(left.enumerated()), id: \.offset) { _, g in
                                     ZStack(alignment: .bottomTrailing) {
-                                        Sprite(g.0 == .garden ? "goal_flowers" : "goal_pond").frame(width: 46, height: 46)
+                                        Sprite(goalIcon(g.0)).frame(width: 46, height: 46)
                                         ZStack { Sprite("count_badge"); GameText("\(g.1)", size: 13) }
                                             .frame(width: 24, height: 24).offset(x: 4, y: 4)
                                     }
@@ -937,5 +941,15 @@ struct ConfettiRain: View {
             start = Date()
             DispatchQueue.main.asyncAfter(deadline: .now() + 6.5) { done = true }
         }
+    }
+}
+
+/// Goal bar icon for a goal kind (all Gemini art).
+func goalIcon(_ k: TileKind) -> String {
+    switch k {
+    case .garden: return "goal_flowers"
+    case .honeyPot: return "goal_honey"
+    case .mill: return "goal_windmill"
+    default: return "goal_pond"
     }
 }

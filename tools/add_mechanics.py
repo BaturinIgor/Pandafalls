@@ -4,32 +4,23 @@
  leak (from 26): a decoy straight becomes 'L' and starts pointed into the water: turn it away.
  fog  (from 36): '?' hides tiles until water flows next to them.
 Moves grow by the extra taps needed (+2 with fog) so the calibrated difficulty holds."""
-import json, os, random
+import json, os, random, sys
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 P = os.path.join(ROOT, "PandaFalls/Resources/levels.json")
 B = {'s': {3, 1}, 'L': {3, 1}, 'g': set(), 'h': {3, 1}, 'c': {3, 2}, 't': {3, 1, 2}, 'x': {0, 1, 2, 3}, 'e': {3}, 'S': {3},
-     'P': {0, 1, 2, 3}, 'G': {0, 1, 2, 3}, 'R': set()}
+     'P': {0, 1, 2, 3}, 'G': {0, 1, 2, 3}, 'R': set(), 'M': {0, 1, 2, 3}, 'H': {3}, 'Q': {0, 1, 2, 3}}
 D = [(-1, 0), (0, 1), (1, 0), (0, -1)]
 ops = lambda k, r: frozenset((d + r) % 4 for d in B[k])
 
 def flow(k, r, w, h):
-    q = [i for i in range(len(k)) if k[i] == 'S']; seen = set(q); wet = set(q); filled = set(); leak = set(); i = 0
-    while i < len(q):
-        c = q[i]; i += 1
-        if k[c] in 'PG': continue
-        for d in ops(k[c], r[c]):
-            y, x = divmod(c, w); ny, nx = y + D[d][0], x + D[d][1]
-            if not (0 <= ny < h and 0 <= nx < w): continue
-            n = ny * w + nx
-            if n in seen or (d + 2) % 4 not in ops(k[n], r[n]): continue
-            seen.add(n)
-            if k[n] in 'PG': filled.add(n)
-            elif k[n] == 'L': wet.add(n); leak.add(n)
-            else: wet.add(n); q.append(n)
-    return wet, filled, leak
+    """wet, filled, bad — same rules as the game (two liquids, mills), shared with the bot."""
+    import bot_playtest as bot
+    return bot.flow([[k[i], r[i], False, 0, False] for i in range(len(k))], w, h)
 
 def main():
     data = json.load(open(P)); L = data["levels"]
+    keep = {lv['id']: lv['moves'] for lv in L if lv['id'] <= 120}   # calibrated budgets of the old levels stay
     for lv in L:
         n, w, h = lv['id'], lv['w'], lv['h']
         base = lv.get('base_moves', lv['moves']); lv['base_moves'] = base
@@ -99,7 +90,7 @@ def main():
         path = [i for i in turnable if i in wet]
         # fog
         if n >= 36 and (n < 46 or n % 4 == 1):
-            springs = [i for i in range(len(k)) if k[i] == 'S']
+            springs = [i for i in range(len(k)) if k[i] in 'SH']
             def near_spring(i):
                 y, x = divmod(i, w)
                 return any(abs(y - sy) + abs(x - sx) <= 1 for sy, sx in (divmod(s, w) for s in springs))
@@ -127,12 +118,14 @@ def main():
         lv['tiles'] = rows; lv['sol'] = srows
         lv['moves'] = base + extra
         lv['need'] = sum(need(i) + (ice[i] if need(i) else 0) for i in path if k[i] != 'g') + sum(1 for i in range(len(k)) if k[i] in 'Lg')
-        lv['mech'] = mech
+        lv['mech'] = mech + lv.get('mech2', [])
+        if n in keep: lv['moves'] = keep[n]
         # check: start not solved, solution solves
         fr = [sol[i] if (k[i] in 'sctxeL' and not fixed[i]) else r[i] for i in range(len(k))]
         wt, fl, lk = flow(['h' if x == 'g' else x for x in k], fr, w, h)
-        goals = {i for i in range(len(k)) if k[i] in 'PG'}
+        goals = {i for i in range(len(k)) if k[i] in 'PGQM'}
         assert fl == goals and not lk, f"level {n} broken"
+        if n > 120: lv['moves'] = max(lv['moves'], lv['need'] + 3)   # the bot sets the real budget later
         assert lv['need'] <= lv['moves'], n
     json.dump(data, open(P, "w"), ensure_ascii=False, indent=1)
     from collections import Counter

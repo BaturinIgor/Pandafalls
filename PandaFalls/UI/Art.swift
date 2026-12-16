@@ -35,11 +35,16 @@ private final class BundleToken {}
 /// A sprite, scaled to fit.
 struct Sprite: View {
     let name: String
-    init(_ name: String) { self.name = name }
+    var stretch = false
+    init(_ name: String, stretch: Bool = false) { self.name = name; self.stretch = stretch }
 
     var body: some View {
         if let i = Art.image(name) {
-            Image(uiImage: i).resizable().interpolation(.high).scaledToFit()
+            if stretch {
+                Image(uiImage: i).resizable().interpolation(.high)
+            } else {
+                Image(uiImage: i).resizable().interpolation(.high).scaledToFit()
+            }
         } else {
             Color.clear
         }
@@ -88,5 +93,26 @@ struct Backdrop: View {
             )
             .clipped()
             .ignoresSafeArea()
+    }
+}
+
+/// The island picture shown whole (zoomed out): fitted to the width, with the same picture
+/// blurred behind it so the bands above and below blend in instead of cropping the island.
+struct IslandBackdrop: View {
+    let name: String
+    init(_ name: String) { self.name = name }
+
+    var body: some View {
+        ZStack {
+            Backdrop(name).blur(radius: 24).scaleEffect(1.1)
+            if let i = Art.image(name) {
+                Image(uiImage: i).resizable().scaledToFit()
+                    .mask(LinearGradient(stops: [.init(color: .clear, location: 0), .init(color: .black, location: 0.06),
+                                                 .init(color: .black, location: 0.94), .init(color: .clear, location: 1)],
+                                         startPoint: .top, endPoint: .bottom))
+            }
+        }
+        .clipped()
+        .ignoresSafeArea()
     }
 }

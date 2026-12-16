@@ -25,6 +25,12 @@ enum TileKind: Character {
     case leak = "L"
     /// sluice gate (a straight that doesn't turn): closed blocks the water, a tap opens or closes it
     case gate = "g", gateOpen = "h"
+    /// windmill: a fixed hub open on every side; water must reach it (it counts as a goal) and it
+    /// passes the water on, so the path has to go THROUGH it
+    case mill = "M"
+    /// beehive: a second spring that gives honey; honey pots need honey, ponds and gardens water.
+    /// A channel reached by both is spoiled, so the two streams must stay apart.
+    case hive = "H", honeyPot = "Q"
 
     /// openings at rotation 0
     var baseOpenings: Set<Dir> {
@@ -34,21 +40,24 @@ enum TileKind: Character {
         case .corner: return [.left, .bottom]
         case .tee: return [.left, .right, .bottom]
         case .cross: return [.left, .right, .top, .bottom]
-        case .end, .spring: return [.left]
-        case .pond, .garden: return Set(Dir.allCases)
+        case .end, .spring, .hive: return [.left]
+        case .pond, .garden, .mill, .honeyPot: return Set(Dir.allCases)
         case .rock: return []
         }
     }
 
-    var isGoal: Bool { self == .pond || self == .garden }
-    /// springs, goals and rocks never turn
+    /// end points the liquid stops in (the mill is a goal too, but passes the water on)
+    var isGoal: Bool { self == .pond || self == .garden || self == .honeyPot }
+    var isTarget: Bool { isGoal || self == .mill }
+    var isSource: Bool { self == .spring || self == .hive }
+    /// springs, goals, mills and rocks never turn
     var canTurn: Bool {
         switch self {
-        case .spring, .pond, .garden, .rock: return false
+        case .spring, .pond, .garden, .rock, .mill, .hive, .honeyPot: return false
         default: return true
         }
     }
-    var isChannel: Bool { canTurn || self == .spring }
+    var isChannel: Bool { canTurn || isSource }
     var isGate: Bool { self == .gate || self == .gateOpen }
 }
 
@@ -99,7 +108,7 @@ struct Board: Equatable {
     func inside(_ c: Cell) -> Bool { c.y >= 0 && c.y < h && c.x >= 0 && c.x < w }
 
     var allCells: [Cell] { (0..<h).flatMap { y in (0..<w).map { Cell(y: y, x: $0) } } }
-    var goalCells: [Cell] { allCells.filter { self[$0].kind.isGoal } }
+    var goalCells: [Cell] { allCells.filter { self[$0].kind.isTarget } }
 
     /// Water spread from every spring. `wet` = channel tiles reached, `filled` = goals reached,
     /// `order` = distance (in tiles) from the spring, used to animate the water front.
@@ -109,11 +118,37 @@ struct Board: Equatable {
         var order: [Cell: Int] = [:]
         /// leak tiles the water reached: while any, the level is not won
         var leaking: Set<Cell> = []
+        /// cells carrying honey (drawn golden), cells where honey and water meet (spoiled)
+        var honey: Set<Cell> = []
+        var mixed: Set<Cell> = []
+        /// goals reached by the wrong liquid
+        var spoiled: Set<Cell> = []
     }
 
     func flow() -> Flow {
         var f = Flow()
-        var queue: [Cell] = allCells.filter { self[$0].kind == .spring }
+        let water = spread(from: allCells.filter { self[$0].kind == .spring })
+        let honey = spread(from: allCells.filter { self[$0].kind == .hive })
+        f.wet = water.wet.union(honey.wet)
+        f.honey = honey.wet
+        f.mixed = water.wet.intersection(honey.wet)
+        f.leaking = water.leaking.union(honey.leaking)
+        for (c, o) in water.order { f.order[c] = o }
+        for (c, o) in honey.order where f.order[c] == nil || o < f.order[c]! { f.order[c] = o }
+        // the right liquid in the right place; a goal reached by the wrong one (or both) is spoiled
+        for c in water.reached.union(honey.reached) {
+            let k = self[c].kind
+            let w = water.reached.contains(c), h = honey.reached.contains(c)
+            if k == .honeyPot ? (h && !w) : (w && !h) { f.filled.insert(c) } else { f.spoiled.insert(c) }
+        }
+        return f
+    }
+
+    private struct Spread { var wet: Set<Cell> = []; var reached: Set<Cell> = []; var order: [Cell: Int] = [:]; var leaking: Set<Cell> = [] }
+
+    private func spread(from sources: [Cell]) -> Spread {
+        var f = Spread()
+        var queue = sources
         for s in queue { f.wet.insert(s); f.order[s] = 0 }
         var i = 0
         while i < queue.count {
@@ -126,15 +161,20 @@ struct Board: Equatable {
                 let nt = self[n]
                 guard nt.openings().contains(d.opposite) else { continue }
                 f.order[n] = (f.order[c] ?? 0) + 1
-                if nt.kind.isGoal { f.filled.insert(n) }
+                if nt.kind.isGoal { f.reached.insert(n) }
+                else if nt.kind == .mill { f.reached.insert(n); f.wet.insert(n); queue.append(n) }   // turns and passes it on
                 else if nt.kind == .leak { f.wet.insert(n); f.leaking.insert(n) }   // drains, goes no further
+                else if nt.kind.isSource { continue }
                 else { f.wet.insert(n); queue.append(n) }
             }
         }
         return f
     }
 
-    var isSolved: Bool { let f = flow(); return Set(goalCells) == f.filled && f.leaking.isEmpty }
+    var isSolved: Bool {
+        let f = flow()
+        return Set(goalCells) == f.filled && f.leaking.isEmpty && f.mixed.isEmpty && f.spoiled.isEmpty
+    }
 
     /// A tap: breaks one ice layer, or turns the tile. Returns true if it turned.
     @discardableResult

@@ -24,15 +24,15 @@ struct BoardView: View {
 
     var body: some View {
         let b = session.board
-        // The whole island fits on screen (nothing wider than the screen); the plaza is ~74% of it.
+        // The tiles are the game: they take the full width (8 pt from the screen edges) or the full
+        // free height. The island art is then stretched so its plaza hugs the grid exactly (no empty
+        // stone around the tiles); its grass and rock spill under the bars and off the screen sides.
         let art = BoardArt.name(b.w, b.h)
-        let inner = BoardArt.inner(art), aspect = BoardArt.aspect(art)
-        let k = min(size.width, size.height * aspect)
-        let islandW = k, islandH = k / aspect
-        let plazaW = islandW * inner.width, plazaH = islandH * inner.height
-        let tile = floor(min(plazaW / CGFloat(b.w), plazaH / CGFloat(b.h)))
+        let inner = BoardArt.inner(art)
+        let tile = floor(min((size.width - 16) / CGFloat(b.w), (size.height - 8) / CGFloat(b.h)))
         let gridW = tile * CGFloat(b.w), gridH = tile * CGFloat(b.h)
-        // plaza centre relative to the island centre: move the island so the plaza sits in the middle
+        let pad = tile * 0.08
+        let islandW = (gridW + pad * 2) / inner.width, islandH = (gridH + pad * 2) / inner.height
         let plazaDX = (inner.midX - 0.5) * islandW
         let plazaDY = (inner.midY - 0.5) * islandH
 
@@ -42,8 +42,9 @@ struct BoardView: View {
                 EdgeFall(width: islandW * 0.2, gold: LevelKind.of(session.def.id) == .golden)
                     .offset(x: -plazaDX, y: -plazaDY + islandH * 0.40)
             }
-            Sprite(art).frame(width: islandW, height: islandH)
+            Sprite(art, stretch: true).frame(width: islandW, height: islandH)
                 .offset(x: -plazaDX, y: -plazaDY)
+                .allowsHitTesting(false)
             grid(tile: tile)
                 .frame(width: gridW, height: gridH)
         }
@@ -79,10 +80,12 @@ struct TileView: View {
         let delay = Double(session.flow.order[cell] ?? 0) * 0.05
         let spin = session.spins[cell.y * session.board.w + cell.x]
         let golden = LevelKind.of(session.def.id) == .golden
+        let honey = session.flow.honey.contains(cell)
+        let gold = golden || honey
 
         ZStack {
             switch t.kind {
-            case .spring, .pond, .garden, .rock: Sprite("floor_plain")
+            case .spring, .pond, .garden, .rock, .mill, .hive, .honeyPot: Sprite("floor_plain")
             default: EmptyView()
             }
             switch t.kind {
@@ -102,16 +105,25 @@ struct TileView: View {
             case .rock:
                 // a boulder on the bare plaza: nothing flows through it
                 Sprite("goal_rock").padding(6)
+            case .mill:
+                MillSprite(on: filled, size: size)
+            case .hive:
+                HiveSprite(rotation: t.rotation, size: size)
+            case .honeyPot:
+                Sprite("ov_pond_dry")
+                Sprite("ov_pond_honey").opacity(filled ? 1 : 0)
+                    .scaleEffect(filled ? 1 : 0.6)
+                    .animation(.easeOut(duration: 0.5).delay(delay), value: filled)
             default:
                 ZStack {
                     // one seamless paved floor: each tile is a whole Gemini floor square with its channel
                     Sprite("ch_dry_" + art(t.kind))
-                    Sprite((golden ? "ch_gold_" : "ch_wet_") + art(t.kind))
+                    Sprite((gold ? "ch_gold_" : "ch_wet_") + art(t.kind))
                         .opacity(wet ? 1 : 0)
                         .animation(.easeOut(duration: 0.18).delay(wet ? delay : 0), value: wet)
                     if wet {
                         // a soft glint runs along the wet path, cell after cell (no jumps)
-                        WaterGlint(name: (golden ? "ch_goldwater_" : "ch_water_") + art(t.kind),
+                        WaterGlint(name: (gold ? "ch_goldwater_" : "ch_water_") + art(t.kind),
                                    delay: delay * 2.4)
                     }
                 }
@@ -130,7 +142,7 @@ struct TileView: View {
                 }
                 .transition(.opacity)
             }
-            if session.flow.leaking.contains(cell) {
+            if session.flow.leaking.contains(cell) || session.flow.mixed.contains(cell) {
                 LeakDrip(size: size)
             }
             if t.fog {
@@ -143,7 +155,7 @@ struct TileView: View {
             if session.hint == cell {
                 HintMark(size: size)
             }
-            if t.kind.isGoal {
+            if t.kind.isTarget {
                 // goal filled: a ring and sparkles burst out of it
                 ZStack {
                     Sprite("fx_ring").scaleEffect(0.5 + burst * 1.6)
@@ -341,5 +353,42 @@ struct PawTap: View {
         .animation(.easeInOut(duration: 0.45).repeatForever(autoreverses: true), value: down)
         .onAppear { down = true }
         .allowsHitTesting(false)
+    }
+}
+
+/// Windmill on the board: Gemini body + blades; the blades turn while water runs through it.
+struct MillSprite: View {
+    let on: Bool
+    let size: CGFloat
+    @State private var angle: Double = 0
+    var body: some View {
+        ZStack {
+            Sprite("windmill_body").frame(width: size * 0.62, height: size * 0.84).offset(y: size * 0.04)
+            Sprite("windmill_blades").frame(width: size * 0.9, height: size * 0.9)
+                .rotationEffect(.degrees(angle))
+                .offset(y: -size * 0.16)
+        }
+        .onChange(of: on) { v in
+            // a few turns when the water arrives, then a slow idle spin (not an endless fast loop)
+            if v { withAnimation(.easeOut(duration: 2.4)) { angle += 720 } }
+        }
+        .onAppear { if on { angle = 0 } }
+    }
+}
+
+/// Beehive spring. Uses the Gemini hive tile when it is in the art set; until then a honey-filled
+/// dead-end channel (shows which way the honey leaves) with the honey drop on it.
+struct HiveSprite: View {
+    let rotation: Int
+    let size: CGFloat
+    var body: some View {
+        if Art.image("hive_source") != nil {
+            Sprite("hive_source").rotationEffect(.degrees(Double(rotation + 1) * 90))
+        } else {
+            ZStack {
+                Sprite("ch_gold_end").rotationEffect(.degrees(Double(rotation) * 90))
+                Sprite("goal_honey").frame(width: size * 0.34, height: size * 0.48)
+            }
+        }
     }
 }

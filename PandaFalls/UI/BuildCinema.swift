@@ -81,8 +81,8 @@ struct BuildCinema: View {
             let z = targetZoom(S)
             ZStack {
                 ZStack {
-                    Backdrop(shot.old)
-                    Backdrop(shot.new).opacity(reveal)
+                    IslandBackdrop(shot.old)
+                    IslandBackdrop(shot.new).opacity(reveal)
                 }
                 .scaleEffect(1 + (z - 1) * zoom, anchor: UnitPoint(x: focus.x / max(1, S.width), y: focus.y / max(1, S.height)))
                 // the magic happens on the changed spot, which zoom keeps under the same screen point
@@ -106,7 +106,7 @@ struct BuildCinema: View {
 
     private func imageFit(_ S: CGSize) -> (scale: CGFloat, size: CGSize) {
         let a = Art.image(shot.new)?.size ?? CGSize(width: 756, height: 1344)
-        let s = max(S.width / max(1, a.width), S.height / max(1, a.height))
+        let s = min(S.width / max(1, a.width), S.height / max(1, a.height))
         return (s, CGSize(width: a.width * s, height: a.height * s))
     }
 

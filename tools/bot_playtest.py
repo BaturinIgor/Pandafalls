@@ -5,7 +5,10 @@ Writes reports/bot_playtest.md (win rates, hard spikes, too-easy runs, economy).
 import json, random, statistics, os
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 L = json.load(open(os.path.join(ROOT, "PandaFalls/Resources/levels.json")))["levels"]
-B = {'s': {3, 1}, 'L': {3, 1}, 'g': set(), 'h': {3, 1}, 'c': {3, 2}, 't': {3, 1, 2}, 'x': {0, 1, 2, 3}, 'e': {3}, 'S': {3}, 'P': {0, 1, 2, 3}, 'G': {0, 1, 2, 3}, 'R': set()}
+B = {'s': {3, 1}, 'L': {3, 1}, 'g': set(), 'h': {3, 1}, 'c': {3, 2}, 't': {3, 1, 2}, 'x': {0, 1, 2, 3}, 'e': {3}, 'S': {3}, 'P': {0, 1, 2, 3}, 'G': {0, 1, 2, 3}, 'R': set(),
+     'M': {0, 1, 2, 3}, 'H': {3}, 'Q': {0, 1, 2, 3}}
+GOALS = 'PGQ'          # liquid stops here
+TARGETS = 'PGQM'       # must be reached (mill passes water on)
 D = [(-1, 0), (0, 1), (1, 0), (0, -1)]
 ops = lambda k, r: frozenset((d + r) % 4 for d in B[k])
 
@@ -17,29 +20,41 @@ def parse(rows):
             out.append([c[0], int(''.join(ch for ch in c[1:] if ch.isdigit()) or 0), '!' in c, c.count('*'), '?' in c])
     return out
 
-def flow(t, w, h):
-    """wet, filled, leaking — leaks drain (water goes no further)."""
-    q = [i for i, x in enumerate(t) if x[0] == 'S']; seen = set(q); wet = set(q); filled = set(); leak = set(); i = 0
+def spread(t, w, h, src):
+    q = list(src); seen = set(q); wet = set(q); reached = set(); leak = set(); i = 0
     while i < len(q):
         c = q[i]; i += 1
-        if t[c][0] in 'PG': continue
+        if t[c][0] in GOALS: continue
         for d in ops(t[c][0], t[c][1]):
             y, x = divmod(c, w); ny, nx = y + D[d][0], x + D[d][1]
             if not (0 <= ny < h and 0 <= nx < w): continue
             n = ny * w + nx
             if n in seen or (d + 2) % 4 not in ops(t[n][0], t[n][1]): continue
             seen.add(n)
-            if t[n][0] in 'PG': filled.add(n)
-            elif t[n][0] == 'L': wet.add(n); leak.add(n)
+            k = t[n][0]
+            if k in GOALS: reached.add(n)
+            elif k == 'M': reached.add(n); wet.add(n); q.append(n)
+            elif k == 'L': wet.add(n); leak.add(n)
+            elif k in 'SH': continue
             else: wet.add(n); q.append(n)
-    return wet, filled, leak
+    return wet, reached, leak
+
+def flow(t, w, h):
+    """wet, filled (right liquid only), bad (leaks, mixed cells, spoiled goals)."""
+    ww, wr, wl = spread(t, w, h, [i for i, x in enumerate(t) if x[0] == 'S'])
+    hw, hr, hl = spread(t, w, h, [i for i, x in enumerate(t) if x[0] == 'H'])
+    filled = set(); bad = set(wl | hl | (ww & hw))
+    for c in wr | hr:
+        good = (c in hr and c not in wr) if t[c][0] == 'Q' else (c in wr and c not in hr)
+        (filled if good else bad).add(c)
+    return ww | hw, filled, bad
 
 SKILL = {"novice": (0.45, 0.35), "average": (0.25, 0.2), "strong": (0.1, 0.08)}  # (decoy-turn chance, overshoot chance)
 
 def play(lv, skill, rng):
     w, h = lv['w'], lv['h']; t = parse(lv['tiles']); sol = [int(v) for r in lv['sol'] for v in r.split()]
     TURN = 'sctxeLgh'
-    goals = {i for i, x in enumerate(t) if x[0] in 'PG'}
+    goals = {i for i, x in enumerate(t) if x[0] in TARGETS}
     st = [['h' if x[0] == 'g' else x[0], sol[i] if (x[0] in TURN and not x[2]) else x[1], x[2], 0, False] for i, x in enumerate(t)]
     path = [i for i in flow(st, w, h)[0] if t[i][0] in TURN and not t[i][2]] + [i for i, x in enumerate(t) if x[0] == 'L' and not x[2]]
     decoys = [i for i, x in enumerate(t) if x[0] in TURN and not x[2] and i not in path]
@@ -108,7 +123,9 @@ def calibrate():
     """Sets each level's move budget so the average bot hits the target win rate."""
     path = os.path.join(ROOT, "PandaFalls/Resources/levels.json")
     data = json.load(open(path))
+    first = int(os.environ.get("FROM", "1"))
     for lv in data["levels"]:
+        if lv["id"] < first: continue
         rng = random.Random(lv["id"])
         want = target(lv["id"])
         lo, hi = lv["need"], lv["need"] * 3 + 10

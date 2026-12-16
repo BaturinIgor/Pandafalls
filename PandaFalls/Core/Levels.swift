@@ -49,7 +49,7 @@ struct LevelDef: Decodable, Equatable {
     var goals: [(TileKind, Int)] {
         let b = board
         var out: [(TileKind, Int)] = []
-        for k in [TileKind.pond, .garden] {
+        for k in [TileKind.pond, .garden, .honeyPot, .mill] {
             let n = b.allCells.filter { b[$0].kind == k }.count
             if n > 0 { out.append((k, n)) }
         }

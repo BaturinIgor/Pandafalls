@@ -22,7 +22,7 @@ struct HomeView: View {
         GeometryReader { g in
             let w = min(g.size.width, 520)
             ZStack {
-                Backdrop(player.islandImage)
+                IslandBackdrop(player.islandImage)
                     .id(player.islandImage)
                     .transition(.opacity)
                     .animation(.easeInOut(duration: 0.6), value: player.islandImage)
