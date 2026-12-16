@@ -15,7 +15,8 @@ final class LevelsTests: XCTestCase {
             XCTAssertFalse(b.isSolved, "level \(def.id) starts solved")
             XCTAssertFalse(def.goals.isEmpty, "level \(def.id) has no goal")
             var turns = 0
-            for c in b.allCells where b[c].turnable {
+            // Only the tiles on the water path need turning; decoys may stay as they are.
+            for c in def.pathCells(b) {
                 var guardN = 0
                 while !def.isRight(b, c) && guardN < 4 { b.turn(c); turns += 1; guardN += 1 }
             }
