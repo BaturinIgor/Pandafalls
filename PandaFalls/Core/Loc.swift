@@ -68,7 +68,7 @@ enum Loc {
         "store_off": ("Магазин сейчас недоступен", "The store is unavailable right now"),
         "store_pending": ("Покупка ждёт подтверждения", "The purchase is waiting for approval"),
         "starter": ("Набор новичка", "Starter pack"),
-        "starter_sub": ("Монеты, кристаллы и бустеры", "Coins, gems and boosters"),
+        "starter_sub": ("В 5 раз выгоднее", "5× the value"),
         "once_only": ("Можно купить только один раз", "Can be bought only once"),
         "popular": ("Популярно", "Popular"),
         "best": ("Выгоднее всего", "Best value"),

@@ -51,17 +51,17 @@ struct ShopPopup: View {
             ZStack {
                 Stretch("panel_plank", cap: 0.3)
                 HStack(spacing: 8) {
-                    Sprite("offer_bundle").frame(width: 76, height: 76)
+                    Sprite("offer_bundle").frame(width: 64, height: 70)
                     VStack(alignment: .leading, spacing: 2) {
                         GameText(L("starter"), size: 18)
                         GameText(L("starter_sub"), size: 12)
                     }
-                    .frame(width: width - 76 - 96 - 24, alignment: .leading)
+                    .frame(width: width - 64 - 84 - 30, alignment: .leading)
                     ZStack {
                         Stretch("btn_green", cap: 0.3)
                         GameText(store.price(.starter), size: 16)
                     }
-                    .frame(width: 90, height: 44)
+                    .frame(width: 84, height: 44)
                 }
             }
             .frame(width: width, height: 92)
@@ -90,8 +90,8 @@ struct ShopPopup: View {
                         Sprite(l == "best" ? "label_green" : "label_red")
                         GameText(L(l), size: 12).offset(y: -2)
                     }
-                    .frame(width: size + 6, height: 30)
-                    .offset(y: -14)
+                    .frame(width: size + 10, height: 32)
+                    .offset(y: -6)
                 }
             }
             .frame(width: size, height: size * 0.62 + 100)
