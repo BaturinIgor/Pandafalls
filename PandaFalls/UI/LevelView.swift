@@ -121,6 +121,7 @@ struct LevelView: View {
         .onChange(of: session.movesLeft) { m in
             if tutorial { session.tutorialHint() }
             if m < session.movesGranted { Player.shared.beginAttempt(level) }
+            if intro != nil { intro = nil }
         }
         .onChange(of: session.state) { s in
             if s == .won { won() }
@@ -518,7 +519,8 @@ struct WinPopup: View {
                     if movesLeft > 0 {
                         HStack(spacing: 6) {
                             CascadeSprite().frame(width: 34, height: 44)
-                            GameText(L("moves_to_coins", movesLeft, movesLeft * 2), size: 15)
+                            GameText(L("moves_to_coins", movesLeft, movesLeft * 2)
+                                     + (LevelKind.of(level).coinFactor > 1 ? "  ×\(LevelKind.of(level).coinFactor)" : ""), size: 15)
                         }
                         .opacity(appear ? 1 : 0)
                     }
