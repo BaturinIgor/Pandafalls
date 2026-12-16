@@ -76,6 +76,7 @@ struct LevelView: View {
                     Scrim().transition(.opacity)
                     WinPopup(level: level, movesLeft: session.ownMovesLeft, total: session.def.moves, need: session.def.need) { next() }
                         .transition(.opacity)
+                    ConfettiRain().allowsHitTesting(false).transition(.opacity)
                 }
                 if session.state == .lost {
                     Scrim().transition(.opacity)
@@ -758,5 +759,50 @@ struct CoinPop: View {
             .scaleEffect(go ? 1.15 : 0.5)
             .opacity(go ? 0 : 1)
             .onAppear { withAnimation(.easeOut(duration: 0.7)) { go = true } }
+    }
+}
+
+
+/// Win confetti: Gemini pieces (leaves, petals, drops, coins, gems, ribbons) fall, sway and spin.
+/// Code only moves and rotates the art. Bursts from the top for ~3.5 s, then stops.
+struct ConfettiRain: View {
+    private static let art = ["cf_leaf", "cf_green", "cf_spark", "cf_star", "cf_drop", "cf_petal", "cf_coin", "cf_gem", "cf_ribbon"]
+    private struct Piece { let art: String; let x: Double; let delay: Double; let speed: Double; let size: Double; let sway: Double; let spin: Double; let phase: Double }
+    private let pieces: [Piece] = (0..<46).map { i in
+        var g = SystemRandomNumberGenerator()
+        return Piece(art: ConfettiRain.art[i % ConfettiRain.art.count],
+                     x: Double.random(in: 0.02...0.98, using: &g),
+                     delay: Double.random(in: 0...1.6, using: &g),
+                     speed: Double.random(in: 0.28...0.45, using: &g),
+                     size: Double.random(in: 18...32, using: &g),
+                     sway: Double.random(in: 10...28, using: &g),
+                     spin: Double.random(in: -260...260, using: &g),
+                     phase: Double.random(in: 0...6.28, using: &g))
+    }
+    @State private var start = Date()
+
+    var body: some View {
+        GeometryReader { geo in
+            TimelineView(.animation) { tl in
+                let t = tl.date.timeIntervalSince(start)
+                ZStack {
+                    ForEach(0..<pieces.count, id: \.self) { i in
+                        let p = pieces[i]
+                        let lt = t - p.delay
+                        let y = -0.08 + lt * p.speed
+                        if lt > 0 && y < 1.08 {
+                            Sprite(p.art)
+                                .frame(width: p.size, height: p.size)
+                                .rotationEffect(.degrees(lt * p.spin))
+                                .position(x: p.x * geo.size.width + sin(lt * 2.4 + p.phase) * p.sway,
+                                          y: y * geo.size.height)
+                                .opacity(min(1, (1.08 - y) * 4))
+                        }
+                    }
+                }
+            }
+        }
+        .ignoresSafeArea()
+        .onAppear { start = Date() }
     }
 }

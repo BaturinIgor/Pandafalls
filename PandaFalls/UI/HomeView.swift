@@ -108,7 +108,7 @@ struct HomeView: View {
             return L("full")
         }()
         return HStack(spacing: 8) {
-            CurrencyPill(icon: Player.shared.unlimited ? "cur_lightning" : "cur_heart", value: livesText, width: pillW,
+            CurrencyPill(icon: Player.shared.unlimited ? "cur_heart_inf" : "cur_heart", value: livesText, width: pillW,
                          badge: Player.shared.unlimited ? nil : "\(lives)")
             CurrencyPill(icon: "cur_coin", value: fmt(player.save.coins), width: pillW)
                 .onTapGesture { Sound.shared.play(.tick); Router.shared.openShop("coins_pill") }
@@ -451,7 +451,7 @@ struct NotifyPopup: View {
             Stretch("panel_parchment", cap: 0.3)
             VStack(spacing: 12) {
                 GameText(L("notify_title"), size: 26, title: true)
-                Sprite("panda_wave").frame(width: 130, height: 130)
+                Sprite("panda_letter").frame(width: 120, height: 150)
                 Text(L("notify_text"))
                     .font(Theme.font(16)).foregroundColor(Theme.ink)
                     .multilineTextAlignment(.center)

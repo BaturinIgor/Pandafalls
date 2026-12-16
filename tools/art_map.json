@@ -403,6 +403,20 @@
     "label_timer",
     "label_strike"
    ]
+  },
+  "r4/confetti.png": {
+   "size": 128,
+   "names": [
+    "cf_leaf",
+    "cf_green",
+    "cf_spark",
+    "cf_star",
+    "cf_drop",
+    "cf_petal",
+    "cf_coin",
+    "cf_gem",
+    "cf_ribbon"
+   ]
   }
  },
  "singles": {
@@ -450,10 +464,6 @@
    "size": 900,
    "name": "logo"
   },
-  "ui/offer_bundle.png": {
-   "size": 640,
-   "name": "offer_bundle"
-  },
   "r4/gate_open.png": {
    "size": 256,
    "name": "ch_dry_gateup"
@@ -473,6 +483,18 @@
   "r4/board_island_wide.png": {
    "size": 1024,
    "name": "board_island"
+  },
+  "r4/offer_bundle_v2.png": {
+   "size": 640,
+   "name": "offer_bundle"
+  },
+  "r4/lives_infinite.png": {
+   "size": 256,
+   "name": "cur_heart_inf"
+  },
+  "r4/panda_letter.png": {
+   "size": 512,
+   "name": "panda_letter"
   }
  },
  "frames": {

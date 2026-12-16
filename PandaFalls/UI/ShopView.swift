@@ -120,7 +120,7 @@ struct StarterOffer: View {
                         content("cur_gems", fmtFull(item.gems))
                     }
                     HStack(spacing: 6) {
-                        Sprite("cur_lightning").frame(width: 34, height: 34)
+                        Sprite("cur_heart_inf").frame(width: 34, height: 34)
                         GameText(L("unlimited_1h"), size: 15, color: Theme.ink, outline: Theme.cream)
                     }
                     HStack(spacing: 14) {
