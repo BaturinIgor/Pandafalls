@@ -457,6 +457,22 @@
   "ui/offer_bundle.png": {
    "size": 640,
    "name": "offer_bundle"
+  },
+  "r4/gate_open.png": {
+   "size": 256,
+   "name": "ch_dry_gateup"
+  },
+  "r4/gate_open_wet.png": {
+   "size": 256,
+   "name": "ch_wet_gateup"
+  },
+  "r4/waterfall_edge_1.png": {
+   "size": 512,
+   "name": "fall_edge_0"
+  },
+  "r4/waterfall_edge_2.png": {
+   "size": 512,
+   "name": "fall_edge_1"
   }
  },
  "frames": {

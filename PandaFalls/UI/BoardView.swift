@@ -89,7 +89,7 @@ struct TileView: View {
             default:
                 ZStack {
                     Sprite("ch_dry_" + art(t.kind))
-                    Sprite((LevelKind.of(session.def.id) == .golden ? "ch_gold_" : "ch_wet_") + art(t.kind))
+                    Sprite((LevelKind.of(session.def.id) == .golden && t.kind != .gateOpen ? "ch_gold_" : "ch_wet_") + art(t.kind))
                         .opacity(wet ? 1 : 0)
                         .animation(.easeOut(duration: 0.18).delay(wet ? delay : 0), value: wet)
                 }
@@ -164,7 +164,8 @@ struct TileView: View {
 
     private func art(_ k: TileKind) -> String {
         switch k {
-        case .straight, .gateOpen: return "straight"
+        case .straight: return "straight"
+        case .gateOpen: return "gateup"
         case .gate: return "gate"
         case .leak: return "leak"
         case .corner: return "corner"
