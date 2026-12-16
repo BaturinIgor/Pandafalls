@@ -77,7 +77,8 @@ struct ShopPopup: View {
                 Stretch("panel_board", cap: 0.3)
                 VStack(spacing: 2) {
                     Sprite(item.art).frame(width: size * 0.72, height: size * 0.62)
-                    GameText(fmt(item.gems), size: 16)
+                    GameText(fmtFull(item.gems), size: 16)
+                    GameText(item.bonus > 0 ? "+\(item.bonus)%" : " ", size: 13)
                     ZStack {
                         Stretch(busy ? "btn_grey" : "btn_green", cap: 0.3)
                         GameText(store.price(item), size: 14)
@@ -94,7 +95,7 @@ struct ShopPopup: View {
                     .offset(y: -6)
                 }
             }
-            .frame(width: size, height: size * 0.62 + 100)
+            .frame(width: size, height: size * 0.62 + 116)
         }
         .buttonStyle(PressStyle())
     }
@@ -112,19 +113,15 @@ struct StarterOffer: View {
                 Stretch("panel_parchment", cap: 0.3)
                 VStack(spacing: 10) {
                     GameText(L("starter"), size: 26, title: true)
-                    ZStack(alignment: .topTrailing) {
-                        Sprite("offer_bundle").frame(width: 190, height: 170)
-                            .bob(4, period: 2.2)
-                        ZStack {
-                            Sprite("label_sun")
-                            GameText("×5", size: 20)
-                        }
-                        .frame(width: 70, height: 70)
-                        .offset(x: 30, y: -6)
-                    }
+                    Sprite("offer_bundle").frame(width: 190, height: 160)
+                        .bob(4, period: 2.2)
                     HStack(spacing: 14) {
-                        content("cur_coins", fmt(item.coins))
-                        content("cur_gems", fmt(item.gems))
+                        content("cur_coins", fmtFull(item.coins))
+                        content("cur_gems", fmtFull(item.gems))
+                    }
+                    HStack(spacing: 6) {
+                        Sprite("cur_lightning").frame(width: 34, height: 34)
+                        GameText(L("unlimited_1h"), size: 15, color: Theme.ink, outline: Theme.cream)
                     }
                     HStack(spacing: 14) {
                         content("bst_compass", "×2")
@@ -137,7 +134,7 @@ struct StarterOffer: View {
                 }
                 .padding(.vertical, 22)
             }
-            .frame(width: 320, height: 520)
+            .frame(width: 320, height: 540)
             Button(action: close) { Sprite("btn_close").frame(width: 48, height: 48) }
                 .buttonStyle(PressStyle())
                 .offset(x: 10, y: -10)
@@ -169,8 +166,8 @@ struct RewardPopup: View {
                     .scaleEffect(pop ? 1 : 0.4)
                     .animation(.spring(response: 0.45, dampingFraction: 0.55), value: pop)
                 HStack(spacing: 14) {
-                    if item.gems > 0 { row("cur_gem", "+" + fmt(item.gems)) }
-                    if item.coins > 0 { row("cur_coin", "+" + fmt(item.coins)) }
+                    if item.gems > 0 { row("cur_gem", "+" + fmtFull(item.gems)) }
+                    if item.coins > 0 { row("cur_coin", "+" + fmtFull(item.coins)) }
                 }
                 ArtButton(art: "btn_green", title: L("great"), width: 200, height: 60, action: close)
             }

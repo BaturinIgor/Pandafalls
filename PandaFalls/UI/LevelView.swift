@@ -13,7 +13,7 @@ struct LevelScreen: View {
     init(level: Int) {
         self.level = level
         let def = LevelStore.shared.level(level) ?? LevelDef.empty
-        _session = StateObject(wrappedValue: GameSession(def: def))
+        _session = StateObject(wrappedValue: GameSession(def: def, bonus: Player.shared.bonusMoves(level)))
     }
 
     /// Screenshot / test hook: show an existing session.
@@ -113,6 +113,10 @@ struct LevelView: View {
         }
         .onAppear {
             Track.levelStart(level, moves: session.def.moves, lives: player.save.lives)
+            if session.movesLeft > session.def.moves {
+                Track.log("safety_moves", ["level": level, "losses": player.save.lossCount])
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) { Router.shared.say(L("bonus_moves")) }
+            }
             Sound.shared.music("level")
             if tutorial { session.tutorialHint() }
             if !instantWin, let m = LevelStore.shared.introMechanic(level), !player.save.introsSeen.contains(m) {
@@ -278,7 +282,7 @@ struct LevelView: View {
         busy = true
         track("retry")
         Player.shared.endAttempt(won: false)
-        if Player.shared.save.lives > 0 {
+        if Player.shared.hasLives {
             Router.shared.restart(level)
         } else {
             Router.shared.go(.home)

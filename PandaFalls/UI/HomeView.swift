@@ -12,6 +12,7 @@ struct HomeView: View {
     @State private var buildPop = false
     @State private var showGift = false
     @State private var showSettings = false
+    @State private var showNotify = false
     @State private var sparkle = 0
     @ObservedObject private var ads = Ads.shared
 
@@ -52,13 +53,24 @@ struct HomeView: View {
                     Scrim().transition(.opacity)
                     SettingsPopup(close: { showSettings = false }).transition(.opacity)
                 }
+                if showNotify {
+                    Scrim().transition(.opacity)
+                    NotifyPopup(answer: { yes in
+                        showNotify = false
+                        Player.shared.update { $0.notifyAsked = true }
+                        Track.log("push_preprompt", ["yes": yes ? 1 : 0])
+                        if yes { Notify.request() }
+                    })
+                    .transition(.opacity)
+                }
             }
             .animation(.easeInOut(duration: 0.25), value: showGift)
             .animation(.easeInOut(duration: 0.25), value: showSettings)
+            .animation(.easeInOut(duration: 0.25), value: showNotify)
         }
         .onAppear {
-            // the starter pack opens by itself once, from level 5 (after the player knows the game)
-            if !player.save.starterBought, player.save.level >= 5, !UserDefaults.standard.bool(forKey: "starterAuto"),
+            // the starter pack opens by itself once: after the first boss (level 10) or when lives run out
+            if !player.save.starterBought, player.save.level > 10 || !Player.shared.hasLives, !UserDefaults.standard.bool(forKey: "starterAuto"),
                ProcessInfo.processInfo.environment["XCTestConfigurationFilePath"] == nil {
                 UserDefaults.standard.set(true, forKey: "starterAuto")
                 DispatchQueue.main.asyncAfter(deadline: .now() + 0.8) { Router.shared.openOffer() }
@@ -85,6 +97,9 @@ struct HomeView: View {
         let pillW = min(104, (width - 56 - 24) / 3)
         let lives = player.save.lives
         let livesText: String = {
+            if Player.shared.unlimited, let s = Optional(player.save.unlimitedUntil.timeIntervalSince(now)) {
+                let t = max(0, Int(s)); return "\(t / 60):" + String(format: "%02d", t % 60)
+            }
             if lives >= Player.maxLives { return L("full") }
             if let s = Player.shared.nextLifeIn(now: now) {
                 let t = Int(s)
@@ -93,7 +108,8 @@ struct HomeView: View {
             return L("full")
         }()
         return HStack(spacing: 8) {
-            CurrencyPill(icon: "cur_heart", value: livesText, width: pillW, badge: "\(lives)")
+            CurrencyPill(icon: Player.shared.unlimited ? "cur_lightning" : "cur_heart", value: livesText, width: pillW,
+                         badge: Player.shared.unlimited ? nil : "\(lives)")
             CurrencyPill(icon: "cur_coin", value: fmt(player.save.coins), width: pillW)
                 .onTapGesture { Sound.shared.play(.tick); Router.shared.openShop("coins_pill") }
             CurrencyPill(icon: "cur_gem", value: fmt(player.save.gems), width: pillW)
@@ -161,6 +177,9 @@ struct HomeView: View {
                 Sound.shared.play(.reveal, volume: 0.5)
                 sparkle += 1
                 withAnimation(.spring(response: 0.3, dampingFraction: 0.4)) { buildPop = true }
+                if !Player.shared.save.notifyAsked {
+                    DispatchQueue.main.asyncAfter(deadline: .now() + 1.6) { showNotify = true }
+                }
                 DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) {
                     withAnimation(.spring(response: 0.4, dampingFraction: 0.6)) { buildPop = false }
                 }
@@ -210,7 +229,7 @@ struct HomeView: View {
     // MARK: play
 
     private var playButton: some View {
-        let hasLives = player.save.lives > 0
+        let hasLives = Player.shared.hasLives
         return Group {
             if hasLives {
                 ArtButton(art: "btn_green", title: L("play"), subtitle: L("level_n", player.save.level),
@@ -218,14 +237,21 @@ struct HomeView: View {
                     Router.shared.go(.level(player.save.level))
                 }
             } else {
-                // 3 lives for video a day; after that the button stays (grey) and the timer is the way
-                ArtButton(art: "btn_orange", title: L("life_for_ad"), subtitle: L("ad_lives_left", player.adLivesLeft),
-                          icon: "cur_heart", width: 270, height: 88, enabled: ads.rewardedReady && player.adLivesLeft > 0) {
+                // out of lives: all lives for gems (the shop opens when short) or one for a video (3 a day)
+                HStack(spacing: 10) {
+                ArtButton(art: "btn_green", title: L("refill"), subtitle: L("refill_sub", Prices.refillLives),
+                          width: 160, height: 76) {
+                    if Player.shared.refillLives() { Sound.shared.play(.coin) }
+                    else { Router.shared.openShop("refill_lives") }
+                }
+                ArtButton(art: "btn_orange", title: L("video"), subtitle: L("ad_lives_left", player.adLivesLeft),
+                          width: 160, height: 76, enabled: ads.rewardedReady && player.adLivesLeft > 0) {
                     guard Player.shared.adLivesLeft > 0 else { return }
                     Ads.shared.showRewarded(placement: "life") { ok in
                         if ok { Player.shared.noteAdLife(); Player.shared.update { $0.lives = max($0.lives, 1) } }
                         else { Router.shared.say(L("ad_not_ready")) }
                     }
+                }
                 }
             }
         }
@@ -259,8 +285,8 @@ struct HomeView: View {
                             GameText(L(item.1), size: 12)
                         }
                         .frame(width: cell)
-                        .saturation(selected ? 1 : 0.2)
-                        .opacity(selected ? 1 : 0.8)
+                        .saturation(selected ? 1 : 0)
+                        .opacity(selected ? 1 : 0.6)
                     }
                     .buttonStyle(PressStyle())
                     .frame(maxWidth: .infinity)
@@ -414,5 +440,27 @@ struct SettingsPopup: View {
             .frame(width: 240)
         }
         .buttonStyle(PressStyle())
+    }
+}
+
+/// Our own question before the system one: reminders for full lives and the daily gift.
+struct NotifyPopup: View {
+    let answer: (Bool) -> Void
+    var body: some View {
+        ZStack {
+            Stretch("panel_parchment", cap: 0.3)
+            VStack(spacing: 12) {
+                GameText(L("notify_title"), size: 26, title: true)
+                Sprite("panda_wave").frame(width: 130, height: 130)
+                Text(L("notify_text"))
+                    .font(Theme.font(16)).foregroundColor(Theme.ink)
+                    .multilineTextAlignment(.center)
+                    .frame(width: 240).fixedSize(horizontal: false, vertical: true)
+                ArtButton(art: "btn_green", title: L("yes"), width: 220, height: 60) { answer(true) }
+                ArtButton(art: "btn_blue", title: L("not_now"), width: 220, height: 50) { answer(false) }
+            }
+            .padding(.vertical, 22)
+        }
+        .frame(width: 310, height: 440)
     }
 }

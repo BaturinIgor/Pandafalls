@@ -16,17 +16,20 @@ struct ShopItem: Identifiable {
     let boosters: [String: Int]
     let fallbackPrice: String   // shown until the App Store answers (screenshots, no network)
     var label: String? = nil    // "Популярно", "Выгодно"
+    var bonus: Int = 0          // % more gems per dollar than the smallest pack
+    var unlimitedHours: Double = 0
 
     static let prefix = "com.dawnwell.pandafalls."
     static let starter = ShopItem(id: prefix + "starter", art: "offer_bundle", gems: 150, coins: 1500,
-                                  boosters: ["compass": 2, "turn": 2, "hammer": 2], fallbackPrice: "$1.99")
+                                  boosters: ["compass": 2, "turn": 2, "hammer": 2], fallbackPrice: "$1.99",
+                                  unlimitedHours: 1)
     static let gemPacks: [ShopItem] = [
-        ShopItem(id: prefix + "gems80", art: "gems_1", gems: 80, coins: 0, boosters: [:], fallbackPrice: "$0.99"),
-        ShopItem(id: prefix + "gems450", art: "gems_2", gems: 450, coins: 0, boosters: [:], fallbackPrice: "$4.99", label: "popular"),
-        ShopItem(id: prefix + "gems1000", art: "gems_3", gems: 1000, coins: 0, boosters: [:], fallbackPrice: "$9.99"),
-        ShopItem(id: prefix + "gems2200", art: "gems_4", gems: 2200, coins: 0, boosters: [:], fallbackPrice: "$19.99"),
-        ShopItem(id: prefix + "gems5000", art: "gems_5", gems: 5000, coins: 0, boosters: [:], fallbackPrice: "$39.99", label: "best"),
-        ShopItem(id: prefix + "gems12000", art: "gems_6", gems: 12000, coins: 0, boosters: [:], fallbackPrice: "$99.99"),
+        ShopItem(id: prefix + "gems100", art: "gems_1", gems: 100, coins: 0, boosters: [:], fallbackPrice: "$0.99"),
+        ShopItem(id: prefix + "gems550", art: "gems_2", gems: 550, coins: 0, boosters: [:], fallbackPrice: "$4.99", label: "popular", bonus: 10),
+        ShopItem(id: prefix + "gems1200", art: "gems_3", gems: 1200, coins: 0, boosters: [:], fallbackPrice: "$9.99", bonus: 20),
+        ShopItem(id: prefix + "gems2600", art: "gems_4", gems: 2600, coins: 0, boosters: [:], fallbackPrice: "$19.99", bonus: 30),
+        ShopItem(id: prefix + "gems5600", art: "gems_5", gems: 5600, coins: 0, boosters: [:], fallbackPrice: "$39.99", bonus: 40),
+        ShopItem(id: prefix + "gems15000", art: "gems_6", gems: 15000, coins: 0, boosters: [:], fallbackPrice: "$99.99", label: "best", bonus: 50),
     ]
     static var all: [ShopItem] { [starter] + gemPacks }
     static func find(_ id: String) -> ShopItem? { all.first { $0.id == id } }
@@ -95,6 +98,7 @@ final class Store: ObservableObject {
             s.gems += item.gems
             s.coins += item.coins
             for (k, v) in item.boosters { s.boosters[k, default: 0] += v }
+            if item.unlimitedHours > 0 { s.unlimitedUntil = max(s.unlimitedUntil, Date()).addingTimeInterval(item.unlimitedHours * 3600) }
             if item.id == ShopItem.starter.id { s.starterBought = true }
             s.paidCount += 1
         }

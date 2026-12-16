@@ -11,7 +11,7 @@ struct PlayerSave: Codable, Equatable {
     var level = 1
     var stars = 0
     var coins = 200
-    var gems = 20
+    var gems = 100
     var lives = 5
     var livesStamp: Date = .distantPast
     var island = 1
@@ -33,6 +33,12 @@ struct PlayerSave: Codable, Equatable {
     var starterBought = false
     var paidCount = 0
     var grantedTx: [String] = []
+    /// Safety net: losses in a row on the same level (+3 moves from the 2nd, a free compass at the 3rd).
+    var lossLevel = 0
+    var lossCount = 0
+    /// Unlimited lives until this moment (starter pack, gem refill).
+    var unlimitedUntil: Date = .distantPast
+    var notifyAsked = false
 
     init() {}
     // Tolerant decoding: fields added later keep their defaults on old saves.
@@ -61,6 +67,10 @@ struct PlayerSave: Codable, Equatable {
         starterBought = (try? c.decode(Bool.self, forKey: .starterBought)) ?? z.starterBought
         paidCount = (try? c.decode(Int.self, forKey: .paidCount)) ?? z.paidCount
         grantedTx = (try? c.decode([String].self, forKey: .grantedTx)) ?? z.grantedTx
+        lossLevel = (try? c.decode(Int.self, forKey: .lossLevel)) ?? z.lossLevel
+        lossCount = (try? c.decode(Int.self, forKey: .lossCount)) ?? z.lossCount
+        unlimitedUntil = (try? c.decode(Date.self, forKey: .unlimitedUntil)) ?? z.unlimitedUntil
+        notifyAsked = (try? c.decode(Bool.self, forKey: .notifyAsked)) ?? z.notifyAsked
     }
 }
 
@@ -83,7 +93,10 @@ enum DailyGift {
 enum Prices {
     static let booster: [String: Int] = ["compass": 150, "turn": 200, "hammer": 300]
     /// +5 moves on the lose popup: 20, 40, 60... gems within one level attempt.
-    static func plus5(_ bought: Int) -> Int { 20 * (bought + 1) }
+    static func plus5(_ bought: Int) -> Int { [90, 150, 250][min(bought, 2)] + max(0, bought - 2) * 100 }
+    /// Out of lives: all 5 back for gems, or unlimited lives for a while.
+    static let refillLives = 60
+    static let unlimited1h = 90
     static let buildGems = 3        // every island step
     static let islandGems = 30      // finishing an island
 }
@@ -160,8 +173,33 @@ final class Player: ObservableObject {
     /// Ends the attempt: a loss takes exactly one life, a win takes none. Safe to call twice.
     func endAttempt(won: Bool) {
         guard save.attempt != 0 else { return }
-        update { $0.attempt = 0 }
+        let lvl = save.attempt
+        update { s in
+            s.attempt = 0
+            if won { s.lossLevel = 0; s.lossCount = 0 }
+            else if s.lossLevel == lvl { s.lossCount += 1 }
+            else { s.lossLevel = lvl; s.lossCount = 1 }
+            // third loss in a row: a free compass to point at the next pipe
+            if !won && s.lossCount == 3 { s.boosters["compass", default: 0] += 1 }
+        }
         if !won { loseLife() }
+    }
+
+    /// +3 free moves from the 2nd loss in a row on this level.
+    func bonusMoves(_ level: Int) -> Int { save.lossLevel == level && save.lossCount >= 2 ? 3 : 0 }
+
+    var unlimited: Bool { save.unlimitedUntil > Date() }
+    var hasLives: Bool { unlimited || save.lives > 0 }
+
+    func refillLives() -> Bool {
+        guard spendGems(Prices.refillLives) else { return false }
+        update { $0.lives = Self.maxLives; $0.livesStamp = .distantPast }
+        Track.spend("gems", Prices.refillLives, on: "refill_lives")
+        return true
+    }
+
+    func addUnlimited(hours: Double) {
+        update { s in s.unlimitedUntil = max(s.unlimitedUntil, Date()).addingTimeInterval(hours * 3600) }
     }
 
     /// On launch: an attempt left open by a killed app is a loss.
@@ -178,6 +216,7 @@ final class Player: ObservableObject {
     }
 
     func loseLife(now: Date = Date()) {
+        guard !unlimited else { return }
         update { s in
             if s.lives >= Self.maxLives { s.livesStamp = now }
             s.lives = max(0, s.lives - 1)

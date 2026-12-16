@@ -23,7 +23,7 @@ final class GameSession: ObservableObject {
     /// Bumped whenever a goal fills, for the burst animation.
     @Published private(set) var lastFilled: Cell?
 
-    init(def: LevelDef) {
+    init(def: LevelDef, bonus: Int = 0) {
         self.def = def
         let b = def.board
         var bb = b
@@ -31,8 +31,8 @@ final class GameSession: ObservableObject {
         bb.liftFog(near: f0.wet)
         board = bb
         flow = f0
-        movesLeft = def.moves
-        movesGranted = def.moves
+        movesLeft = def.moves + bonus
+        movesGranted = def.moves + bonus
         spins = b.tiles.map { $0.rotation }
     }
 

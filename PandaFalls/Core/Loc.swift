@@ -22,7 +22,7 @@ enum Loc {
         "lose_title": ("Ходы кончились", "Out of moves"),
         "lose_text": ("Вода почти дошла! Ещё 5 ходов?", "The water is almost there! 5 more moves?"),
         "plus5": ("+5 ходов", "+5 moves"),
-        "give_up": ("Сдаться", "Give up"),
+        "give_up": ("Выйти", "Leave"),
         "retry": ("Ещё раз", "Try again"),
         "minus_life": ("−1 жизнь", "−1 life"),
         "mech_ice_title": ("Лёд!", "Ice!"),
@@ -73,6 +73,18 @@ enum Loc {
         "popular": ("Популярно", "Popular"),
         "best": ("Выгоднее всего", "Best value"),
         "thanks": ("Спасибо!", "Thank you!"),
+        "unlimited_1h": ("1 час бесконечных жизней", "1 hour of unlimited lives"),
+        "refill": ("Жизни", "Lives"),
+        "refill_sub": ("все за %d кристаллов", "all for %d gems"),
+        "video": ("Видео", "Video"),
+        "bonus_moves": ("Подарок: +3 хода на этот уровень", "Gift: +3 moves for this level"),
+        "free_compass": ("Подарок: компас покажет трубу", "Gift: the compass shows a pipe"),
+        "notify_title": ("Напомнить?", "Remind you?"),
+        "notify_text": ("Панда скажет, когда жизни восстановятся и подарок будет ждать", "The panda will tell you when lives are full and a gift is waiting"),
+        "yes": ("Да", "Yes"),
+        "not_now": ("Не сейчас", "Not now"),
+        "push_lives": ("Жизни восстановились! Вода ждёт", "Lives are full! The water is waiting"),
+        "push_gift": ("Сегодняшний подарок ждёт тебя", "Today's gift is waiting for you"),
         "great": ("Отлично", "Great"),
         "lose_text_far": ("Не хватило ходов. Попробуй другой путь!", "Out of moves. Try another path!"),
         "quit_title": ("Выйти?", "Leave?"),
@@ -110,6 +122,13 @@ func L(_ key: String) -> String {
 
 func L(_ key: String, _ args: CVarArg...) -> String {
     String(format: L(key), arguments: args)
+}
+
+/// Full number with thin groups: 12 000 (shop amounts are never shortened).
+func fmtFull(_ n: Int) -> String {
+    var s = String(n), out = ""
+    while s.count > 3 { out = " " + String(s.suffix(3)) + out; s.removeLast(3) }
+    return s + out
 }
 
 /// One number style everywhere: 1 250, 12.3K, 1.2M.

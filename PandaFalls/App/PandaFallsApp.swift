@@ -34,7 +34,7 @@ struct PandaFallsApp: App {
                 }
         }
         .onChange(of: phase) { p in
-            if p == .background { Cloud.shared.flush() }
+            if p == .background { Cloud.shared.flush(); Notify.schedule() }
         }
     }
 }
