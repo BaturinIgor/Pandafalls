@@ -109,6 +109,7 @@ final class Router: ObservableObject {
 
 struct RootView: View {
     @StateObject private var router = Router.shared
+    @State private var intro = !Player.shared.save.introSeen
 
     var body: some View {
         ZStack {
@@ -124,6 +125,17 @@ struct RootView: View {
                 LevelScreen(level: n)
                     .id("\(n)-\(router.attempt)")
                     .transition(.opacity)
+            }
+            if intro {
+                IntroView(done: {
+                    let first = Player.shared.save.level == 1
+                    withAnimation(.easeInOut(duration: 0.5)) {
+                        intro = false
+                        if first { router.go(.level(1)) }
+                    }
+                })
+                .transition(.opacity)
+                .zIndex(5)
             }
             if router.lives && !router.shop {
                 Scrim().transition(.opacity)

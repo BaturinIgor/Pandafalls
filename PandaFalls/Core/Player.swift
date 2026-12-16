@@ -39,6 +39,7 @@ struct PlayerSave: Codable, Equatable {
     /// Unlimited lives until this moment (starter pack, gem refill).
     var unlimitedUntil: Date = .distantPast
     var notifyAsked = false
+    var introSeen = false
     /// Best stars per finished level ("12": 3). Replays pay only the stars above the best.
     var best: [String: Int] = [:]
 
@@ -73,6 +74,8 @@ struct PlayerSave: Codable, Equatable {
         lossCount = (try? c.decode(Int.self, forKey: .lossCount)) ?? z.lossCount
         unlimitedUntil = (try? c.decode(Date.self, forKey: .unlimitedUntil)) ?? z.unlimitedUntil
         notifyAsked = (try? c.decode(Bool.self, forKey: .notifyAsked)) ?? z.notifyAsked
+        // players who already passed level 1 never see the intro
+        introSeen = (try? c.decode(Bool.self, forKey: .introSeen)) ?? (((try? c.decode(Int.self, forKey: .level)) ?? 1) > 1)
         best = (try? c.decode([String: Int].self, forKey: .best)) ?? [:]
         // saves from before the map: finished levels count as 2 stars (no free star farming)
         if best.isEmpty && level > 1 { for l in 1..<level { best[String(l)] = 2 } }

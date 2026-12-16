@@ -554,6 +554,9 @@
   "bg/bg_world_4.png": "bg_world_4",
   "bg/bg_world_5.png": "bg_world_5",
   "ui/bg_menu.png": "bg_menu",
-  "islands/*.png": "{stem}"
+  "islands/*.png": "{stem}",
+  "story/story_1.png": "story_1",
+  "story/story_2.png": "story_2",
+  "story/story_3.png": "story_3"
  }
 }

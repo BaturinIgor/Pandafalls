@@ -44,6 +44,7 @@ final class ScreenshotTests: XCTestCase {
         list.append(("map", AnyView(MapView())))
         list.append(("gallery", AnyView(ZStack { HomeView(); Scrim(); IslandGallery(close: {}) })))
         list.append(("reward", AnyView(ZStack { HomeView(); Scrim(); RewardPopup(item: ShopItem.gemPacks[1], close: {}) })))
+        list.append(("intro", AnyView(IntroView(done: {}))))
         return list
     }
 
