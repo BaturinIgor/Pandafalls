@@ -23,6 +23,11 @@ struct PlayerSave: Codable, Equatable {
     var giftDay: String = ""
     var giftStreak: Int = 0
     var tutorialDone = false
+    /// a level with moves made and no result yet: if the app dies, the life is lost on next launch
+    var attempt = 0
+    var giftShown: String = ""
+    var adLivesDay: String = ""
+    var adLives = 0
 
     init() {}
     // Tolerant decoding: fields added later keep their defaults on old saves.
@@ -43,6 +48,10 @@ struct PlayerSave: Codable, Equatable {
         giftDay = (try? c.decode(String.self, forKey: .giftDay)) ?? z.giftDay
         giftStreak = (try? c.decode(Int.self, forKey: .giftStreak)) ?? z.giftStreak
         tutorialDone = (try? c.decode(Bool.self, forKey: .tutorialDone)) ?? z.tutorialDone
+        attempt = (try? c.decode(Int.self, forKey: .attempt)) ?? z.attempt
+        giftShown = (try? c.decode(String.self, forKey: .giftShown)) ?? z.giftShown
+        adLivesDay = (try? c.decode(String.self, forKey: .adLivesDay)) ?? z.adLivesDay
+        adLives = (try? c.decode(Int.self, forKey: .adLives)) ?? z.adLives
     }
 }
 
@@ -130,6 +139,32 @@ final class Player: ObservableObject {
     func nextLifeIn(now: Date = Date()) -> TimeInterval? {
         guard save.lives < Self.maxLives else { return nil }
         return max(0, Self.lifeSeconds - now.timeIntervalSince(save.livesStamp))
+    }
+
+    /// First move of a level: from now on leaving or dying costs a life (once).
+    func beginAttempt(_ level: Int) {
+        guard save.attempt != level else { return }
+        update { $0.attempt = level }
+    }
+
+    /// Ends the attempt: a loss takes exactly one life, a win takes none. Safe to call twice.
+    func endAttempt(won: Bool) {
+        guard save.attempt != 0 else { return }
+        update { $0.attempt = 0 }
+        if !won { loseLife() }
+    }
+
+    /// On launch: an attempt left open by a killed app is a loss.
+    func settleOpenAttempt() { endAttempt(won: false) }
+
+    static let adLivesPerDay = 3
+    var adLivesLeft: Int { save.adLivesDay == DailyGift.dayKey() ? max(0, Self.adLivesPerDay - save.adLives) : Self.adLivesPerDay }
+    func noteAdLife() {
+        let today = DailyGift.dayKey()
+        update { s in
+            if s.adLivesDay != today { s.adLivesDay = today; s.adLives = 0 }
+            s.adLives += 1
+        }
     }
 
     func loseLife(now: Date = Date()) {

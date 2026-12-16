@@ -33,6 +33,8 @@ struct LevelView: View {
     @ObservedObject private var player = Player.shared
     @ObservedObject private var ads = Ads.shared
     @State private var paidOut = false
+    /// set once a leave/retry/buy action runs, so a double tap during the fade can't run it twice
+    @State private var busy = false
     @State private var boostersUsed = 0
     /// The win popup waits until the water has reached the goals and the panda cheered.
     @State private var showWin = false
@@ -73,15 +75,17 @@ struct LevelView: View {
                 }
                 if session.state == .lost {
                     Scrim().transition(.opacity)
-                    LosePopup(session: session, gems: player.save.gems, adReady: ads.rewardedReady,
+                    LosePopup(session: session, gems: player.save.gems, adReady: ads.rewardedReady && session.canContinueForAd,
                               buy: buyMoves, watchAd: movesForAd, retry: retry, giveUp: giveUp)
                         .transition(.opacity)
                 }
                 if showQuit {
                     Scrim().transition(.opacity)
                     QuitPopup(stay: { showQuit = false }, leave: {
+                        guard !busy else { return }
+                        busy = true
                         track("quit")
-                        Player.shared.loseLife()
+                        Player.shared.endAttempt(won: false)
                         Router.shared.go(.home)
                     })
                     .transition(.opacity)
@@ -104,8 +108,9 @@ struct LevelView: View {
             if tutorial { session.tutorialHint() }
             if instantWin && session.state == .won { showWin = true }
         }
-        .onChange(of: session.movesLeft) { _ in
+        .onChange(of: session.movesLeft) { m in
             if tutorial { session.tutorialHint() }
+            if m < session.movesGranted { Player.shared.beginAttempt(level) }
         }
         .onChange(of: session.state) { s in
             if s == .won { won() }
@@ -153,11 +158,11 @@ struct LevelView: View {
             booster("hammer", art: "bst_hammer") { session.hammer() }
         }
         .frame(width: width, height: 108)
-        .opacity(tutorial && level == 1 ? 0.0 : 1)
     }
 
     private func booster(_ id: String, art: String, use: @escaping () -> Bool) -> some View {
-        BoosterButton(art: art, count: player.save.boosters[id] ?? 0, enabled: session.state == .playing) {
+        BoosterButton(art: art, count: player.save.boosters[id] ?? 0,
+                      enabled: session.state == .playing && !(tutorial && level == 1)) {
             guard (Player.shared.save.boosters[id] ?? 0) > 0 else {
                 Sound.shared.play(.tick)
                 shop = id
@@ -180,6 +185,7 @@ struct LevelView: View {
         if !paidOut {
             paidOut = true
             let coins = Player.winCoins(movesLeft: session.movesLeft)
+            Player.shared.endAttempt(won: true)
             Player.shared.win(level: level, movesLeft: session.movesLeft)
             if level <= 2 { Player.shared.update { $0.tutorialDone = true } }
             Track.earn("coins", coins, from: "level_win")
@@ -187,15 +193,15 @@ struct LevelView: View {
             Cloud.shared.push()
         }
         track("win")
-        Haptic.win()
-        Sound.shared.play(.win)
-        guard !instantWin else { showWin = true; return }
-        // let the water front reach the last goal, the goals burst and the panda cheer
-        let delay = Double(session.flow.order.values.max() ?? 0) * 0.05 + 1.0
-        DispatchQueue.main.asyncAfter(deadline: .now() + delay) { showWin = true }
+        guard !instantWin else { Sound.shared.play(.win); showWin = true; return }
+        // the fanfare when the water reaches the last goal (dead-end branches don't count), then the popup
+        let arrive = Double(session.board.goalCells.compactMap { session.flow.order[$0] }.max() ?? 0) * 0.05 + 0.35
+        DispatchQueue.main.asyncAfter(deadline: .now() + arrive) { Haptic.win(); Sound.shared.play(.win) }
+        DispatchQueue.main.asyncAfter(deadline: .now() + arrive + 0.9) { showWin = true }
     }
 
     private func buyMoves() {
+        guard session.state == .lost, !busy else { return }
         let price = Prices.plus5(session.extraMovesBought)
         guard Player.shared.spendGems(price) else { Router.shared.say(L("need_gems")); return }
         Track.spend("gems", price, on: "plus5_moves")
@@ -204,6 +210,7 @@ struct LevelView: View {
     }
 
     private func movesForAd() {
+        guard session.state == .lost, session.canContinueForAd, !busy else { return }
         Ads.shared.showRewarded(placement: "moves") { ok in
             if ok { withAnimation(.easeInOut(duration: 0.25)) { session.buyMoves(3, paid: false) } }
             else { Router.shared.say(L("ad_not_ready")) }
@@ -211,8 +218,10 @@ struct LevelView: View {
     }
 
     private func retry() {
+        guard !busy else { return }
+        busy = true
         track("retry")
-        Player.shared.loseLife()
+        Player.shared.endAttempt(won: false)
         if Player.shared.save.lives > 0 {
             Router.shared.restart(level)
         } else {
@@ -221,8 +230,10 @@ struct LevelView: View {
     }
 
     private func giveUp() {
+        guard !busy else { return }
+        busy = true
         track("give_up")
-        Player.shared.loseLife()
+        Player.shared.endAttempt(won: false)
         Router.shared.go(.home)
     }
 
@@ -267,11 +278,13 @@ struct GoalBar: View {
 
     var body: some View {
         let goals = Array(session.goalsLeft.prefix(3))
+        // one goal: the big centre socket; two: left and right, so the bar stays balanced
+        let order = goals.count == 2 ? [1, 2] : [0, 1, 2]
         let w = height * 2.79
         ZStack {
             Sprite("goal_bar")
             ForEach(Array(goals.enumerated()), id: \.offset) { i, g in
-                let sock = Self.sockets[i]
+                let sock = Self.sockets[order[i]]
                 let d = height * sock.d
                 let done = g.1 == 0
                 ZStack {
@@ -280,7 +293,7 @@ struct GoalBar: View {
                     if done {
                         Sprite("ic_check").frame(width: d * 0.5, height: d * 0.5)
                             .offset(x: d * 0.36, y: d * 0.32)
-                            .transition(.scale.combined(with: .opacity))
+                            .transition(.opacity)
                     } else {
                         ZStack {
                             Sprite("count_badge")
@@ -428,7 +441,7 @@ struct WinPopup: View {
                     if movesLeft > 0 {
                         HStack(spacing: 6) {
                             CascadeSprite().frame(width: 34, height: 44)
-                            GameText(L("moves_to_coins", movesLeft), size: 15)
+                            GameText(L("moves_to_coins", movesLeft, movesLeft * 2), size: 15)
                         }
                         .opacity(appear ? 1 : 0)
                     }
@@ -468,7 +481,8 @@ struct LosePopup: View {
     var body: some View {
         let price = Prices.plus5(session.extraMovesBought)
         let left = session.goalsLeft.filter { $0.1 > 0 }
-        let partly = left.count < session.goalsLeft.count || session.flow.wet.count > 3
+        // "almost there" only when water really reached a goal; otherwise suggest another path
+        let partly = !session.flow.filled.isEmpty
         VStack(spacing: 0) {
             ZStack {
                 Stretch("lose_ribbon", cap: 0.3).frame(width: 320, height: 92)
@@ -503,8 +517,8 @@ struct LosePopup: View {
                     ArtButton(art: "btn_orange", title: L("moves_for_ad"), icon: "ic_play",
                               width: 250, height: 58, enabled: adReady, action: watchAd)
                     HStack(spacing: 10) {
-                        ArtButton(art: "btn_blue", title: L("retry"), width: 130, height: 50, action: retry)
-                        ArtButton(art: "btn_red", title: L("give_up"), width: 130, height: 50, action: giveUp)
+                        ArtButton(art: "btn_blue", title: L("retry"), subtitle: L("minus_life"), width: 130, height: 58, action: retry)
+                        ArtButton(art: "btn_red", title: L("give_up"), subtitle: L("minus_life"), width: 130, height: 58, action: giveUp)
                     }
                 }
                 .padding(.top, 34)

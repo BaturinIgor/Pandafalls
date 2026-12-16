@@ -46,7 +46,7 @@ final class GameSession: ObservableObject {
         board.turn(c)
         spins[c.y * board.w + c.x] += 1
         movesLeft -= 1
-        if hint == c { hint = nil }
+        if hint == c && def.isRight(board, c) { hint = nil }
         flow = board.flow()
         if let new = flow.filled.subtracting(before).first { lastFilled = new }
         if board.isSolved {
@@ -101,8 +101,12 @@ final class GameSession: ObservableObject {
         hint = wrong.min { (flow.order[$0] ?? 99, $0.y, $0.x) < (flow.order[$1] ?? 99, $1.y, $1.x) }
     }
 
+    private(set) var adContinues = 0
+    var canContinueForAd: Bool { adContinues < 1 }
+
     func buyMoves(_ n: Int = 5, paid: Bool = true) {
         guard state == .lost else { return }
+        if !paid { adContinues += 1 }
         movesLeft += n
         movesGranted += n
         if paid { extraMovesBought += 1 }

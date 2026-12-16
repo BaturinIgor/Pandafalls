@@ -59,7 +59,11 @@ struct HomeView: View {
         .onAppear {
             Sound.shared.music("home")
             // the gift opens by itself once a day, after the first two (tutorial) levels
-            if Player.shared.giftAvailable && Player.shared.save.level > 2 && !Services.isTesting {
+            let today = DailyGift.dayKey()
+            if Player.shared.giftAvailable && Player.shared.save.level > 2 && !Services.isTesting
+                && Player.shared.save.giftShown != today
+                && (Player.shared.nextStepCost.map { Player.shared.save.stars < $0 } ?? true) {
+                Player.shared.update { $0.giftShown = today }
                 DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) { showGift = true }
             }
         }
@@ -97,12 +101,11 @@ struct HomeView: View {
     private func sideButtons(width: CGFloat) -> some View {
         HStack(alignment: .top) {
             VStack(spacing: 14) {
-                RoundButton(icon: "cur_gift", caption: L("daily"), size: 58, dot: player.giftAvailable) {
+                RoundButton(icon: "cur_gift", caption: L("daily"), size: 58, dot: player.giftAvailable && player.save.level > 2) {
                     Sound.shared.play(.tick); showGift = true
                 }
-                .pulse(0.05, active: player.giftAvailable)
+                .pulse(0.05, active: player.giftAvailable && player.save.level > 2)
                 .id("gift\(player.giftAvailable)")
-                RoundButton(icon: "cur_trophy", caption: L("rating"), size: 58, enabled: false) { Router.shared.soon("rating") }
             }
             Spacer(minLength: 0)
             VStack(spacing: 14) {
@@ -173,7 +176,7 @@ struct HomeView: View {
                     HStack(spacing: 4) {
                         if let c = cost {
                             Sprite("cur_star").frame(width: 26, height: 26)
-                            GameText("\(player.save.stars)/\(c)", size: 17)
+                            GameText(player.save.stars >= c ? L("build") + " \(c)" : "\(player.save.stars)/\(c)", size: 17)
                         } else {
                             GameText(player.save.island < Island.count ? L("next_island") : L("island_done"), size: 15)
                         }
@@ -208,10 +211,12 @@ struct HomeView: View {
                     Router.shared.go(.level(player.save.level))
                 }
             } else {
-                ArtButton(art: "btn_orange", title: L("life_for_ad"), icon: "cur_heart",
-                          width: 270, height: 88, enabled: ads.rewardedReady) {
+                // 3 lives for video a day; after that the button stays (grey) and the timer is the way
+                ArtButton(art: "btn_orange", title: L("life_for_ad"), subtitle: L("ad_lives_left", player.adLivesLeft),
+                          icon: "cur_heart", width: 270, height: 88, enabled: ads.rewardedReady && player.adLivesLeft > 0) {
+                    guard Player.shared.adLivesLeft > 0 else { return }
                     Ads.shared.showRewarded(placement: "life") { ok in
-                        if ok { Player.shared.update { $0.lives = max($0.lives, 1) } }
+                        if ok { Player.shared.noteAdLife(); Player.shared.update { $0.lives = max($0.lives, 1) } }
                         else { Router.shared.say(L("ad_not_ready")) }
                     }
                 }

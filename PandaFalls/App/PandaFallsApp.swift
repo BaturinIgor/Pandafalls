@@ -24,6 +24,7 @@ struct PandaFallsApp: App {
                 .preferredColorScheme(.light)
                 .statusBarHidden(false)
                 .task {
+                    Player.shared.settleOpenAttempt()
                     Track.setUser("island", "\(Player.shared.save.island)")
                     Track.log("app_open", ["level": Player.shared.save.level])
                     try? await Task.sleep(nanoseconds: 800_000_000)
