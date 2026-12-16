@@ -516,6 +516,14 @@
   "r5/panda_leaf_slide.png": {
    "size": 512,
    "name": "panda_slide"
+  },
+  "tutorial/paw_point.png": {
+   "size": 512,
+   "name": "paw_point"
+  },
+  "tutorial/paw_tap.png": {
+   "size": 512,
+   "name": "paw_tap"
   }
  },
  "frames": {

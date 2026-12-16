@@ -6,7 +6,7 @@ Resources/Art/ch_{dry,wet,gold}_<kind>.png and floor_plain.png.
   rows/columns are almost fully non-magenta, inset a few px, resized to SIZE;
 - gold: the water pixels (where wet differs from dry) are re-hued to liquid gold;
 - floor_plain: the paving above the channel of the straight tile, mirrored down.
-Usage: python3 tools/tiles2.py /mnt/project-files/red-panda
+Usage: python3 tools/tiles2.py /mnt/project-files/red-panda  (run AFTER cut_art.py: it overwrites the old ch_* sprites)
 """
 import sys, os
 import numpy as np

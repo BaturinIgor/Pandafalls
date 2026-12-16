@@ -241,9 +241,7 @@ struct HintMark: View {
     var body: some View {
         ZStack {
             Sprite("ov_hint_frame").pulse(0.08)
-            Sprite("hand_tap").frame(width: size * 0.7, height: size * 0.7)
-                .offset(x: size * 0.3, y: size * 0.35)
-                .bob(5, period: 0.5)
+            PawTap(size: size)
         }
         .allowsHitTesting(false)
     }
@@ -318,5 +316,23 @@ struct WaterGlint: View {
             .opacity(on ? 0.55 : 0)
             .animation(.easeInOut(duration: 1.3).repeatForever(autoreverses: true).delay(delay), value: on)
             .onAppear { on = true }
+    }
+}
+
+/// The panda's paw taps the tile: Gemini "point" and "tap" frames cross-faded with a small press.
+struct PawTap: View {
+    let size: CGFloat
+    @State private var down = false
+    var body: some View {
+        ZStack {
+            Sprite("paw_point").opacity(down ? 0 : 1)
+            Sprite("paw_tap").opacity(down ? 1 : 0)
+        }
+        .frame(width: size * 0.95, height: size * 0.95)
+        // the pad of the pointing toe sits on the middle of the tile
+        .offset(x: size * 0.06, y: (down ? -0.36 : -0.44) * size)
+        .animation(.easeInOut(duration: 0.45).repeatForever(autoreverses: true), value: down)
+        .onAppear { down = true }
+        .allowsHitTesting(false)
     }
 }
