@@ -94,6 +94,10 @@ def make_level(idx, rng):
     saw = (idx - 1) % 10
     sizes = [(4, 5), (5, 6), (5, 7), (6, 7), (6, 8), (6, 8)]
     w, h = sizes[tier]
+    if idx > 40:
+        # after 40 the board shape changes every level so it never feels like the same grid
+        w, h = [(6, 8), (5, 8), (6, 7), (7, 8), (6, 6), (5, 7), (7, 7), (6, 8), (5, 6), (7, 8)][idx % 10]
+        if idx % 10 == 0: w, h = 7, 8
     if idx <= 2:
         w, h = 3, 4
     elif idx <= 5:
@@ -153,7 +157,7 @@ def make_level(idx, rng):
         for y in range(h):
             for x in range(w):
                 if grid[y][x] is None:
-                    if idx > 15 and rng.random() < 0.06 and rocks < 2:
+                    if idx > 15 and rng.random() < (0.06 if idx <= 40 else 0.1) and rocks < (2 if idx <= 40 else 4):
                         grid[y][x] = 'R'; rocks += 1
                     else:
                         grid[y][x] = rng.choice('ssccctte') if idx > 3 else rng.choice('sscc')
