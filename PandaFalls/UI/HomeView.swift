@@ -97,8 +97,11 @@ struct HomeView: View {
             }
         }
         .onReceive(Timer.publish(every: 1, on: .main, in: .common).autoconnect()) { d in
+            // redraw only while a countdown is on screen (lives refilling); otherwise stay idle
+            let pl = Player.shared
+            guard pl.save.lives < Player.maxLives || pl.save.unlimitedUntil > d else { return }
             now = d
-            Player.shared.refillLives(now: d)
+            pl.refillLives(now: d)
         }
     }
 
@@ -181,7 +184,7 @@ struct HomeView: View {
             }
             if Player.shared.build() {
                 Track.build(island: player.save.island, step: player.save.islandStep, stars: cost ?? 0)
-                Cloud.shared.push()
+                Cloud.shared.push(force: true)
                 Haptic.win()
                 Sound.shared.play(.sparkle)
                 Sound.shared.play(.reveal, volume: 0.5)
@@ -426,12 +429,18 @@ struct SettingsPopup: View {
                     ArtButton(art: "btn_blue", title: L("privacy"), width: 230, height: 54) {
                         Ads.shared.showPrivacyOptions()
                     }
-                    GameText("Panda Falls " + (Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? ""),
+                    ArtButton(art: "btn_green", title: L("contact_us"), width: 230, height: 54) {
+                        UIApplication.shared.open(Support.mailURL)
+                    }
+                    Button { UIApplication.shared.open(Support.privacyURL) } label: {
+                        GameText(L("privacy_policy"), size: 14, color: Theme.ink, outline: Theme.cream).underline()
+                    }
+                    GameText("Panda Falls " + Support.version + " · ID " + Support.shortId,
                              size: 12, color: Theme.ink, outline: Theme.cream)
                 }
                 .padding(.vertical, 24)
             }
-            .frame(width: 310, height: 380)
+            .frame(width: 310, height: 480)
             Button(action: close) { Sprite("btn_close").frame(width: 48, height: 48) }
                 .buttonStyle(PressStyle())
                 .offset(x: 10, y: -10)
@@ -485,7 +494,8 @@ struct IslandGallery: View {
     var body: some View {
         GeometryReader { g in
             let w = min(g.size.width - Theme.margin * 2, 420)
-            let h = min(g.size.height * 0.72, w * 1344 / 756)
+            // title (~40) + arrows (52) + gaps leave room above the home bar on every phone
+            let h = min(g.size.height - 170, w * 1344 / 756)
             let picW = h * 756 / 1344
             VStack(spacing: 12) {
                 GameText(L("island_n", shown), size: 26, title: true)
@@ -534,5 +544,21 @@ struct IslandGallery: View {
                 .saturation(ok ? 1 : 0).opacity(ok ? 1 : 0.5)
         }
         .buttonStyle(PressStyle())
+    }
+}
+
+/// Support links: our own mail form text with the player id, version and device; the privacy page.
+enum Support {
+    static let mail = "dawnwell.app+pandafalls@gmail.com"
+    static let privacyURL = URL(string: "https://baturinigor.github.io/pandafalls/privacy.html")!
+    static var version: String { Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "" }
+    static var playerId: String { Cloud.shared.uid ?? "-" }
+    static var shortId: String { String(playerId.prefix(8)) }
+    static var mailURL: URL {
+        var c = URLComponents()
+        c.scheme = "mailto"; c.path = mail
+        let body = "\n\n—\nPlayer ID: \(playerId)\nVersion: \(version)\nDevice: \(UIDevice.current.model) iOS \(UIDevice.current.systemVersion)\nLevel: \(Player.shared.save.level)"
+        c.queryItems = [URLQueryItem(name: "subject", value: "Panda Falls"), URLQueryItem(name: "body", value: body)]
+        return c.url ?? URL(string: "mailto:" + mail)!
     }
 }

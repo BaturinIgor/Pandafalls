@@ -6,6 +6,9 @@
 
 import Foundation
 import StoreKit
+#if canImport(FirebaseAnalytics)
+import FirebaseAnalytics
+#endif
 import SwiftUI
 
 struct ShopItem: Identifiable {
@@ -99,8 +102,15 @@ final class Store: ObservableObject {
     private func handle(_ r: VerificationResult<StoreKit.Transaction>) async -> Bool {
         guard case .verified(let t) = r else { return false }
         var granted = false
-        if t.revocationDate == nil, let item = ShopItem.find(t.productID) {
-            granted = grant(item, tx: String(t.id), price: t.price)
+        if let item = ShopItem.find(t.productID) {
+            if t.revocationDate == nil {
+                granted = grant(item, tx: String(t.id), price: t.price)
+                #if canImport(FirebaseAnalytics)
+                // Google's own purchase record (value, currency, product) for GA4 revenue
+                if granted && Services.firebaseOn { Analytics.logTransaction(t) }
+                #endif
+            }
+            else { revoke(item, tx: String(t.id)) }
         }
         await t.finish()
         return granted
@@ -127,8 +137,23 @@ final class Store: ObservableObject {
         Track.log("iap_purchase", ["item": short(item.id), "value": value, "currency": currency,
                                    "paid_count": pl.save.paidCount, "level": pl.save.level])
         Track.setUser("payer", "yes")
-        Cloud.shared.push()
+        Cloud.shared.push(force: true)   // paid gems must reach the cloud at once
         return true
+    }
+
+    /// Refunded purchase: take back what it gave (never below zero), once per transaction.
+    private func revoke(_ item: ShopItem, tx: String) {
+        let pl = Player.shared
+        let key = "r" + tx
+        guard pl.save.grantedTx.contains(tx), !pl.save.grantedTx.contains(key) else { return }
+        pl.update { s in
+            s.grantedTx.append(key)
+            s.gems = max(0, s.gems - item.gems)
+            s.coins = max(0, s.coins - item.coins)
+            for (k, v) in item.boosters { s.boosters[k] = max(0, s.boosters[k, default: 0] - v) }
+        }
+        Track.log("iap_refund", ["item": short(item.id)])
+        Cloud.shared.push(force: true)
     }
 
     private func short(_ id: String) -> String { id.replacingOccurrences(of: ShopItem.prefix, with: "") }

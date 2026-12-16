@@ -26,6 +26,9 @@ struct PlayerSave: Codable, Equatable {
     /// a level with moves made and no result yet: if the app dies, the life is lost on next launch
     var attempt = 0
     var giftShown: String = ""
+    /// free boosters for a video: at most `Player.adBoostersPerDay` a day
+    var adBoostDay: String = ""
+    var adBoostCount: Int = 0
     var adLivesDay: String = ""
     var adLives = 0
     var introsSeen: [String] = []
@@ -44,6 +47,9 @@ struct PlayerSave: Codable, Equatable {
     var expStart: Date = .distantPast
     var expShells = 0
     var expClaimed = 0
+    var expRun = 0
+    /// bumped on every change: the cloud copy is taken only when it is newer than this phone's
+    var rev = 0
     var fountain = false
     /// Best stars per finished level ("12": 3). Replays pay only the stars above the best.
     var best: [String: Int] = [:]
@@ -69,6 +75,8 @@ struct PlayerSave: Codable, Equatable {
         tutorialDone = (try? c.decode(Bool.self, forKey: .tutorialDone)) ?? z.tutorialDone
         attempt = (try? c.decode(Int.self, forKey: .attempt)) ?? z.attempt
         giftShown = (try? c.decode(String.self, forKey: .giftShown)) ?? z.giftShown
+        adBoostDay = (try? c.decode(String.self, forKey: .adBoostDay)) ?? z.adBoostDay
+        adBoostCount = (try? c.decode(Int.self, forKey: .adBoostCount)) ?? z.adBoostCount
         adLivesDay = (try? c.decode(String.self, forKey: .adLivesDay)) ?? z.adLivesDay
         adLives = (try? c.decode(Int.self, forKey: .adLives)) ?? z.adLives
         introsSeen = (try? c.decode([String].self, forKey: .introsSeen)) ?? z.introsSeen
@@ -83,6 +91,8 @@ struct PlayerSave: Codable, Equatable {
         expStart = (try? c.decode(Date.self, forKey: .expStart)) ?? z.expStart
         expShells = (try? c.decode(Int.self, forKey: .expShells)) ?? z.expShells
         expClaimed = (try? c.decode(Int.self, forKey: .expClaimed)) ?? z.expClaimed
+        expRun = (try? c.decode(Int.self, forKey: .expRun)) ?? z.expRun
+        rev = (try? c.decode(Int.self, forKey: .rev)) ?? z.rev
         fountain = (try? c.decode(Bool.self, forKey: .fountain)) ?? z.fountain
         introSeen = (try? c.decode(Bool.self, forKey: .introSeen)) ?? (((try? c.decode(Int.self, forKey: .level)) ?? 1) > 1)
         best = (try? c.decode([String: Int].self, forKey: .best)) ?? [:]
@@ -114,6 +124,8 @@ enum Prices {
     static func plus5(_ bought: Int) -> Int { [50, 90, 150][min(bought, 2)] + max(0, bought - 2) * 60 }
     /// Out of lives: all 5 back for gems, or unlimited lives for a while.
     static let refillLives = 60
+    /// 12 gems per missing life (60 for all five)
+    static func refill(missing: Int) -> Int { 12 * max(1, missing) }
     static let unlimited1h = 90
     static let buildGems = 3        // every island step
     static let islandGems = 30      // finishing an island
@@ -135,6 +147,20 @@ enum Island {
 final class Player: ObservableObject {
     static let shared = Player()
     static let maxLives = 5
+    static let adBoostersPerDay = 5
+
+    var adBoostersLeft: Int {
+        save.adBoostDay == DailyGift.dayKey() ? max(0, Self.adBoostersPerDay - save.adBoostCount) : Self.adBoostersPerDay
+    }
+
+    func grantAdBooster(_ id: String) {
+        let today = DailyGift.dayKey()
+        update { s in
+            if s.adBoostDay != today { s.adBoostDay = today; s.adBoostCount = 0 }
+            s.adBoostCount += 1
+            s.boosters[id, default: 0] += 1
+        }
+    }
     static let lifeSeconds: TimeInterval = 30 * 60
 
     @Published private(set) var save: PlayerSave
@@ -156,6 +182,7 @@ final class Player: ObservableObject {
         var s = save
         f(&s)
         guard s != save else { return }
+        s.rev = save.rev + 1
         save = s
         if let d = try? JSONEncoder().encode(s) { defaults.set(d, forKey: key) }
     }
@@ -212,9 +239,10 @@ final class Player: ObservableObject {
     /// Out of lives: all 5 back for gems. Never charges when lives are already full.
     func buyFullLives() -> Bool {
         guard save.lives < Self.maxLives, !unlimited else { return false }
-        guard spendGems(Prices.refillLives) else { return false }
+        let price = Prices.refill(missing: Self.maxLives - save.lives)
+        guard spendGems(price) else { return false }
         update { $0.lives = Self.maxLives; $0.livesStamp = .distantPast }
-        Track.spend("gems", Prices.refillLives, on: "refill_lives")
+        Track.spend("gems", price, on: "refill_lives")
         return true
     }
 

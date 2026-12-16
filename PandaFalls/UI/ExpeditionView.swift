@@ -11,6 +11,7 @@ struct ExpeditionView: View {
     @State private var sel: Int? = nil
     @State private var now = Date()
     @State private var popped = false
+    @State private var lastClaim = Date.distantPast
     private let timer = Timer.publish(every: 30, on: .main, in: .common).autoconnect()
 
     private static let boosterArt = ["compass": "bst_compass", "turn": "bst_free_turn", "hammer": "bst_hammer"]
@@ -30,9 +31,9 @@ struct ExpeditionView: View {
                     card(shown, width: w, open: reached || shown < s.expClaimed, small: small)
                     bar(width: w, s: s, next: next)
                     medals(width: w, s: s, shown: shown)
-                    if !small {
+                    if true {
                         Text(L("exp_how"))
-                            .font(Theme.font(14)).foregroundColor(Theme.cream)
+                            .font(Theme.font(small ? 12 : 14)).foregroundColor(Theme.cream)
                             .multilineTextAlignment(.center)
                             .frame(width: w - 20)
                             .shadow(color: .black.opacity(0.6), radius: 2)
@@ -46,7 +47,7 @@ struct ExpeditionView: View {
                 .frame(maxWidth: .infinity)
             }
         }
-        .onReceive(timer) { now = $0 }
+        .onReceive(timer) { now = $0; Player.shared.startExpeditionIfNeeded(now: $0) }
         .onAppear { Track.log("event_open", ["event": "expedition_1", "shells": player.save.expShells]) }
     }
 
@@ -76,8 +77,8 @@ struct ExpeditionView: View {
         .frame(width: width)
     }
 
-    private func left(_ s: PlayerSave) -> String {
-        let sec = max(0, Int(Expedition.end(s).timeIntervalSince(now)))
+    private func left(_ s: PlayerSave, to: Date? = nil) -> String {
+        let sec = max(0, Int((to ?? Expedition.end(s)).timeIntervalSince(now)))
         let d = sec / 86_400, h = sec % 86_400 / 3600, m = sec % 3600 / 60
         return d > 0 ? L("exp_days", d, h) : L("exp_hours", h, m)
     }
@@ -134,7 +135,7 @@ struct ExpeditionView: View {
                     .frame(width: max(30, (bw - 8) * p))
                     .padding(.leading, 4)
                     .animation(.easeOut(duration: 0.6), value: p)
-                GameText("\(min(s.expShells, goal)) / \(goal)", size: 16)
+                GameText("\(s.expShells) / \(goal)", size: 16)
                     .frame(width: bw)
             }
             .frame(width: bw, height: 36)
@@ -190,9 +191,17 @@ struct ExpeditionView: View {
                     if s.expClaimed == Expedition.goals.count - 1 { Sprite("prize_fountain").frame(width: 40, height: 40) }
                 }
                 ArtButton(art: "btn_gold", title: L("exp_claim"), width: min(260, width), height: 76) {
-                    if player.claimChapter() != nil {
+                    // one tap = one chapter: a fast double tap must not open the next one unseen
+                    guard Date().timeIntervalSince(lastClaim) > 1 else { return }
+                    lastClaim = Date()
+                    if let r = player.claimChapter() {
                         Haptic.win(); Sound.shared.play(.win)
                         sel = max(0, player.save.expClaimed - 1)
+                        var parts: [String] = []
+                        if r.coins > 0 { parts.append(L("got_coins", r.coins)) }
+                        if r.gems > 0 { parts.append(L("got_gems", r.gems)) }
+                        if let b = r.booster { parts.append(L(b == "compass" ? "hint" : b)) }
+                        Router.shared.say("+ " + parts.joined(separator: ", "))
                     }
                 }
                 .pulse(0.05)
@@ -200,13 +209,13 @@ struct ExpeditionView: View {
         } else if s.expClaimed >= Expedition.goals.count {
             GameText(L("exp_done"), size: 22, title: true)
         } else if !Expedition.active(s) {
-            GameText(L("exp_over"), size: 18)
+            GameText(L("exp_next", left(s, to: Expedition.nextStart(s))), size: 18)
                 .frame(width: width)
                 .multilineTextAlignment(.center)
         } else {
             ArtButton(art: "btn_green", title: L("play"), subtitle: L("level_n", s.level),
                       width: min(260, width), height: 76) {
-                Router.shared.go(.level(s.level))
+                Router.shared.play(s.level, from: "expedition")
             }
         }
     }
@@ -226,6 +235,7 @@ struct ExpeditionCard: View {
     var body: some View {
         let s = player.save
         let open = s.level >= Expedition.unlockLevel
+        let running = Expedition.active(s)
         Button {
             Sound.shared.play(.tick)
             if !open { Router.shared.say(L("exp_locked", Expedition.unlockLevel)); return }
@@ -249,7 +259,7 @@ struct ExpeditionCard: View {
                     Sprite("badge_dot").frame(width: 22, height: 22).offset(x: 30, y: -76)
                 }
             }
-            .saturation(open ? 1 : 0.25).opacity(open ? 1 : 0.85)
+            .saturation(open && running ? 1 : 0.25).opacity(open ? 1 : 0.85)
         }
         .buttonStyle(PressStyle())
         .pulse(0.05, active: Expedition.claimable(s))

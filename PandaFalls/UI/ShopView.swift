@@ -14,7 +14,8 @@ struct ShopPopup: View {
 
     var body: some View {
         GeometryReader { g in
-            let w = min(g.size.width - Theme.margin * 2, 380)
+            // the close button sticks out 10 pt: keep it inside the 16 pt screen margin too
+            let w = min(g.size.width - Theme.margin * 2 - 20, 380)
             let cell = floor((w - 40 - 16) / 3)
             ZStack(alignment: .topTrailing) {
                 ZStack {
@@ -214,14 +215,15 @@ struct LivesPopup: View {
             ZStack {
                 Stretch("panel_parchment", cap: 0.3)
                 VStack(spacing: 10) {
-                    GameText(L("lives_out_title"), size: 26, title: true)
+                    GameText(player.save.lives > 0 ? L("lives_n", player.save.lives, Player.maxLives) : L("lives_out_title"),
+                             size: 26, title: true)
                     Sprite("panda_sleep").frame(width: 130, height: 110)
                     if let s = player.nextLifeIn(now: now) {
                         let t = Int(s)
                         GameText(L("next_life", "\(t / 60):" + String(format: "%02d", t % 60)), size: 16,
                                  color: Theme.ink, outline: Theme.cream)
                     }
-                    ArtButton(art: "btn_green", title: L("refill"), subtitle: L("refill_sub", Prices.refillLives),
+                    ArtButton(art: "btn_green", title: L("refill"), subtitle: L("refill_sub", Prices.refill(missing: Player.maxLives - player.save.lives)),
                               icon: "cur_heart", width: 270, height: 70) {
                         if player.buyFullLives() { Sound.shared.play(.coin); close() }
                         else { Router.shared.openShop("refill_lives") }
@@ -237,7 +239,7 @@ struct LivesPopup: View {
                               enabled: ads.rewardedReady && player.adLivesLeft > 0,
                               whyDisabled: player.adLivesLeft > 0 ? L("ad_not_ready") : L("ad_lives_done")) {
                         Ads.shared.showRewarded(placement: "life") { ok in
-                            if ok { Player.shared.noteAdLife(); Player.shared.update { $0.lives = max($0.lives, 1) }; close() }
+                            if ok { Player.shared.noteAdLife(); Player.shared.update { $0.lives = min(Player.maxLives, $0.lives + 1) }; close() }
                             else { Router.shared.say(L("ad_not_ready")) }
                         }
                     }

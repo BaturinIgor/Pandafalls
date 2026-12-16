@@ -5,6 +5,7 @@
 //
 
 import Foundation
+import UIKit
 #if canImport(FirebaseAuth)
 import FirebaseAuth
 #endif
@@ -16,10 +17,23 @@ final class Cloud {
     static let shared = Cloud()
     private var lastWrite = Date.distantPast
     private var pending = false
+    /// no write before the cloud copy was read once: a fresh reinstall must not overwrite real progress
+    private var pulled = false
+
+    /// anonymous Firebase id: the key of the cloud save, shown in Settings for support
+    var uid: String? {
+        #if canImport(FirebaseAuth)
+        guard Services.firebaseOn else { return nil }
+        return Auth.auth().currentUser?.uid
+        #else
+        return nil
+        #endif
+    }
 
     func push(force: Bool = false) {
         #if canImport(FirebaseAuth) && canImport(FirebaseFirestore)
         guard Services.firebaseOn else { return }
+        guard pulled else { pending = true; return }
         guard force || Date().timeIntervalSince(lastWrite) > 60 else { pending = true; return }
         lastWrite = Date()
         pending = false
@@ -32,7 +46,11 @@ final class Cloud {
             // the whole save, so a reinstall (same anonymous account, kept in the keychain) gets it back
             "save": (try? JSONEncoder().encode(s)).flatMap { String(data: $0, encoding: .utf8) } ?? "",
         ]
+        // a write started on the way to the background gets time to finish
+        var bg = UIBackgroundTaskIdentifier.invalid
+        bg = UIApplication.shared.beginBackgroundTask { UIApplication.shared.endBackgroundTask(bg) }
         Task {
+            defer { UIApplication.shared.endBackgroundTask(bg) }
             do {
                 let uid: String
                 if let u = Auth.auth().currentUser { uid = u.uid } else { uid = try await Auth.auth().signInAnonymously().user.uid }
@@ -44,19 +62,25 @@ final class Cloud {
         #endif
     }
 
-    /// On launch: if this phone's save is fresher than nothing (a reinstall) and the cloud holds more
-    /// progress, take the cloud save. Never overwrites a save that has more progress than the cloud.
+    /// On launch and on return to the app: take the cloud save only when it is newer than this phone's
+    /// (higher revision), e.g. after a reinstall. Purchases granted on either side are kept.
     func pull() {
         #if canImport(FirebaseAuth) && canImport(FirebaseFirestore)
-        guard Services.firebaseOn, let uid = Auth.auth().currentUser?.uid else { return }
+        guard Services.firebaseOn else { return }
         Task { @MainActor in
             do {
+                let uid: String
+                if let u = Auth.auth().currentUser { uid = u.uid } else { uid = try await Auth.auth().signInAnonymously().user.uid }
                 let doc = try await Firestore.firestore().collection("players").document(uid).getDocument()
+                defer { pulled = true; if pending { push(force: true) } }
                 guard let str = doc.data()?["save"] as? String, let d = str.data(using: .utf8),
                       let cloud = try? JSONDecoder().decode(PlayerSave.self, from: d) else { return }
                 let local = Player.shared.save
-                if (cloud.level, cloud.stars) > (local.level, local.stars) {
-                    Player.shared.replace(cloud)
+                if Self.cloudWins(cloud: cloud, local: local) {
+                    var merged = cloud
+                    merged.grantedTx = Array(Set(cloud.grantedTx).union(local.grantedTx))
+                    merged.introSeen = true
+                    Player.shared.replace(merged)
                     Track.log("cloud_restore", ["level": cloud.level])
                 }
             } catch {
@@ -64,6 +88,12 @@ final class Cloud {
             }
         }
         #endif
+    }
+
+    /// Newer revision wins; an old cloud copy without revisions wins only over a brand-new local save.
+    static func cloudWins(cloud: PlayerSave, local: PlayerSave) -> Bool {
+        if cloud.rev > 0 || local.rev > 0 { return cloud.rev > local.rev && cloud.level >= local.level }
+        return local.level <= 1 && local.stars == 0 && cloud.level > 1
     }
 
     /// On going to background: flush a write that was held back.

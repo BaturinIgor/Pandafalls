@@ -59,8 +59,10 @@ struct MapView: View {
 
     private func header(width: CGFloat, first: Int) -> some View {
         HStack {
+            // home is a house, page arrows are arrows: they never look alike
             Button { Sound.shared.play(.tick); Router.shared.go(.home) } label: {
-                Sprite("btn_back").frame(width: 52, height: 52)
+                ZStack { Sprite("btn_round_brown"); Sprite("ic_home").padding(9) }
+                    .frame(width: 52, height: 52)
             }
             .buttonStyle(PressStyle())
             Spacer(minLength: 0)
@@ -99,7 +101,7 @@ struct MapView: View {
             VStack(spacing: -6) {
                 ZStack {
                     Sprite(art)
-                    if n <= cur { GameText("\(n)", size: 22) }
+                    GameText("\(n)", size: n > cur ? 18 : 22).opacity(n > cur ? 0.8 : 1).offset(y: n > cur ? -4 : 0)
                 }
                 .frame(width: n == cur ? 78 : 64, height: n == cur ? 78 : 64)
                 .saturation(n > cur ? 0 : 1)

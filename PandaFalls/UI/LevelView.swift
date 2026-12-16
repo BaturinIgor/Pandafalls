@@ -190,6 +190,8 @@ struct LevelView: View {
                 Sound.shared.play(.tick)
                 if session.movesLeft < session.movesGranted && session.state == .playing {
                     showQuit = true
+                } else if session.state == .lost {
+                    giveUp()          // left before the lose popup: still a lost attempt (costs the life)
                 } else {
                     Router.shared.go(.home)
                 }
@@ -218,15 +220,17 @@ struct LevelView: View {
 
     private func bottomBar(width: CGFloat) -> some View {
         // a wooden plank shelf: the panda stands on it, the boosters and restart sit on it
-        ZStack(alignment: .bottom) {
+        // everything fits the width: on SE the panda and the buttons shrink a little
+        let k = min(1, (width - 12) / 372)
+        return ZStack(alignment: .bottom) {
             Stretch("panel_plank", cap: 0.25).frame(width: width, height: 58)
-            HStack(alignment: .bottom, spacing: 8) {
+            HStack(alignment: .bottom, spacing: 8 * k) {
                 PandaIdle(state: session.state)
-                    .frame(width: 92, height: 92)
-                    .offset(y: -26)
+                    .frame(width: 92 * k, height: 92 * k)
+                    .offset(y: -26 * k)
                 Button(action: restartTapped) {
-                    ZStack { Sprite("btn_round_gold"); Sprite("ic_restart").padding(11) }
-                        .frame(width: 50, height: 50)
+                    ZStack { Sprite("btn_round_gold"); Sprite("ic_restart").padding(11 * k) }
+                        .frame(width: 50 * k, height: 50 * k)
                 }
                 .buttonStyle(PressStyle())
                 .padding(.bottom, 4)
@@ -243,7 +247,8 @@ struct LevelView: View {
 
     private func booster(_ id: String, art: String, use: @escaping () -> Bool) -> some View {
         BoosterButton(art: art, count: player.save.boosters[id] ?? 0,
-                      enabled: session.state == .playing && !(tutorial && level == 1)) {
+                      enabled: session.state == .playing && !(tutorial && level == 1),
+                      size: 66 * min(1, (UIScreen.main.bounds.width - 32 - 12) / 372)) {
             guard (Player.shared.save.boosters[id] ?? 0) > 0 else {
                 Sound.shared.play(.tick)
                 shop = id
@@ -516,6 +521,7 @@ struct BoosterButton: View {
     let art: String
     let count: Int
     var enabled = true
+    var size: CGFloat = 66
     let action: () -> Void
 
     var body: some View {
@@ -529,9 +535,9 @@ struct BoosterButton: View {
                     GameText("\(count)", size: 13)
                 }
                 .frame(width: 26, height: 26)
-                .offset(x: 22, y: 22)
+                .offset(x: size / 3, y: size / 3)
             }
-            .frame(width: 66, height: 66)
+            .frame(width: size, height: size)
             .saturation(enabled ? 1 : 0)
             .opacity(enabled ? 1 : 0.75)
         }
@@ -617,19 +623,29 @@ struct WinPopup: View {
                     }
                     .frame(height: 150)
                     HStack(spacing: shells > 0 ? 10 : 22) {
-                        HStack(spacing: 6) {
-                            Sprite("cur_star").frame(width: 44, height: 44)
-                            GameText("+\(max(0, min(stars, lit) - prevBest))", size: 26)
+                        // each reward has its own caption, so "+3" never reads as a fourth star
+                        VStack(spacing: 0) {
+                            HStack(spacing: 6) {
+                                Sprite("cur_star").frame(width: 44, height: 44)
+                                GameText("+\(max(0, min(stars, lit) - prevBest))", size: 26)
+                            }
+                            GameText(L("rw_stars"), size: 12)
                         }
-                        HStack(spacing: 6) {
-                            Sprite("cur_coins").frame(width: 44, height: 44)
-                            GameText("+\(shown)", size: 26)
-                                .frame(width: shells > 0 ? 58 : 70, alignment: .leading)
+                        VStack(spacing: 0) {
+                            HStack(spacing: 6) {
+                                Sprite("cur_coins").frame(width: 44, height: 44)
+                                GameText("+\(shown)", size: 26)
+                                    .frame(width: shells > 0 ? 58 : 70, alignment: .leading)
+                            }
+                            GameText(L("rw_coins"), size: 12)
                         }
                         if shells > 0 {
-                            HStack(spacing: 4) {
-                                Sprite("shell_s").frame(width: 40, height: 40)
-                                GameText("+\(shells)", size: 24)
+                            VStack(spacing: 0) {
+                                HStack(spacing: 4) {
+                                    Sprite("shell_s").frame(width: 40, height: 40)
+                                    GameText("+\(shells)", size: 24)
+                                }
+                                GameText(L("rw_shells"), size: 12)
                             }
                             .scaleEffect(appear ? 1 : 0.3)
                         }
@@ -820,9 +836,10 @@ struct BoosterShopPopup: View {
                         }
                     }
                     ArtButton(art: "btn_orange", title: L("free_for_ad"), icon: "ic_play",
-                              width: 220, height: 54, enabled: adReady, whyDisabled: L("ad_not_ready")) {
+                              width: 220, height: 54, enabled: adReady && Player.shared.adBoostersLeft > 0,
+                              whyDisabled: L(Player.shared.adBoostersLeft > 0 ? "ad_not_ready" : "ad_limit")) {
                         Ads.shared.showRewarded(placement: "booster_" + booster) { ok in
-                            if ok { Player.shared.update { $0.boosters[booster, default: 0] += 1 }; close() }
+                            if ok { Player.shared.grantAdBooster(booster); close() }
                             else { Router.shared.say(L("ad_not_ready")) }
                         }
                     }
@@ -876,7 +893,7 @@ struct CoinPop: View {
 struct ConfettiRain: View {
     private static let art = ["cf_leaf", "cf_green", "cf_spark", "cf_star", "cf_drop", "cf_petal", "cf_coin", "cf_gem", "cf_ribbon"]
     private struct Piece { let art: String; let x: Double; let delay: Double; let speed: Double; let size: Double; let sway: Double; let spin: Double; let phase: Double }
-    private let pieces: [Piece] = (0..<46).map { i in
+    @State private var pieces: [Piece] = (0..<46).map { i in
         var g = SystemRandomNumberGenerator()
         return Piece(art: ConfettiRain.art[i % ConfettiRain.art.count],
                      x: Double.random(in: 0.02...0.98, using: &g),
@@ -888,10 +905,11 @@ struct ConfettiRain: View {
                      phase: Double.random(in: 0...6.28, using: &g))
     }
     @State private var start = Date()
+    @State private var done = false
 
     var body: some View {
         GeometryReader { geo in
-            TimelineView(.animation) { tl in
+            TimelineView(.animation(minimumInterval: 1.0 / 30, paused: done)) { tl in
                 let t = tl.date.timeIntervalSince(start)
                 ZStack {
                     ForEach(0..<pieces.count, id: \.self) { i in
@@ -911,6 +929,10 @@ struct ConfettiRain: View {
             }
         }
         .ignoresSafeArea()
-        .onAppear { start = Date() }
+        .allowsHitTesting(false)
+        .onAppear {
+            start = Date()
+            DispatchQueue.main.asyncAfter(deadline: .now() + 6.5) { done = true }
+        }
     }
 }

@@ -36,6 +36,7 @@ struct PandaFallsApp: App {
         }
         .onChange(of: phase) { p in
             if p == .background { Cloud.shared.flush(); Notify.schedule() }
+            if p == .active { Cloud.shared.pull() }
         }
     }
 }
@@ -61,6 +62,12 @@ final class Router: ObservableObject {
     @Published var lives = false
     @Published var reward: ShopItem?
     private var toastTask: Task<Void, Never>?
+
+    /// The only way into a level from a menu: no lives -> the lives popup instead.
+    func play(_ n: Int, from: String) {
+        guard Player.shared.hasLives else { openLives(from); return }
+        go(.level(n))
+    }
 
     func go(_ s: Screen) {
         switch s {

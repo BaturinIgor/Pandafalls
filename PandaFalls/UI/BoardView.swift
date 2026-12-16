@@ -276,6 +276,7 @@ struct EdgeFall: View {
     @State private var reveal: CGFloat = 0
     @State private var shimmer = false
     @State private var slide: CGFloat = 0
+    @State private var slid = false
 
     var body: some View {
         let h = width * 512 / 297
@@ -293,14 +294,16 @@ struct EdgeFall: View {
             Sprite("panda_slide")
                 .frame(width: width * 1.5, height: width * 1.5)
                 .offset(x: width * 0.15, y: -width * 0.4 + slide * h * 0.85)
-                .opacity(slide > 0 && slide < 1 ? 1 : 0)
+                .opacity(slide > 0 && !slid ? 1 : 0)
         }
         .frame(width: width, height: h, alignment: .top)
         .offset(y: h / 2)
         .onAppear {
             shimmer = true
             withAnimation(.easeIn(duration: 0.7).delay(0.25)) { reveal = 1 }
-            withAnimation(.easeIn(duration: 1.6).delay(0.6)) { slide = 0.999 }
+            withAnimation(.easeIn(duration: 1.6).delay(0.6)) { slide = 1 }
+            // the panda has reached the pond: fade it out instead of leaving it hanging
+            DispatchQueue.main.asyncAfter(deadline: .now() + 2.2) { withAnimation(.easeOut(duration: 0.3)) { slid = true } }
         }
     }
 }
@@ -310,12 +313,16 @@ struct EdgeFall: View {
 struct WaterGlint: View {
     let name: String
     let delay: Double
+    @Environment(\.accessibilityReduceMotion) private var still
     @State private var on = false
     var body: some View {
+        // a few soft pulses when the water arrives, then it rests lit: no endless redraw on every tile
         Sprite(name)
-            .opacity(on ? 0.55 : 0)
-            .animation(.easeInOut(duration: 1.3).repeatForever(autoreverses: true).delay(delay), value: on)
-            .onAppear { on = true }
+            .opacity(on ? 0.35 : 0)
+            .onAppear {
+                guard !still, !ProcessInfo.processInfo.isLowPowerModeEnabled else { on = true; return }
+                withAnimation(.easeInOut(duration: 1.3).repeatCount(5, autoreverses: true).delay(delay)) { on = true }
+            }
     }
 }
 

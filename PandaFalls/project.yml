@@ -78,6 +78,8 @@ targets:
       path: Resources/Info.plist
       properties:
         CFBundleDisplayName: Panda Falls
+        CFBundleDevelopmentRegion: en
+        CFBundleLocalizations: [en, ru]
         CFBundleShortVersionString: $(MARKETING_VERSION)
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         LSRequiresIPhoneOS: true

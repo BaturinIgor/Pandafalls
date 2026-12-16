@@ -10,6 +10,8 @@ import Foundation
 enum Expedition {
     static let unlockLevel = 8
     static let length: TimeInterval = 14 * 86_400
+    /// a short rest between runs; then a new expedition starts by itself
+    static let pause: TimeInterval = 2 * 86_400
     /// shells needed for chapters 1…4 and the grand prize (5)
     static let goals = [40, 100, 180, 280, 400]
     struct Reward { let coins: Int; let gems: Int; let booster: String? }
@@ -21,11 +23,13 @@ enum Expedition {
         Reward(coins: 1000, gems: 50, booster: nil),          // + the fountain
     ]
 
-    /// 3 for a win, +1 for every 3 moves left (up to +3), twice on bosses; a third on replays.
+    /// 3 for a win, +1 for every 3 moves left (up to +3), twice on bosses; replays give none
+    /// (otherwise level 1 could be farmed for the whole event in an hour).
     static func shells(movesLeft: Int, level: Int, replay: Bool) -> Int {
-        let base = (3 + min(max(0, movesLeft), 9) / 3) * (LevelKind.of(level) == .boss ? 2 : 1)
-        return replay ? max(1, base / 3) : base
+        guard !replay else { return 0 }
+        return (3 + min(max(0, movesLeft), 9) / 3) * (LevelKind.of(level) == .boss ? 2 : 1)
     }
+    static func nextStart(_ s: PlayerSave) -> Date { end(s).addingTimeInterval(pause) }
 
     static func end(_ s: PlayerSave) -> Date { s.expStart.addingTimeInterval(length) }
     static func active(_ s: PlayerSave, now: Date = Date()) -> Bool {
@@ -39,10 +43,13 @@ enum Expedition {
 
 extension Player {
     /// Starts the first expedition once the player reaches the unlock level.
+    /// Starts the first expedition at the unlock level, and a new one after each run's rest.
     func startExpeditionIfNeeded(now: Date = Date()) {
-        guard save.level >= Expedition.unlockLevel, save.expStart == .distantPast else { return }
-        update { $0.expStart = now; $0.expShells = 0; $0.expClaimed = 0 }
-        Track.log("event_start", ["event": "expedition_1"])
+        guard save.level >= Expedition.unlockLevel else { return }
+        let first = save.expStart == .distantPast
+        guard first || now >= Expedition.nextStart(save) else { return }
+        update { $0.expStart = now; $0.expShells = 0; $0.expClaimed = 0; $0.expRun += first ? 0 : 1 }
+        Track.log("event_start", ["event": "expedition", "run": save.expRun + 1])
     }
 
     /// Shells for a win (0 when no expedition runs).
@@ -66,7 +73,7 @@ extension Player {
             if let b = r.booster { s.boosters[b, default: 0] += 1 }
             if i == Expedition.goals.count - 1 { s.fountain = true }
         }
-        Track.log("event_step", ["event": "expedition_1", "step": i + 1])
+        Track.log("event_step", ["event": "expedition", "run": save.expRun + 1, "step": i + 1])
         Cloud.shared.push()
         return r
     }

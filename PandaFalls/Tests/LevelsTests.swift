@@ -159,7 +159,7 @@ final class PlayerTests: XCTestCase {
         p.startExpeditionIfNeeded()
         XCTAssertTrue(Expedition.active(p.save))
         XCTAssertEqual(p.addShells(movesLeft: 9, level: 8, replay: false), 6)
-        XCTAssertEqual(p.addShells(movesLeft: 0, level: 8, replay: true), 1)
+        XCTAssertEqual(p.addShells(movesLeft: 0, level: 8, replay: true), 0, "replays give no shells")
         XCTAssertNil(p.claimChapter(), "40 shells needed for chapter 1")
         p.update { $0.expShells = 400 }
         let gems = p.save.gems
@@ -169,6 +169,14 @@ final class PlayerTests: XCTestCase {
         XCTAssertEqual(p.save.gems, gems + 110)
         p.update { $0.expStart = Date().addingTimeInterval(-15 * 86_400) }
         XCTAssertFalse(Expedition.active(p.save), "14 days only")
+        p.startExpeditionIfNeeded()
+        XCTAssertFalse(Expedition.active(p.save), "2-day rest before the next run")
+        p.update { $0.expStart = Date().addingTimeInterval(-16.1 * 86_400) }
+        p.startExpeditionIfNeeded()
+        XCTAssertTrue(Expedition.active(p.save), "a new run starts after the rest")
+        XCTAssertEqual(p.save.expRun, 1)
+        XCTAssertEqual(p.save.expShells, 0)
+        XCTAssertTrue(p.save.fountain, "the prize stays")
     }
 
     func testReplayPaysOnlyNewStars() {
