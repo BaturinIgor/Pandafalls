@@ -191,10 +191,13 @@ jobs:
         if: inputs.mode == 'testflight'
         run: |
           APP=$(find "$RUNNER_TEMP/PandaFalls.xcarchive/Products/Applications" -maxdepth 1 -name "*.app" | head -1)
+          # value of a key, or $3 when it is missing (newer plutil prints the error on stdout with exit 0)
+          pl() { local o; o=$(plutil -extract "$1" raw -o - "$2" 2>/dev/null) || { echo "$3"; return; }
+                 case "$o" in *"Could not extract"*|*"No value at"*|"") echo "$3";; *) echo "$o";; esac; }
           echo "== all privacy manifests in the app"
           find "$APP" -name "*.xcprivacy" | while read f; do
-            t=$(plutil -extract NSPrivacyTracking raw -o - "$f" 2>/dev/null || echo "-")
-            d=$(plutil -extract NSPrivacyTrackingDomains raw -o - "$f" 2>/dev/null || echo "-")
+            t=$(pl NSPrivacyTracking "$f" "-")
+            d=$(pl NSPrivacyTrackingDomains "$f" "-")
             echo "${f#$APP/}  tracking=$t  domains=$d"
           done
           ROOT="$APP/PrivacyInfo.xcprivacy"
@@ -207,9 +210,9 @@ jobs:
           # NSPrivacyTrackingDomains key, even an EMPTY one (Apple DTS, forum
           # thread 842856). Many SPM bundles ship exactly that: drop the key.
           while read f; do
-            t=$(plutil -extract NSPrivacyTracking raw -o - "$f" 2>/dev/null || echo missing)
-            if [ "$t" != "true" ] && plutil -extract NSPrivacyTrackingDomains xml1 -o /dev/null "$f" 2>/dev/null; then
-              n=$(plutil -extract NSPrivacyTrackingDomains raw -o - "$f" 2>/dev/null || echo "?")
+            t=$(pl NSPrivacyTracking "$f" missing)
+            if [ "$t" != "true" ] && [ "$(pl NSPrivacyTrackingDomains "$f" missing)" != "missing" ]; then
+              n=$(pl NSPrivacyTrackingDomains "$f" "?")
               if [ "$n" = "0" ]; then
                 plutil -remove NSPrivacyTrackingDomains "$f" && echo "removed empty NSPrivacyTrackingDomains: ${f#$APP/}"
               else
@@ -220,15 +223,15 @@ jobs:
           done < <(find "$APP" -name "*.xcprivacy")
           # TN3181: NSPrivacyTracking=true needs a NON-empty domains list
           while read f; do
-            t=$(plutil -extract NSPrivacyTracking raw -o - "$f" 2>/dev/null || echo missing)
-            n=$(plutil -extract NSPrivacyTrackingDomains raw -o - "$f" 2>/dev/null || echo 0)
+            t=$(pl NSPrivacyTracking "$f" missing)
+            n=$(pl NSPrivacyTrackingDomains "$f" 0)
             if [ "$t" = "true" ] && [ "$n" = "0" ]; then echo "::error::${f#$APP/}: NSPrivacyTracking=true but no tracking domains (TN3181)"; exit 1; fi
           done < <(find "$APP" -name "*.xcprivacy")
           # Every manifest with tracking domains must say NSPrivacyTracking=true
           bad=0
           while read f; do
-            n=$(plutil -extract NSPrivacyTrackingDomains raw -o - "$f" 2>/dev/null || echo 0)
-            t=$(plutil -extract NSPrivacyTracking raw -o - "$f" 2>/dev/null || echo false)
+            n=$(pl NSPrivacyTrackingDomains "$f" 0)
+            t=$(pl NSPrivacyTracking "$f" false)
             if [ "$n" != "0" ] && [ "$t" != "true" ]; then echo "::error::$f has $n tracking domains but NSPrivacyTracking=$t"; bad=1; fi
           done < <(find "$APP" -name "*.xcprivacy")
           exit $bad
