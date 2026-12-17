@@ -20,7 +20,10 @@ def flow(k, r, w, h):
 
 def main():
     data = json.load(open(P)); L = data["levels"]
-    keep = {lv['id']: lv['moves'] for lv in L if lv['id'] <= 120}   # calibrated budgets of the old levels stay
+    start = int(os.environ.get("MILL", "61"))
+    honey_at = int(os.environ.get("HONEY", "91"))
+    keep = {lv['id']: lv['moves'] for lv in L if lv['id'] < start}   # calibrated budgets of the old levels stay
+    clean = {start, start + 1, honey_at, honey_at + 1}                # a new mechanic is taught alone
     for lv in L:
         n, w, h = lv['id'], lv['w'], lv['h']
         base = lv.get('base_moves', lv['moves']); lv['base_moves'] = base
@@ -38,8 +41,18 @@ def main():
         need = lambda i: next(t for t in range(4) if ops(k[i], (r[i] + t) % 4) == ops(k[i], sol[i]))
         ice = [0] * len(k); fog = [False] * len(k); extra = 0
         mech = []
+        ok = {"ice": n >= 16 and (n < 26 or n % 3 != 2), "leak": n >= 26 and (n < 36 or n % 3 != 0),
+              "fog": n >= 36 and (n < 46 or n % 4 == 1), "gate": n >= 46 and n % 5 != 1}
+        if n in clean:
+            ok = {m: False for m in ok}
+        elif n >= start:
+            # late levels: at most two of the old modifiers on top of the mill / honey
+            on = [m for m in ok if ok[m]]
+            cap = 1 if (start + 2 <= n < start + 6 or honey_at + 2 <= n < honey_at + 6) else 2   # ease in after an intro
+            keep2 = set(random.Random(5000 + n).sample(on, min(cap, len(on))))
+            ok = {m: m in keep2 for m in ok}
         # ice
-        if n >= 16 and (n < 26 or n % 3 != 2):
+        if ok["ice"]:
             cand = [i for i in path if need(i) > 0]
             rng.shuffle(cand)
             cnt = 2 if n < 26 else (3 if n < 60 else 4)
@@ -55,7 +68,7 @@ def main():
             if cand: mech.append("ice")
         # leak: a straight on the path becomes a tee with a branch toward a decoy, and that decoy is a
         # leaky pipe pointed at the branch. Solved: the leak turned across, so the branch is a dead end.
-        if n >= 26 and (n < 36 or n % 3 != 0):
+        if ok["leak"]:
             cand = [i for i in path if k[i] == 's']
             rng.shuffle(cand); made = 0
             for pc in cand:
@@ -89,7 +102,7 @@ def main():
             if made: mech.append("leak")
         path = [i for i in turnable if i in wet]
         # fog
-        if n >= 36 and (n < 46 or n % 4 == 1):
+        if ok["fog"]:
             springs = [i for i in range(len(k)) if k[i] in 'SH']
             def near_spring(i):
                 y, x = divmod(i, w)
@@ -99,7 +112,7 @@ def main():
             for i in cand[:max(4, len(cand) * 3 // 10)]: fog[i] = True
             extra += 2; mech.append("fog")
         # gate (from 46): straights on the path become closed sluice gates (fixed direction, a tap opens them)
-        if n >= 46 and n % 5 != 1:
+        if ok["gate"]:
             cand = [i for i in path if k[i] == 's' and not ice[i] and not fixed[i]]
             rng.shuffle(cand)
             cnt = 1 if n < 70 else 2
@@ -125,7 +138,7 @@ def main():
         wt, fl, lk = flow(['h' if x == 'g' else x for x in k], fr, w, h)
         goals = {i for i in range(len(k)) if k[i] in 'PGQM'}
         assert fl == goals and not lk, f"level {n} broken"
-        if n > 120: lv['moves'] = max(lv['moves'], lv['need'] + 3)   # the bot sets the real budget later
+        if n >= start: lv['moves'] = max(lv['moves'], lv['need'] + 3)   # the bot sets the real budget later
         assert lv['need'] <= lv['moves'], n
     json.dump(data, open(P, "w"), ensure_ascii=False, indent=1)
     from collections import Counter

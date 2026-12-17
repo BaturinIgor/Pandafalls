@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Levels 121-200 with the two late mechanics, appended to levels.json (1-120 are kept as they are).
+"""Levels MILL-200 (default 61-200) with the two late mechanics; 1..MILL-1 are kept as they are.
  mill  'M' (from 121): a fixed windmill open on every side. Water must reach it and it passes the
        water on, so the path has to go THROUGH the mill to the ponds behind it.
  honey 'H' hive spring + 'Q' honey pot (from 141): a second liquid. Honey pots need honey, ponds and
@@ -10,6 +10,10 @@ import json, os, random, sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from gen_levels import random_path, dir_between, kind_for, valid_rots, OPP
 import bot_playtest as bot
+
+# where the late mechanics start (round 9: earlier, so 48-120 are not a long stretch with nothing new)
+MILL = int(os.environ.get("MILL", "61"))
+HONEY = int(os.environ.get("HONEY", "91"))
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 P = os.path.join(ROOT, "PandaFalls/Resources/levels.json")
@@ -48,13 +52,13 @@ def build_tree(rng, w, h, src, goals, blocked, via=None):
 def make(idx, rng):
     w, h = SHAPES[idx % 10]
     if idx % 10 == 0: w, h = 7, 8
-    mill = idx < 141 or idx % 3 != 0          # 121-140 all mills; later 2 of 3
-    honey = idx >= 141 and (idx % 2 == 1 or idx % 10 == 0)
-    if idx == 141: mill = False               # honey is taught alone
-    if idx in (121, 122): w, h = 5, 6         # the mill is taught on a small board
-    if idx in (141, 142): w, h = 5, 6
+    mill = idx < HONEY or idx % 3 != 0        # mills only until honey arrives; later 2 of 3
+    honey = idx >= HONEY and (idx % 2 == 1 or idx % 10 == 0)
+    if idx in (HONEY, HONEY + 1): mill, honey = False, True   # honey is taught alone
+    if idx in (MILL, MILL + 1): w, h = 5, 6   # the mill is taught on a small board
+    if idx in (HONEY, HONEY + 1): w, h = 5, 6
     boss = idx % 10 == 0
-    nw = 1 if idx < 125 else (2 if not boss else 3)
+    nw = 1 if idx < MILL + 4 else (2 if not boss else 3)
     if honey: nw = max(1, nw - 1)
     for attempt in range(6000):
         src = (0, rng.randrange(w))
@@ -127,8 +131,9 @@ def make(idx, rng):
                 r = rng.randrange(4); start[y][x] = r
                 if (y, x) in path:
                     need += min((v - r) % 4 for v in valid_rots(k, sol[y][x]))
-        lo = 6 if idx in (121, 141) else 14
-        if need < lo or need > (10 if idx in (121, 141) else 30): continue
+        intro = idx in (MILL, MILL + 1, HONEY, HONEY + 1)
+        lo = 6 if intro else 14
+        if need < lo or need > (10 if intro else 30): continue
         if solved(grid, start, w, h): continue
         codes = [" ".join(f"{grid[y][x]}{start[y][x]}{'!' if (y, x) in fixed else ''}" for x in range(w)) for y in range(h)]
         mech = (["mill"] if mill else []) + (["honey"] if honey else [])
@@ -138,9 +143,9 @@ def make(idx, rng):
 
 def main():
     data = json.load(open(P))
-    data["levels"] = [lv for lv in data["levels"] if lv["id"] <= 120]
+    data["levels"] = [lv for lv in data["levels"] if lv["id"] < MILL]
     rng = random.Random(20261217)
-    for i in range(121, 201):
+    for i in range(MILL, 201):
         data["levels"].append(make(i, rng))
     json.dump(data, open(P, "w"), ensure_ascii=False, indent=1)
     print("levels", len(data["levels"]))

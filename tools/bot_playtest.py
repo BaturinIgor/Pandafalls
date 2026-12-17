@@ -5,6 +5,7 @@ Writes reports/bot_playtest.md (win rates, hard spikes, too-easy runs, economy).
 import json, random, statistics, os
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 L = json.load(open(os.path.join(ROOT, "PandaFalls/Resources/levels.json")))["levels"]
+INTRO = set()
 B = {'s': {3, 1}, 'L': {3, 1}, 'g': set(), 'h': {3, 1}, 'c': {3, 2}, 't': {3, 1, 2}, 'x': {0, 1, 2, 3}, 'e': {3}, 'S': {3}, 'P': {0, 1, 2, 3}, 'G': {0, 1, 2, 3}, 'R': set(),
      'M': {0, 1, 2, 3}, 'H': {3}, 'Q': {0, 1, 2, 3}}
 GOALS = 'PGQ'          # liquid stops here
@@ -111,14 +112,22 @@ def main():
     print("\n".join(out[-5:]))
 
 
+def intro_levels():
+    """the first two levels of every mechanic (they teach, they don't test)"""
+    first = {}
+    for lv in sorted(L, key=lambda l: l["id"]):
+        for m in lv.get("mech", []):
+            first.setdefault(m, lv["id"])
+    return {i for f in first.values() for i in (f, f + 1)}
+
 def target(n):
     """Average-bot win-rate target: gentle start, then a saw-tooth (every 5th level harder, every 10th a boss)."""
     if n <= 5: return 0.95
     if n <= 15: return 0.85
-    if n in (121, 122, 141, 142): return 0.88   # first levels of a new mechanic teach, they don't test
+    if n in INTRO: return 0.88
     base = 0.80 if n <= 30 else (0.72 if n <= 60 else 0.70)
-    if n % 10 == 0: return base - 0.20
-    if n % 5 == 0: return base - 0.12
+    if n % 10 == 0: return base - 0.15   # bosses: hard but fair (~55% for the average player)
+    if n % 5 == 0: return base - 0.10
     if n % 5 == 1: return base + 0.12   # breather right after a hard one
     return base
 
@@ -127,6 +136,8 @@ def calibrate():
     path = os.path.join(ROOT, "PandaFalls/Resources/levels.json")
     data = json.load(open(path))
     first = int(os.environ.get("FROM", "1"))
+    global L, INTRO
+    L = data["levels"]; INTRO = intro_levels()
     for lv in data["levels"]:
         if lv["id"] < first: continue
         rng = random.Random(lv["id"])
@@ -140,7 +151,6 @@ def calibrate():
             else: lo = mid + 1
         lv["moves"] = max(lo, lv["need"] + 2)
     json.dump(data, open(path, "w"), separators=(",", ":"))
-    global L
     L = data["levels"]   # the report must show the levels as they are now
     print("calibrated", len(data["levels"]))
 
