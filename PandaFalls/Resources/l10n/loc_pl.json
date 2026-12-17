@@ -183,5 +183,7 @@
 "video_not_done": "Film nie obejrzany do końca, brak nagrody",
 "win_title": "Brawo!",
 "x2_done": "Monety już podwojone",
-"yes": "Tak"
+"yes": "Tak",
+"piggy_add": "+%d do dzbana miodu",
+"booster_opens": "Od poziomu %d"
 }

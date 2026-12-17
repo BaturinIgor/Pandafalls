@@ -57,6 +57,7 @@ enum Loc {
         "give_up": ("Выйти", "Leave"),
         "retry": ("Ещё раз", "Try again"),
         "minus_life": ("−1 жизнь", "−1 life"),
+        "booster_opens": ("Откроется на уровне %d", "Opens at level %d"),
         "booster_later": ("Бустеры откроются после первого уровня", "Boosters open after the first level"),
         "coins_short": ("Не хватает %d монет: они даются за победы", "%d coins short: wins give coins"),
         "teach_compass": ("Подарок: компас! Он покажет трубу", "A gift: the compass shows a pipe"),
@@ -137,6 +138,7 @@ enum Loc {
         "piggy": ("Медовый кувшин", "Honey jug"),
         "piggy_ready": ("Можно открыть!", "Ready to open!"),
         "piggy_more": ("Ещё %d до открытия", "%d more to open"),
+        "piggy_add": ("+%d в медовый кувшин", "+%d to the honey jug"),
         "stuck_title": ("Застрял?", "Stuck?"),
         "stuck_sub": ("Набор помощи для трудного уровня", "A helping hand for a tough level"),
         "backpack_title": ("Рюкзак путника", "Explorer's backpack"),
@@ -278,7 +280,11 @@ func L(_ key: String) -> String {
 }
 
 func L(_ key: String, _ args: CVarArg...) -> String {
-    String(format: L(key), arguments: args)
+    let out = String(format: L(key), arguments: args)
+    guard Loc.lang == "ar" else { return out }
+    // Arabic: keep signed numbers ("+5", "−1", "12 000") left-to-right inside the right-to-left line
+    return out.replacingOccurrences(of: "[+\\-−]?\\d[\\d  ]*\\d|[+\\-−]?\\d", with: "\u{2066}$0\u{2069}",
+                                    options: .regularExpression)
 }
 
 /// Full number with thin groups: 12 000 (shop amounts are never shortened).

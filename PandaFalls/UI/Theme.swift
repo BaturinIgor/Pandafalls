@@ -12,12 +12,18 @@ enum Theme {
     static let outline = Color(red: 0.27, green: 0.15, blue: 0.07)
     static let margin: CGFloat = 16
 
+    /// scripts the bundled fonts don't draw: the system's own heavy face instead of a thin per-glyph fallback
+    static var systemScript: Bool { ["ar", "th", "ja", "ko", "zh-Hans", "zh-Hant"].contains(Loc.lang) }
+
     static func font(_ size: CGFloat) -> Font {
-        UIFont(name: "Nunito-Black", size: size) != nil ? .custom("Nunito-Black", fixedSize: size) : .system(size: size, weight: .black, design: .rounded)
+        !systemScript && UIFont(name: "Nunito-Black", size: size) != nil ? .custom("Nunito-Black", fixedSize: size)
+            : .system(size: size, weight: .heavy, design: .rounded)
     }
 
     static func title(_ size: CGFloat) -> Font {
-        UIFont(name: "YesevaOne-Regular", size: size) != nil ? .custom("YesevaOne-Regular", fixedSize: size) : font(size)
+        // the title face has no Vietnamese marks: Nunito there
+        !systemScript && Loc.lang != "vi" && UIFont(name: "YesevaOne-Regular", size: size) != nil
+            ? .custom("YesevaOne-Regular", fixedSize: size) : font(size)
     }
 }
 

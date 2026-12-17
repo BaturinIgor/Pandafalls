@@ -183,5 +183,7 @@
 "video_not_done": "영상을 끝까지 보지 않아 보상이 없어요",
 "win_title": "잘했어요!",
 "x2_done": "코인이 이미 2배가 됐어요",
-"yes": "네"
+"yes": "네",
+"piggy_add": "꿀단지에 +%d",
+"booster_opens": "레벨 %d에서 열림"
 }

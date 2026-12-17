@@ -183,5 +183,7 @@
 "video_not_done": "Video nicht beendet, keine Belohnung",
 "win_title": "Super gemacht!",
 "x2_done": "Münzen schon verdoppelt",
-"yes": "Ja"
+"yes": "Ja",
+"piggy_add": "+%d in den Honigkrug",
+"booster_opens": "Ab Level %d"
 }

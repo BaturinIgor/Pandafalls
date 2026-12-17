@@ -96,7 +96,7 @@ struct LevelView: View {
                     // confetti falls behind the popup, never over its text and buttons
                     ConfettiRain().allowsHitTesting(false).transition(.opacity)
                     WinPopup(level: level, movesLeft: session.ownMovesLeft, total: session.def.moves, need: session.def.need,
-                             prevBest: prevBest[String(level)] ?? 0, replay: replay, shells: shellsWon,
+                             prevBest: prevBest[String(level)] ?? 0, replay: replay, shells: shellsWon, piggy: piggyWon,
                              adReady: ads.rewardedReady, doubled: doubled, onDouble: doubleCoins) { next() }
                         .transition(.opacity)
                 }
@@ -256,6 +256,9 @@ struct LevelView: View {
                 PandaIdle(state: session.state)
                     .frame(width: 92 * k, height: 92 * k)
                     .offset(y: -26 * k)
+                    // one panda at a time: the popup has its own
+                    .opacity(showWin || showLose ? 0 : 1)
+                    .animation(.easeInOut(duration: 0.3), value: showWin || showLose)
                 Button(action: restartTapped) {
                     // the restart art is a whole round button already
                     Sprite("ic_restart").frame(width: 54 * k, height: 54 * k)
@@ -290,9 +293,13 @@ struct LevelView: View {
     }
 
     private func booster(_ id: String, art: String, use: @escaping () -> Bool) -> some View {
-        BoosterButton(art: art, count: player.save.boosters[id] ?? 0,
-                      enabled: session.state == .playing && !closed && !(tutorial && level == 1),
-                      why: closed ? L("attempt_closed") : (tutorial && level == 1 ? L("booster_later") : nil),
+        // a booster stays greyed until its lesson level (and says when it opens)
+        let lessonAt = Self.boosterLessons.first(where: { $0.id == id })?.level ?? 1
+        let locked = level < lessonAt && !player.save.introsSeen.contains("bst_" + id)
+        return BoosterButton(art: art, count: player.save.boosters[id] ?? 0,
+                      enabled: session.state == .playing && !closed && !(tutorial && level == 1) && !locked,
+                      why: closed ? L("attempt_closed") : (tutorial && level == 1 ? L("booster_later")
+                                                           : locked ? L("booster_opens", lessonAt) : nil),
                       size: 66 * min(1, (UIScreen.main.bounds.width - 32 - 28) / 372)) {
             guard (Player.shared.save.boosters[id] ?? 0) > 0 else {
                 Sound.shared.play(.tick)
@@ -348,6 +355,8 @@ struct LevelView: View {
     // MARK: results
 
     @State private var shellsWon = 0
+    /// gems this win put into the honey jug (shown on the win popup)
+    @State private var piggyWon = 0
     /// the attempt is over (life taken) but no lives are left: the board can no longer be continued
     @State private var closed = false
     /// the booster being taught on this level (paw on its button, plaque explains it)
@@ -363,6 +372,8 @@ struct LevelView: View {
             let stars = Player.shared.starGain(level: level, stars: Player.winStars(movesLeft: session.ownMovesLeft,
                                                     total: session.def.moves, need: session.def.need))
             Player.shared.endAttempt(won: true)
+            let jugBefore = Player.shared.save.piggy
+            defer { piggyWon = Player.shared.save.piggy - jugBefore }
             Player.shared.win(level: level, movesLeft: session.ownMovesLeft, total: session.def.moves, need: session.def.need)
             // a run that starts on this win is announced on home (its popup), not silently
             if Player.shared.startExpeditionIfNeeded() { Expedition.introPending = true }
@@ -394,7 +405,8 @@ struct LevelView: View {
                 }
             }
         }
-        DispatchQueue.main.asyncAfter(deadline: .now() + start + tick * Double(left) + 0.3) { showWin = true }
+        // the restored waterfall stays in view at least 3 s before the popup (tap skips)
+        DispatchQueue.main.asyncAfter(deadline: .now() + max(start + tick * Double(left) + 0.3, arrive + 3.0)) { showWin = true }
     }
 
     private func buyMoves() {
@@ -698,6 +710,8 @@ struct WinPopup: View {
     var replay = false
     /// expedition shells for this win (0: no expedition running)
     var shells = 0
+    /// gems this win put into the honey jug
+    var piggy = 0
     var adReady = false
     var doubled = false
     var onDouble: () -> Void = {}
@@ -775,6 +789,14 @@ struct WinPopup: View {
                         }
                         .opacity(appear ? 1 : 0)
                     }
+                    if piggy > 0 {
+                        // the jug fills as you play: seen on every win, so it is no hidden shop item
+                        HStack(spacing: 6) {
+                            Sprite(Piggy.art(Player.shared.save.piggy)).frame(width: 30, height: 34)
+                            GameText(L("piggy_add", piggy), size: 14)
+                        }
+                        .opacity(appear ? 1 : 0)
+                    }
                     HStack(spacing: 8) {
                         if coinsTotal > 0 {
                             // ×2 coins for a video: greyed while no ad is loaded or once used, never hidden
@@ -789,7 +811,7 @@ struct WinPopup: View {
                 .padding(.top, 34)
                 .padding(.bottom, 26)
             }
-            .frame(width: 320, height: 400)
+            .frame(width: 320, height: piggy > 0 ? 432 : 400)
             .offset(y: -30)
         }
         .task {

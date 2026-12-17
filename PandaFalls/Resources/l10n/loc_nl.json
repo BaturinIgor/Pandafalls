@@ -183,5 +183,7 @@
 "video_not_done": "Video niet afgekeken, geen beloning",
 "win_title": "Goed gedaan!",
 "x2_done": "Munten al verdubbeld",
-"yes": "Ja"
+"yes": "Ja",
+"piggy_add": "+%d in de honingpot",
+"booster_opens": "Vanaf level %d"
 }

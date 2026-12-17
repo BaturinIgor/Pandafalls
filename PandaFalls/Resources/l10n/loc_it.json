@@ -183,5 +183,7 @@
 "video_not_done": "Video non finito, nessun premio",
 "win_title": "Ben fatto!",
 "x2_done": "Monete già raddoppiate",
-"yes": "Sì"
+"yes": "Sì",
+"piggy_add": "+%d nel vaso di miele",
+"booster_opens": "Dal livello %d"
 }

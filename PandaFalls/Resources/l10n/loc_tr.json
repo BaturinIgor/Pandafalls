@@ -183,5 +183,7 @@
 "video_not_done": "Video bitmedi, ödül yok",
 "win_title": "Harika!",
 "x2_done": "Altınlar zaten ikiye katlandı",
-"yes": "Evet"
+"yes": "Evet",
+"piggy_add": "Bal küpüne +%d",
+"booster_opens": "%d. seviyede açılır"
 }

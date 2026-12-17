@@ -183,5 +183,7 @@
 "video_not_done": "Vidéo non terminée, pas de récompense",
 "win_title": "Bravo !",
 "x2_done": "Pièces déjà doublées",
-"yes": "Oui"
+"yes": "Oui",
+"piggy_add": "+%d dans le pot de miel",
+"booster_opens": "Dès le niveau %d"
 }

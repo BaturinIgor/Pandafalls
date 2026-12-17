@@ -183,5 +183,7 @@
 "video_not_done": "Vídeo não terminado, sem prêmio",
 "win_title": "Muito bem!",
 "x2_done": "Moedas já dobradas",
-"yes": "Sim"
+"yes": "Sim",
+"piggy_add": "+%d no pote de mel",
+"booster_opens": "A partir do nível %d"
 }

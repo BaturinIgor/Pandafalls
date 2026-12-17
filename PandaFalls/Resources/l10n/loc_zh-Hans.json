@@ -183,5 +183,7 @@
 "video_not_done": "视频未看完，没有奖励",
 "win_title": "太棒了！",
 "x2_done": "金币已翻倍",
-"yes": "好的"
+"yes": "好的",
+"piggy_add": "蜂蜜罐 +%d",
+"booster_opens": "第%d关解锁"
 }

@@ -183,5 +183,7 @@
 "video_not_done": "Vídeo sin terminar, sin premio",
 "win_title": "¡Muy bien!",
 "x2_done": "Monedas ya duplicadas",
-"yes": "Sí"
+"yes": "Sí",
+"piggy_add": "+%d a la jarra de miel",
+"booster_opens": "Desde el nivel %d"
 }

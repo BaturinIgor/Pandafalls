@@ -7,7 +7,8 @@
 import Foundation
 
 struct LevelDef: Decodable, Equatable {
-    let id: Int
+    /// the level's number; a repeated late level past the last one carries its own number
+    var id: Int
     let w: Int
     let h: Int
     let moves: Int
@@ -87,6 +88,8 @@ final class LevelStore {
         guard !levels.isEmpty else { return nil }
         if n <= levels.count { return levels[max(0, n - 1)] }
         let tail = min(60, levels.count)
-        return levels[levels.count - tail + (n - levels.count - 1) % tail]
+        var d = levels[levels.count - tail + (n - levels.count - 1) % tail]
+        d.id = n   // golden / boss / offers follow the level number the player sees
+        return d
     }
 }

@@ -183,5 +183,7 @@
 "video_not_done": "Videon blev inte klar, ingen belöning",
 "win_title": "Bra jobbat!",
 "x2_done": "Mynten är redan dubblade",
-"yes": "Ja"
+"yes": "Ja",
+"piggy_add": "+%d i honungskrukan",
+"booster_opens": "Från nivå %d"
 }

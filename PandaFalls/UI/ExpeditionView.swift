@@ -267,9 +267,14 @@ struct ExpeditionCard: View {
                 if open {
                     ZStack {
                         Stretch("label_timer", cap: 0.3)
-                        HStack(spacing: 2) {
-                            Sprite("shell_s").frame(width: 20, height: 20)
-                            GameText("\(s.expShells)", size: 13)
+                        if Expedition.claimable(s) {
+                            // a chapter waits: say so instead of a bare shell count
+                            GameText(L("exp_claim"), size: 13)
+                        } else {
+                            HStack(spacing: 2) {
+                                Sprite("shell_s").frame(width: 20, height: 20)
+                                GameText("\(s.expShells)", size: 13)
+                            }
                         }
                     }
                     .frame(width: 76, height: 28)
