@@ -89,6 +89,7 @@ struct TileView: View {
     let cell: Cell
     let size: CGFloat
     @State private var bump = false
+    @State private var shake = false
     @State private var burst: CGFloat = 1
 
     var body: some View {
@@ -108,7 +109,7 @@ struct TileView: View {
                     .rotationEffect(.degrees(Double(t.rotation + 2) * 90))
             case .pond:
                 GoalInlets(session: session, cell: cell)
-                Sprite("ov_pond_dry")
+                Sprite("ov_pond_dry").opacity(golden && filled ? 0 : 1)
                 Sprite(golden ? "ov_pond_gold" : "ov_pond_wet").opacity(filled ? 1 : 0)
                     .scaleEffect(filled ? 1 : 0.6)
                     .animation(.easeOut(duration: 0.5).delay(delay), value: filled)
@@ -153,7 +154,7 @@ struct TileView: View {
             if t.ice > 0 {
                 // ice sits on top and does not turn; every tap breaks a layer
                 ZStack {
-                    Sprite(t.ice > 1 ? "ov_ice_slab_2" : "ov_ice_slab_1").opacity(t.ice > 1 ? 0.9 : 0.72)   // an ice slab; the pipe under it still reads
+                    Sprite(t.ice > 1 ? "ov_ice_slab_2" : "ov_ice_slab_1").opacity(t.ice > 1 ? 0.62 : 0.48)   // an ice slab; the pipe under it still reads
                     if t.ice > 1 {
                         ZStack { Sprite("count_badge"); GameText("\(t.ice)", size: max(12, size * 0.2)) }
                             .frame(width: size * 0.36, height: size * 0.36)
@@ -192,10 +193,19 @@ struct TileView: View {
         .frame(width: size, height: size)
         .animation(.easeOut(duration: 0.35), value: t.ice)
         .animation(.easeOut(duration: 0.6), value: t.fog)
+        .offset(x: shake ? 3 : 0)
         .scaleEffect(bump ? 0.96 : 1)   // a soft press, the board never jumps
         .contentShape(Rectangle())
         .onTapGesture {
-            guard t.turnable, session.state == .playing else { return }
+            guard session.state == .playing else { return }
+            guard t.turnable || t.fog else {
+                // a locked tile answers: a small shake and a soft tick, never silence
+                Haptic.tap()
+                Sound.shared.play(.tick, volume: 0.5)
+                withAnimation(.easeInOut(duration: 0.05).repeatCount(4, autoreverses: true)) { shake = true }
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.22) { shake = false }
+                return
+            }
             Haptic.tap()
             Sound.shared.play(.turn, volume: 0.6)
             withAnimation(.easeOut(duration: 0.08)) { bump = true }

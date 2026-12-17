@@ -92,7 +92,7 @@ final class Cloud {
     /// (bought offline or just before the first read): paid gems are never lost.
     static func merge(cloud: PlayerSave, local: PlayerSave) -> PlayerSave {
         var m = cloud
-        for tx in local.grantedTx where !cloud.grantedTx.contains(tx) {
+        for tx in local.grantedTx where !cloud.grantedTx.contains(tx) && cloud.paidLog[tx] == nil {
             if tx.hasPrefix("r") {
                 // a refund this phone saw: take back that purchase from the cloud copy too
                 let orig = String(tx.dropFirst())

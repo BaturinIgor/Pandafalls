@@ -298,8 +298,8 @@ struct LevelView: View {
         let locked = level < lessonAt && !player.save.introsSeen.contains("bst_" + id)
         return BoosterButton(art: art, count: player.save.boosters[id] ?? 0,
                       enabled: session.state == .playing && !closed && !(tutorial && level == 1) && !locked,
-                      why: closed ? L("attempt_closed") : (tutorial && level == 1 ? L("booster_later")
-                                                           : locked ? L("booster_opens", lessonAt) : nil),
+                      why: closed ? L("attempt_closed") : (locked || (tutorial && level == 1)
+                                                           ? L("booster_opens", max(2, lessonAt)) : nil),
                       size: 66 * min(1, (UIScreen.main.bounds.width - 32 - 28) / 372)) {
             guard (Player.shared.save.boosters[id] ?? 0) > 0 else {
                 Sound.shared.play(.tick)
@@ -712,6 +712,7 @@ struct WinPopup: View {
     var shells = 0
     /// gems this win put into the honey jug
     var piggy = 0
+    private var jugLine: Bool { piggy > 0 || (Piggy.on && Player.shared.save.piggy >= Piggy.cap) }
     var adReady = false
     var doubled = false
     var onDouble: () -> Void = {}
@@ -789,11 +790,11 @@ struct WinPopup: View {
                         }
                         .opacity(appear ? 1 : 0)
                     }
-                    if piggy > 0 {
-                        // the jug fills as you play: seen on every win, so it is no hidden shop item
+                    if jugLine {
+                        // the jug fills as you play: seen on every win (a full jug says so), never a hidden shop item
                         HStack(spacing: 6) {
                             Sprite(Piggy.art(Player.shared.save.piggy)).frame(width: 30, height: 34)
-                            GameText(L("piggy_add", piggy), size: 14)
+                            GameText(piggy > 0 ? L("piggy_add", piggy) : L("piggy") + ": " + L("piggy_ready"), size: 14)
                         }
                         .opacity(appear ? 1 : 0)
                     }
@@ -811,7 +812,7 @@ struct WinPopup: View {
                 .padding(.top, 34)
                 .padding(.bottom, 26)
             }
-            .frame(width: 320, height: piggy > 0 ? 432 : 400)
+            .frame(width: 320, height: jugLine ? 432 : 400)
             .offset(y: -30)
         }
         .task {
@@ -960,7 +961,7 @@ struct LosePopup: View {
                     HStack(spacing: 10) {
                         let lifeNote: String? = closed ? nil : (Player.shared.unlimited ? L("lives_free") : L("minus_life"))
                         ArtButton(art: "btn_blue", title: L("retry"), subtitle: lifeNote, width: 130, height: 58, action: retry)
-                        ArtButton(art: "btn_grey", title: L("give_up"), subtitle: lifeNote, width: 130, height: 58, action: giveUp)
+                        ArtButton(art: "btn_blue", title: L("give_up"), subtitle: lifeNote, width: 130, height: 58, action: giveUp)
                     }
                 }
                 .padding(.top, 34)

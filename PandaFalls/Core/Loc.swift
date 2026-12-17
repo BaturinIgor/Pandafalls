@@ -174,7 +174,7 @@ enum Loc {
         "push_build": ("Звёзд хватает на постройку! Остров ждёт", "You have the stars to build! The island is waiting"),
         "push_exp_end": ("Экспедиция закончится завтра: успей забрать призы", "The expedition ends tomorrow: grab your prizes"),
         "great": ("Отлично", "Great"),
-        "lose_text_far": ("Не хватило ходов. Попробуй другой путь!", "Out of moves. Try another path!"),
+        "lose_text_far": ("Попробуй другой путь!", "Try another path!"),
         "restart_title": ("Начать заново?", "Start over?"),
         "restart": ("Заново", "Restart"),
         "island_built": ("Построен", "Built"),
@@ -270,7 +270,7 @@ func movesWord(_ n: Int) -> String {
     }
 }
 
-func L(_ key: String) -> String {
+private func rawL(_ key: String) -> String {
     guard let e = Loc.table[key] else { return key }
     switch Loc.lang {
     case "ru": return e.ru
@@ -279,12 +279,18 @@ func L(_ key: String) -> String {
     }
 }
 
+/// Arabic: each number token ("18:12", "4/5", "11–20", "+5", "−1", "12 000") is kept left-to-right
+/// as ONE piece inside the right-to-left line. Plain strings and formatted ones go through the same place.
+func arIsolate(_ s: String) -> String {
+    guard Loc.lang == "ar" else { return s }
+    return s.replacingOccurrences(of: "[+\\-−]?\\d(?:[\\d  :/.,×–\\-]*\\d)?%?",
+                                  with: "\u{2066}$0\u{2069}", options: .regularExpression)
+}
+
+func L(_ key: String) -> String { arIsolate(rawL(key)) }
+
 func L(_ key: String, _ args: CVarArg...) -> String {
-    let out = String(format: L(key), arguments: args)
-    guard Loc.lang == "ar" else { return out }
-    // Arabic: keep signed numbers ("+5", "−1", "12 000") left-to-right inside the right-to-left line
-    return out.replacingOccurrences(of: "[+\\-−]?\\d[\\d  ]*\\d|[+\\-−]?\\d", with: "\u{2066}$0\u{2069}",
-                                    options: .regularExpression)
+    arIsolate(String(format: rawL(key), arguments: args))
 }
 
 /// Full number with thin groups: 12 000 (shop amounts are never shortened).

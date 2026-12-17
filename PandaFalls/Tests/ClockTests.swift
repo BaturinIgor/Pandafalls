@@ -100,4 +100,27 @@ final class OfferTests: XCTestCase {
     func testEveryProductIdIsUnique() {
         XCTAssertEqual(Set(ShopItem.all.map(\.id)).count, ShopItem.all.count)
     }
+
+    func testClockBackDoesNotHideTheExpedition() {
+        var s = PlayerSave(); s.level = 30
+        let now = Date()
+        s.expStart = now.addingTimeInterval(20 * 86_400); s.expShells = 40
+        Player.shared.replace(s)
+        Player.shared.startExpeditionIfNeeded(now: now)
+        XCTAssertLessThanOrEqual(Player.shared.save.expStart, now)
+        XCTAssertEqual(Player.shared.save.expShells, 40, "shells kept")
+    }
+
+    func testBoughtBoostersAreNotLockedUntilTheirLesson() {
+        var s = PlayerSave()
+        Store.add(ShopItem.starter, to: &s, tx: "t1")
+        for (k, v) in ShopItem.starter.boosters where v > 0 { XCTAssertTrue(s.introsSeen.contains("bst_" + k)) }
+    }
+
+    func testCloudMergeDoesNotPayTwiceForATrimmedPurchase() {
+        var cloud = PlayerSave(); cloud.gems = 0; cloud.paidLog["t9"] = ShopItem.starter.id
+        var local = cloud; local.grantedTx = ["t9"]
+        let m = Cloud.merge(cloud: cloud, local: local)
+        XCTAssertEqual(m.gems, 0)
+    }
 }

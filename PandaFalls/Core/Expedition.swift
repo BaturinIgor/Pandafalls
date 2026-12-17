@@ -57,6 +57,9 @@ extension Player {
     @discardableResult
     func startExpeditionIfNeeded(now: Date = Date()) -> Bool {
         guard save.level >= Expedition.unlockLevel else { return false }
+        // the clock went back: a run "starting in the future" would hide the expedition for weeks.
+        // Keep its shells and chapters, just let it start now.
+        if save.expStart > now.addingTimeInterval(60) { update { $0.expStart = now } }
         let first = save.expStart == .distantPast
         guard first || now >= Expedition.nextStart(save) else { return false }
         // chapters reached but not claimed last season are given now, never lost

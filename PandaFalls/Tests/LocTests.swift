@@ -59,4 +59,16 @@ final class LocTests: XCTestCase {
         for (l, n, want) in cases { Loc.lang = l; XCTAssertEqual(movesWord(n), want, l) }
         for l in Loc.all { Loc.lang = l; XCTAssertFalse(movesWord(7).isEmpty, l) }
     }
+
+    func testArabicKeepsNumberTokensWhole() {
+        let was = Loc.lang; defer { Loc.lang = was }
+        Loc.lang = "ar"
+        let iso = arIsolate("18:12 4/5 11–20 −1 12 000")
+        XCTAssertEqual(iso.components(separatedBy: "\u{2066}").count - 1, 5, iso)
+        XCTAssertTrue(iso.contains("\u{2066}18:12\u{2069}"))
+        XCTAssertTrue(iso.contains("\u{2066}4/5\u{2069}"))
+        XCTAssertTrue(iso.contains("\u{2066}−1\u{2069}"))
+        Loc.lang = "en"
+        XCTAssertEqual(arIsolate("18:12"), "18:12")
+    }
 }
