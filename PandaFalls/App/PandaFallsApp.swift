@@ -61,6 +61,8 @@ final class Router: ObservableObject {
     @Published var offer = false
     @Published var lives = false
     @Published var reward: ShopItem?
+    /// a one-item offer popup (stuck pack, expedition backpack)
+    @Published var special: ShopItem?
     /// a chest's contents (star chest, expedition chapter)
     @Published var prize: Prize?
     private var toastTask: Task<Void, Never>?
@@ -107,6 +109,11 @@ final class Router: ObservableObject {
         withAnimation(.easeInOut(duration: 0.25)) { shop = false; offer = true }
     }
 
+    func openSpecial(_ item: ShopItem, from: String) {
+        Track.log("offer_view", ["offer": item.id.replacingOccurrences(of: ShopItem.prefix, with: ""), "from": from])
+        withAnimation(.easeInOut(duration: 0.25)) { special = item }
+    }
+
     func say(_ text: String) {
         toastTask?.cancel()
         withAnimation(.easeOut(duration: 0.2)) { toast = text }
@@ -121,7 +128,7 @@ final class Router: ObservableObject {
 struct RootView: View {
     @StateObject private var router = Router.shared
     @State private var intro = !Player.shared.save.introSeen
-    private var globalPopup: Bool { router.shop || router.lives || router.offer || router.reward != nil || router.prize != nil }
+    private var globalPopup: Bool { router.shop || router.lives || router.offer || router.reward != nil || router.prize != nil || router.special != nil }
 
     var body: some View {
         ZStack {
@@ -160,8 +167,12 @@ struct RootView: View {
                 LivesPopup(close: { withAnimation(.easeInOut(duration: 0.25)) { router.lives = false } })
                     .transition(.opacity)
             }
-            if router.shop || router.offer || router.reward != nil {
+            if router.shop || router.offer || router.reward != nil || router.special != nil {
                 Scrim().transition(.opacity)
+            }
+            if let item = router.special, router.reward == nil {
+                SpecialOffer(item: item, close: { withAnimation(.easeInOut(duration: 0.25)) { router.special = nil } })
+                    .transition(.opacity)
             }
             if router.shop {
                 ShopPopup(close: { withAnimation(.easeInOut(duration: 0.25)) { router.shop = false } })

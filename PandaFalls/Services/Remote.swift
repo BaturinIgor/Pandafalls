@@ -17,7 +17,8 @@ enum Remote {
     /// keys in the Firebase console (all optional; missing ones keep the default)
     static let keys = ["exp_enabled", "exp_unlock_level", "exp_days", "exp_pause_days", "exp_goals",
                        "price_compass", "price_turn", "price_hammer", "price_plus5", "price_plus5_step",
-                       "price_life", "price_unlimited_1h", "ad_boosters_per_day"]
+                       "price_life", "price_unlimited_1h", "ad_boosters_per_day",
+                       "offer_stuck", "offer_backpack", "offer_piggy", "offer_coins"]
 
     /// allowed range per key: a typo in the console falls back to the default, never to a free gift
     static let ranges: [String: ClosedRange<Int>] = [

@@ -56,6 +56,9 @@ struct PlayerSave: Codable, Equatable {
     /// bumped on every change: the cloud copy is taken only when it is newer than this phone's
     var rev = 0
     var fountain = false
+    /// piggy jug: gems saved from wins (opened by a purchase), and what the last opening gave
+    var piggy = 0
+    var piggyLast = 0
     /// Best stars per finished level ("12": 3). Replays pay only the stars above the best.
     var best: [String: Int] = [:]
 
@@ -97,6 +100,8 @@ struct PlayerSave: Codable, Equatable {
         expShells = (try? c.decode(Int.self, forKey: .expShells)) ?? z.expShells
         expClaimed = (try? c.decode(Int.self, forKey: .expClaimed)) ?? z.expClaimed
         expRun = (try? c.decode(Int.self, forKey: .expRun)) ?? z.expRun
+        piggy = (try? c.decode(Int.self, forKey: .piggy)) ?? z.piggy
+        piggyLast = (try? c.decode(Int.self, forKey: .piggyLast)) ?? z.piggyLast
         expDays = (try? c.decode(Int.self, forKey: .expDays)) ?? z.expDays
         expGoals = (try? c.decode([Int].self, forKey: .expGoals)) ?? z.expGoals
         paidLog = (try? c.decode([String: String].self, forKey: .paidLog)) ?? z.paidLog
@@ -332,6 +337,7 @@ final class Player: ObservableObject {
             s.stars += gain
             s.best[String(level)] = max(s.best[String(level)] ?? 0, stars)
             s.coins += Self.winCoins(movesLeft: movesLeft, level: level) / (replay ? 3 : 1)
+            if Piggy.on && level >= Piggy.fromLevel && !replay { s.piggy = min(Piggy.cap, s.piggy + Piggy.perWin) }
         }
     }
 
@@ -434,4 +440,21 @@ enum LevelKind {
         return .normal
     }
     var coinFactor: Int { self == .boss ? 2 : (self == .golden ? 3 : 1) }
+}
+
+/// Piggy jug: +gems per first win from a level on, capped; can be opened (bought) once it holds `open`.
+enum Piggy {
+    static var on: Bool { Remote.bool("offer_piggy", true) }
+    static let fromLevel = 8
+    static let perWin = 25
+    static let open = 300
+    static let cap = 1500
+    static func art(_ n: Int) -> String { n >= cap ? "jug_full" : (n >= open ? "jug_half" : "jug_empty") }
+}
+
+/// Offers that can be switched off from Remote Config without a release.
+enum Offers {
+    static var stuck: Bool { Remote.bool("offer_stuck", true) }
+    static var backpack: Bool { Remote.bool("offer_backpack", true) }
+    static var coins: Bool { Remote.bool("offer_coins", true) }
 }

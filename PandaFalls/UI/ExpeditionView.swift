@@ -216,9 +216,21 @@ struct ExpeditionView: View {
                 .frame(width: width)
                 .multilineTextAlignment(.center)
         } else {
-            ArtButton(art: "btn_green", title: L("play"), subtitle: L("level_n", s.level),
-                      width: min(260, width), height: 76) {
-                Router.shared.play(s.level, from: "expedition")
+            VStack(spacing: 8) {
+                if Offers.backpack {
+                    Button { Router.shared.openSpecial(.backpack, from: "expedition") } label: {
+                        HStack(spacing: 6) {
+                            Sprite("offer_backpack").frame(width: 48, height: 48)
+                            GameText(L("backpack_title"), size: 15)
+                        }
+                        .frame(width: min(260, width), height: 52)
+                    }
+                    .buttonStyle(PressStyle())
+                }
+                ArtButton(art: "btn_green", title: L("play"), subtitle: L("level_n", s.level),
+                          width: min(260, width), height: 76) {
+                    Router.shared.play(s.level, from: "expedition")
+                }
             }
         }
     }

@@ -112,6 +112,102 @@
      "description": "Кристаллы для ходов и жизней"
     }
    }
+  },
+  {
+   "productId": "com.dawnwell.pandafalls.stuckoffer",
+   "ref": "stuckoffer",
+   "type": "CONSUMABLE",
+   "usd": "0.99",
+   "locs": {
+    "en-US": {
+     "name": "Stuck pack",
+     "description": "100 gems and 3 of each booster for a tough level"
+    },
+    "ru": {
+     "name": "Набор «Застрял»",
+     "description": "100 кристаллов и по 3 каждой подсказки"
+    }
+   }
+  },
+  {
+   "productId": "com.dawnwell.pandafalls.backpack",
+   "ref": "backpack",
+   "type": "CONSUMABLE",
+   "usd": "2.99",
+   "locs": {
+    "en-US": {
+     "name": "Explorer's backpack",
+     "description": "150 expedition shells, 200 gems and boosters"
+    },
+    "ru": {
+     "name": "Рюкзак путника",
+     "description": "150 ракушек экспедиции, 200 кристаллов и подсказки"
+    }
+   }
+  },
+  {
+   "productId": "com.dawnwell.pandafalls.piggy",
+   "ref": "piggy",
+   "type": "CONSUMABLE",
+   "usd": "1.99",
+   "locs": {
+    "en-US": {
+     "name": "Honey jug",
+     "description": "Open the jug and take all the gems saved in it"
+    },
+    "ru": {
+     "name": "Медовый кувшин",
+     "description": "Открой кувшин и забери накопленные кристаллы"
+    }
+   }
+  },
+  {
+   "productId": "com.dawnwell.pandafalls.coins_s",
+   "ref": "coins_s",
+   "type": "CONSUMABLE",
+   "usd": "0.99",
+   "locs": {
+    "en-US": {
+     "name": "1000 coins",
+     "description": "Coins for boosters"
+    },
+    "ru": {
+     "name": "1000 монет",
+     "description": "Монеты для подсказок"
+    }
+   }
+  },
+  {
+   "productId": "com.dawnwell.pandafalls.coins_m",
+   "ref": "coins_m",
+   "type": "CONSUMABLE",
+   "usd": "2.99",
+   "locs": {
+    "en-US": {
+     "name": "3500 coins",
+     "description": "Coins for boosters"
+    },
+    "ru": {
+     "name": "3500 монет",
+     "description": "Монеты для подсказок"
+    }
+   }
+  },
+  {
+   "productId": "com.dawnwell.pandafalls.coins_l",
+   "ref": "coins_l",
+   "type": "CONSUMABLE",
+   "usd": "4.99",
+   "locs": {
+    "en-US": {
+     "name": "7000 coins",
+     "description": "Coins for boosters"
+    },
+    "ru": {
+     "name": "7000 монет",
+     "description": "Монеты для подсказок"
+    }
+   }
   }
  ],
  "subscriptions": [],

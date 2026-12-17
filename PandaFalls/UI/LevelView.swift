@@ -799,6 +799,12 @@ struct LosePopup: View {
     let retry: () -> Void
     let giveUp: () -> Void
 
+    /// third loss in a row on this level (two already counted): the stuck pack
+    private var stuckOffer: Bool {
+        let s = Player.shared.save
+        return Offers.stuck && !closed && s.lossLevel == session.def.id && s.lossCount >= 2
+    }
+
     var body: some View {
         let price = Prices.plus5(session.extraMovesBought)
         let left = session.goalsLeft.filter { $0.1 > 0 }
@@ -840,6 +846,25 @@ struct LosePopup: View {
                               width: 250, height: 68, enabled: !closed, whyDisabled: why, action: buy)
                     ArtButton(art: "btn_orange", title: L("moves_for_ad"), subtitle: closed || adReady ? nil : L("ad_loading"), icon: "ic_play",
                               width: 250, height: 58, enabled: adReady && !closed, whyDisabled: closed ? why : L("ad_not_ready"), action: watchAd)
+                    if stuckOffer {
+                        Button { Router.shared.openSpecial(.stuck, from: "lose") } label: {
+                            ZStack {
+                                Stretch("panel_plank", cap: 0.3)
+                                HStack(spacing: 6) {
+                                    Sprite("panda_stuck").frame(width: 52, height: 52)
+                                    GameText(L("stuck_title"), size: 15).frame(width: 120, alignment: .leading)
+                                    ZStack {
+                                        Stretch("btn_green", cap: 0.3)
+                                        GameText(Store.shared.price(.stuck), size: 14)
+                                    }
+                                    .frame(width: 72, height: 40)
+                                }
+                            }
+                            .frame(width: 270, height: 62)
+                        }
+                        .buttonStyle(PressStyle())
+                        .pulse(0.03)
+                    }
                     HStack(spacing: 10) {
                         let lifeNote: String? = closed ? nil : (Player.shared.unlimited ? L("lives_free") : L("minus_life"))
                         ArtButton(art: "btn_blue", title: L("retry"), subtitle: lifeNote, width: 130, height: 58, action: retry)
@@ -849,7 +874,7 @@ struct LosePopup: View {
                 .padding(.top, 34)
                 .padding(.bottom, 22)
             }
-            .frame(width: 320, height: 470)
+            .frame(width: 320, height: stuckOffer ? 540 : 470)
             .offset(y: -30)
         }
     }

@@ -14,13 +14,15 @@ import SwiftUI
 struct ShopItem: Identifiable {
     let id: String          // App Store product id
     let art: String
-    let gems: Int
+    var gems: Int
     let coins: Int
     let boosters: [String: Int]
     let fallbackPrice: String   // shown until the App Store answers (screenshots, no network)
     var label: String? = nil    // "Популярно", "Выгодно"
     var bonus: Int = 0          // % more gems per dollar than the smallest pack
     var unlimitedHours: Double = 0
+    var shells: Int = 0         // expedition shells (backpack)
+    var piggy: Bool = false     // opens the piggy jug: gives the gems saved in it
 
     static let prefix = "com.dawnwell.pandafalls."
     /// consumable (it holds consumables; a non-consumable would be granted again by Restore on every device)
@@ -35,7 +37,21 @@ struct ShopItem: Identifiable {
         ShopItem(id: prefix + "gems5600", art: "gems_5", gems: 5600, coins: 0, boosters: [:], fallbackPrice: "$39.99", bonus: 40),
         ShopItem(id: prefix + "gems15000", art: "gems_6", gems: 15000, coins: 0, boosters: [:], fallbackPrice: "$99.99", label: "best", bonus: 50),
     ]
-    static var all: [ShopItem] { [starter] + gemPacks }
+    /// after the 3rd loss in a row on one level
+    static let stuck = ShopItem(id: prefix + "stuckoffer", art: "panda_stuck", gems: 100, coins: 0,
+                                boosters: ["compass": 3, "turn": 3, "hammer": 3], fallbackPrice: "$0.99")
+    /// expedition helper: shells now + gems + boosters
+    static let backpack = ShopItem(id: prefix + "backpack", art: "offer_backpack", gems: 200, coins: 0,
+                                   boosters: ["compass": 2, "turn": 2, "hammer": 2], fallbackPrice: "$2.99", shells: 150)
+    /// the jug fills with gems from wins; buying opens it
+    static let piggyJug = ShopItem(id: prefix + "piggy", art: "jug_full", gems: 0, coins: 0, boosters: [:],
+                                   fallbackPrice: "$1.99", piggy: true)
+    static let coinPacks: [ShopItem] = [
+        ShopItem(id: prefix + "coins_s", art: "coins_pack_s", gems: 0, coins: 1000, boosters: [:], fallbackPrice: "$0.99"),
+        ShopItem(id: prefix + "coins_m", art: "coins_pack_m", gems: 0, coins: 3500, boosters: [:], fallbackPrice: "$2.99", label: "popular", bonus: 15),
+        ShopItem(id: prefix + "coins_l", art: "coins_pack_l", gems: 0, coins: 7000, boosters: [:], fallbackPrice: "$4.99", label: "best", bonus: 40),
+    ]
+    static var all: [ShopItem] { [starter, stuck, backpack, piggyJug] + gemPacks + coinPacks }
     /// the first (non-consumable) starter id, never sold any more; only an unfinished transaction can still name it
     static let legacyStarter = prefix + "starter"
     static func find(_ id: String) -> ShopItem? { id == legacyStarter ? starter : all.first { $0.id == id } }
@@ -123,6 +139,12 @@ final class Store: ObservableObject {
         for (k, v) in item.boosters { s.boosters[k, default: 0] += v }
         if item.unlimitedHours > 0 { s.unlimitedUntil = max(s.unlimitedUntil, Date()).addingTimeInterval(item.unlimitedHours * 3600) }
         if item.id == ShopItem.starter.id { s.starterBought = true }
+        if item.shells > 0 { s.expShells += item.shells }
+        if item.piggy {
+            s.gems += s.piggy
+            s.piggyLast = s.piggy
+            s.piggy = 0
+        }
     }
 
     @discardableResult
@@ -137,7 +159,11 @@ final class Store: ObservableObject {
             s.paidCount += 1
         }
         Sound.shared.play(.coin)
-        withAnimation(.easeInOut(duration: 0.25)) { Router.shared.offer = false; Router.shared.reward = item }
+        var shown = item
+        if item.piggy { shown.gems = pl.save.piggyLast }
+        withAnimation(.easeInOut(duration: 0.25)) {
+            Router.shared.offer = false; Router.shared.special = nil; Router.shared.reward = shown
+        }
         let value = price.map { NSDecimalNumber(decimal: $0).doubleValue } ?? 0
         let currency = products[item.id]?.priceFormatStyle.currencyCode ?? "USD"
         Track.log("iap_purchase", ["item": short(item.id), "value": value, "currency": currency,
@@ -155,6 +181,7 @@ final class Store: ObservableObject {
         pl.update { s in
             s.grantedTx.append(key)
             s.gems = max(0, s.gems - item.gems)
+            s.expShells = max(0, s.expShells - item.shells)
             s.coins = max(0, s.coins - item.coins)
             for (k, v) in item.boosters { s.boosters[k] = max(0, s.boosters[k, default: 0] - v) }
         }

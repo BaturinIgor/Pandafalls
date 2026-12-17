@@ -11,6 +11,7 @@ struct ShopPopup: View {
     let close: () -> Void
     @ObservedObject private var store = Store.shared
     @ObservedObject private var player = Player.shared
+    @State private var coinsTab = false
 
     var body: some View {
         GeometryReader { g in
@@ -22,10 +23,26 @@ struct ShopPopup: View {
                     Stretch("panel_parchment", cap: 0.3)
                     VStack(spacing: 10) {
                         GameText(L("shop"), size: 26, title: true)
-                        CurrencyPill(icon: "cur_gem", value: fmt(player.save.gems), width: 130)
-                        if !player.save.starterBought { starterBanner(width: w - 40) }
-                        LazyVGrid(columns: Array(repeating: GridItem(.fixed(cell), spacing: 8), count: 3), spacing: 8) {
-                            ForEach(ShopItem.gemPacks) { packCell($0, size: cell) }
+                        HStack(spacing: 8) {
+                            CurrencyPill(icon: "cur_gem", value: fmt(player.save.gems), width: 120)
+                            CurrencyPill(icon: "cur_coin", value: fmt(player.save.coins), width: 120)
+                        }
+                        if Offers.coins || Piggy.on {
+                            HStack(spacing: 8) {
+                                tab(L("tab_gems"), on: !coinsTab) { coinsTab = false }
+                                tab(L("tab_coins"), on: coinsTab) { coinsTab = true }
+                            }
+                        }
+                        if coinsTab {
+                            if Piggy.on { piggyBanner(width: w - 40) }
+                            if Offers.coins {
+                                HStack(spacing: 8) { ForEach(ShopItem.coinPacks) { packCell($0, size: cell) } }
+                            }
+                        } else {
+                            if !player.save.starterBought { starterBanner(width: w - 40) }
+                            LazyVGrid(columns: Array(repeating: GridItem(.fixed(cell), spacing: 8), count: 3), spacing: 8) {
+                                ForEach(ShopItem.gemPacks) { packCell($0, size: cell) }
+                            }
                         }
                         Button { Task { await store.restore() } } label: {
                             GameText(L("restore"), size: 13, color: Theme.ink, outline: Theme.cream)
@@ -45,6 +62,43 @@ struct ShopPopup: View {
             .position(x: g.size.width / 2, y: g.size.height / 2)
         }
         .onAppear { Track.log("shop_open", ["level": Player.shared.save.level]) }
+    }
+
+    private func tab(_ title: String, on: Bool, _ action: @escaping () -> Void) -> some View {
+        Button { Sound.shared.play(.tick); withAnimation(.easeInOut(duration: 0.2)) { action() } } label: {
+            ZStack {
+                Stretch(on ? "btn_green" : "btn_grey", cap: 0.3)
+                GameText(title, size: 15)
+            }
+            .frame(width: 130, height: 44)
+        }
+        .buttonStyle(PressStyle())
+    }
+
+    /// the jug: grey button with "save N more" until it holds enough, then it can be opened
+    private func piggyBanner(width: CGFloat) -> some View {
+        let n = player.save.piggy
+        let ready = n >= Piggy.open
+        return ZStack {
+            Stretch("panel_plank", cap: 0.3)
+            HStack(spacing: 8) {
+                Sprite(Piggy.art(n)).frame(width: 70, height: 70)
+                VStack(alignment: .leading, spacing: 2) {
+                    GameText(L("piggy"), size: 17)
+                    HStack(spacing: 3) {
+                        Sprite("cur_gem").frame(width: 20, height: 20)
+                        GameText("\(n) / \(Piggy.cap)", size: 13)
+                    }
+                    GameText(ready ? L("piggy_ready") : L("piggy_more", Piggy.open - n), size: 12)
+                }
+                .frame(width: width - 70 - 90 - 30, alignment: .leading)
+                ArtButton(art: "btn_green", title: store.price(.piggyJug), width: 90, height: 48,
+                          enabled: ready && store.busy == nil, whyDisabled: L("piggy_more", Piggy.open - n)) {
+                    Task { await store.buy(.piggyJug) }
+                }
+            }
+        }
+        .frame(width: width, height: 96)
     }
 
     private func starterBanner(width: CGFloat) -> some View {
@@ -78,7 +132,7 @@ struct ShopPopup: View {
                 Stretch("panel_board", cap: 0.3)
                 VStack(spacing: 2) {
                     Sprite(item.art).frame(width: size * 0.72, height: size * 0.62)
-                    GameText(fmtFull(item.gems), size: 16)
+                    GameText(fmtFull(item.gems > 0 ? item.gems : item.coins), size: 16)
                     GameText(item.bonus > 0 ? "+\(item.bonus)%" : " ", size: 13)
                     ZStack {
                         Stretch(busy ? "btn_grey" : "btn_green", cap: 0.3)
@@ -169,6 +223,7 @@ struct RewardPopup: View {
                 HStack(spacing: 14) {
                     if item.gems > 0 { row("cur_gem", "+" + fmtFull(item.gems)) }
                     if item.coins > 0 { row("cur_coin", "+" + fmtFull(item.coins)) }
+                    if item.shells > 0 { row("shell_m", "+" + fmtFull(item.shells)) }
                 }
                 if let nb = item.boosters.values.max(), nb > 0 {
                     HStack(spacing: 10) {
@@ -274,5 +329,52 @@ struct LivesPopup: View {
                 DispatchQueue.main.asyncAfter(deadline: .now() + 0.7) { Router.shared.openOffer() }
             }
         }
+    }
+}
+
+/// One-item offer: the stuck pack after a 3rd loss, the expedition backpack.
+struct SpecialOffer: View {
+    let item: ShopItem
+    let close: () -> Void
+    @ObservedObject private var store = Store.shared
+
+    var body: some View {
+        let stuck = item.id == ShopItem.stuck.id
+        ZStack(alignment: .topTrailing) {
+            ZStack {
+                Stretch("panel_parchment", cap: 0.3)
+                VStack(spacing: 10) {
+                    GameText(L(stuck ? "stuck_title" : "backpack_title"), size: 24, title: true)
+                    Sprite(item.art).frame(width: 190, height: 160)
+                        .bob(3, period: 2.4)
+                    GameText(L(stuck ? "stuck_sub" : "backpack_sub"), size: 14, color: Theme.ink, outline: Theme.cream)
+                        .frame(width: 270)
+                    HStack(spacing: 10) {
+                        if item.shells > 0 { content("shell_m", "+\(item.shells)") }
+                        if item.gems > 0 { content("cur_gems", "+\(item.gems)") }
+                    }
+                    HStack(spacing: 10) {
+                        content("bst_compass", "×\(item.boosters["compass"] ?? 0)")
+                        content("bst_free_turn", "×\(item.boosters["turn"] ?? 0)")
+                        content("bst_hammer", "×\(item.boosters["hammer"] ?? 0)")
+                    }
+                    ArtButton(art: "btn_green", title: store.price(item), width: 230, height: 64,
+                              enabled: store.busy == nil) { Task { await store.buy(item) } }
+                }
+                .padding(.vertical, 22)
+            }
+            .frame(width: 320, height: 540)
+            Button(action: close) { Sprite("btn_close").frame(width: 48, height: 48) }
+                .buttonStyle(PressStyle())
+                .offset(x: 10, y: -10)
+        }
+    }
+
+    private func content(_ icon: String, _ text: String) -> some View {
+        HStack(spacing: 4) {
+            Sprite(icon).frame(width: 40, height: 40)
+            GameText(text, size: 17, color: Theme.ink, outline: Theme.cream)
+        }
+        .frame(width: 88)
     }
 }

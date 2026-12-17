@@ -38,3 +38,26 @@ final class ClockTests: XCTestCase {
         XCTAssertLessThanOrEqual(Player.shared.save.unlimitedUntil, Date().addingTimeInterval(3601))
     }
 }
+
+final class OfferTests: XCTestCase {
+    func testPiggyOpensWithSavedGems() {
+        var s = PlayerSave()
+        s.piggy = 400
+        let gems = s.gems
+        Store.add(.piggyJug, to: &s)
+        XCTAssertEqual(s.gems, gems + 400)
+        XCTAssertEqual(s.piggy, 0)
+        XCTAssertEqual(s.piggyLast, 400)
+    }
+
+    func testBackpackGivesShells() {
+        var s = PlayerSave()
+        Store.add(.backpack, to: &s)
+        XCTAssertEqual(s.expShells, 150)
+        XCTAssertEqual(s.boosters["hammer"], 1 + 2)
+    }
+
+    func testEveryProductIdIsUnique() {
+        XCTAssertEqual(Set(ShopItem.all.map(\.id)).count, ShopItem.all.count)
+    }
+}
