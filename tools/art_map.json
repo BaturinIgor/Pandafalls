@@ -417,6 +417,22 @@
     "cf_gem",
     "cf_ribbon"
    ]
+  },
+  "r8/coin_packs.png": {
+   "size": 256,
+   "names": [
+    "coins_pack_s",
+    "coins_pack_m",
+    "coins_pack_l"
+   ]
+  },
+  "r8/piggy_jug.png": {
+   "size": 256,
+   "names": [
+    "jug_empty",
+    "jug_half",
+    "jug_full"
+   ]
   }
  },
  "singles": {
@@ -544,6 +560,22 @@
   "r8/honeypot_dry.png": {
    "size": 256,
    "name": "ov_honeypot_dry"
+  },
+  "r8/star_chest.png": {
+   "size": 256,
+   "name": "star_chest"
+  },
+  "r8/backpack.png": {
+   "size": 320,
+   "name": "offer_backpack"
+  },
+  "r8/panda_stuck.png": {
+   "size": 384,
+   "name": "panda_stuck"
+  },
+  "r8/honeypot_full.png": {
+   "size": 256,
+   "name": "ov_honeypot_full"
   }
  },
  "frames": {

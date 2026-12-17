@@ -112,16 +112,10 @@ struct TileView: View {
             case .hive:
                 HiveSprite(rotation: t.rotation, size: size)
             case .honeyPot:
-                // an empty honey pot must not look like an empty pond: own art when Igor's arrives,
-                // until then the pond bowl carries the honey-pot goal icon
-                if Art.image("ov_honeypot_dry") != nil {
-                    Sprite("ov_honeypot_dry")
-                } else {
-                    Sprite("ov_pond_dry")
-                    Sprite("goal_honey").padding(size * 0.22).opacity(filled ? 0 : 0.9)
-                }
-                Sprite("ov_pond_honey").opacity(filled ? 1 : 0)
-                    .scaleEffect(filled ? 1 : 0.6)
+                // own honey-pot art: empty honeycomb bowl, then the same bowl full of honey (cross-fade)
+                Sprite("ov_honeypot_dry")
+                Sprite("ov_honeypot_full").opacity(filled ? 1 : 0)
+                    .scaleEffect(filled ? 1 : 0.92)
                     .animation(.easeOut(duration: 0.5).delay(delay), value: filled)
             default:
                 ZStack {

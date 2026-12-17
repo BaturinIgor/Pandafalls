@@ -204,7 +204,7 @@ struct HomeView: View {
                     sparkle += 1
                     Track.earn("coins", r.coins, from: "star_chest"); Track.earn("gems", r.gems, from: "star_chest")
                     withAnimation(.easeInOut(duration: 0.25)) {
-                        Router.shared.prize = Prize(title: L("star_chest"), chest: "goal_chest",
+                        Router.shared.prize = Prize(title: L("star_chest"), chest: "star_chest",
                                                     coins: r.coins, gems: r.gems, booster: r.booster)
                     }
                     Cloud.shared.push(force: true)
