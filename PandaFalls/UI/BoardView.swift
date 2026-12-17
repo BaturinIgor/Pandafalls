@@ -100,6 +100,7 @@ struct TileView: View {
         let spin = session.spins[cell.y * session.board.w + cell.x]
         let golden = LevelKind.of(session.def.id) == .golden
         let honey = session.flow.honey.contains(cell)
+        let caps = Self.caps(session.board, cell)
 
         ZStack {
             switch t.kind {
@@ -150,11 +151,34 @@ struct TileView: View {
                 .scaleEffect(1.015)
                 .rotationEffect(.degrees(Double(spin) * 90))
                 .animation(.easeInOut(duration: 0.22), value: spin)
+                // an arm that meets nothing ends in a rounded stone end, not a flat cut
+                .mask {
+                    ZStack {
+                        Rectangle()
+                        ForEach(caps, id: \.self) { d in
+                            Rectangle().frame(width: size * 0.4, height: size * 0.36)
+                                .offset(x: size * 0.31).rotationEffect(.degrees(Double(d.rawValue - 1) * 90))
+                                .blendMode(.destinationOut)
+                        }
+                    }
+                    .compositingGroup()
+                }
+                ForEach(caps, id: \.self) { d in
+                    ZStack {
+                        Sprite("ch_cap_dry")
+                        Sprite(honey || golden ? "ch_cap_gold" : "ch_cap_wet").opacity(wet ? 1 : 0)
+                            .animation(.easeOut(duration: 0.18).delay(wet ? delay : 0), value: wet)
+                    }
+                    .scaleEffect(1.015)
+                    .rotationEffect(.degrees(Double(d.rawValue - 1) * 90))
+                    .transition(.opacity)
+                }
             }
             if t.ice > 0 {
                 // ice sits on top and does not turn; every tap breaks a layer
                 ZStack {
-                    Sprite(t.ice > 1 ? "ov_ice_slab_2" : "ov_ice_slab_1").opacity(t.ice > 1 ? 0.62 : 0.48)   // an ice slab; the pipe under it still reads
+                    // one layer: clear ice (the pipe reads through it); two: a thick frosted slab
+                    Sprite(t.ice > 1 ? "ov_ice_slab_2" : "ov_ice_clear").opacity(t.ice > 1 ? 0.62 : 1)
                     if t.ice > 1 {
                         ZStack { Sprite("count_badge"); GameText("\(t.ice)", size: max(12, size * 0.2)) }
                             .frame(width: size * 0.36, height: size * 0.36)
@@ -236,6 +260,19 @@ struct TileView: View {
         case .tee: return "t"
         case .cross: return "cross"
         default: return "end"
+        }
+    }
+
+    /// Arms of a plain channel that meet nothing (board edge, a closed side, a rock). A fogged
+    /// neighbour is unknown, so its side is never capped (no peeking through the fog).
+    static func caps(_ b: Board, _ c: Cell) -> [Dir] {
+        let t = b[c]
+        guard [.straight, .corner, .tee, .cross, .end].contains(t.kind), !t.fog else { return [] }
+        return Dir.allCases.filter { d in
+            guard t.openings().contains(d) else { return false }
+            let n = Cell(y: c.y + d.dy, x: c.x + d.dx)
+            guard b.inside(n) else { return true }
+            return !b[n].fog && !b[n].openings().contains(d.opposite)
         }
     }
 }

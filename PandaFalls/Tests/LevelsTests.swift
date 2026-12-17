@@ -274,4 +274,12 @@ final class PlayerTests: XCTestCase {
         XCTAssertFalse(Cloud.cloudWins(cloud: cloud, local: p.save), "the same cloud copy never wins again")
         XCTAssertFalse(p.spendGems(-5), "no negative spend")
     }
+
+    func testOpenArmsGetARoundedEnd() {
+        // a straight between the board edge and a rock: both arms are capped; next to a fog, never
+        let b = Board(w: 2, h: 1, tiles: [Tile(kind: .straight, rotation: 0), Tile(kind: .rock, rotation: 0)])
+        XCTAssertEqual(Set(TileView.caps(b, Cell(y: 0, x: 0))), [.left, .right])
+        var f = b; f.tiles[1] = Tile(kind: .straight, rotation: 0); f.tiles[1].fog = true
+        XCTAssertEqual(TileView.caps(f, Cell(y: 0, x: 0)), [.left])
+    }
 }
