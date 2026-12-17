@@ -22,6 +22,8 @@ struct PandaFallsApp: App {
     var body: some Scene {
         WindowGroup {
             RootView()
+                // Arabic text still runs right-to-left inside its labels; the art-based layout stays put
+                .environment(\.layoutDirection, .leftToRight)
                 .preferredColorScheme(.light)
                 .statusBarHidden(false)
                 .task {

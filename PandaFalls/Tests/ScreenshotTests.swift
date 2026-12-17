@@ -70,7 +70,7 @@ final class ScreenshotTests: XCTestCase {
         Player.shared.replace(mid)
 
         let langsEnv = ProcessInfo.processInfo.environment["SCREENSHOT_LANGS"] ?? ""
-        let langs = langsEnv.isEmpty ? ["ru", "en"] : langsEnv.split(separator: ",").map(String.init)
+        let langs = langsEnv.isEmpty ? Loc.all : langsEnv.split(separator: ",").map(String.init)
         let sizeNames = (ProcessInfo.processInfo.environment["SCREENSHOT_SIZES"] ?? "")
             .split(separator: ",").map { $0.trimmingCharacters(in: .whitespaces) }.filter { Self.devices[$0] != nil }
         let names = Set((ProcessInfo.processInfo.environment["SCREENSHOT_NAMES"] ?? "")

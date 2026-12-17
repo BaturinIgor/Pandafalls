@@ -6,10 +6,42 @@
 import Foundation
 
 enum Loc {
-    static var lang: String = {
-        let l = Locale.preferredLanguages.first?.prefix(2).lowercased() ?? "en"
-        return ["ru", "be", "kk"].contains(String(l)) ? "ru" : "en"
-    }()
+    /// The 20 shipped languages (ru / en live in `table`, the rest in Resources/l10n/loc_<lang>.json).
+    static let all = ["en", "ru", "de", "fr", "es", "it", "pt-BR", "nl", "sv", "pl", "tr", "uk", "ar", "id", "th", "vi",
+                      "ja", "ko", "zh-Hans", "zh-Hant"]
+
+    static var lang: String = pick(Locale.preferredLanguages)
+
+    /// First preferred language we ship; Belarusian / Kazakh players read Russian, any Portuguese gets pt-BR.
+    static func pick(_ preferred: [String]) -> String {
+        for p in preferred {
+            let id = p.lowercased()
+            let base = String(id.prefix(while: { $0 != "-" && $0 != "_" }))
+            switch base {
+            case "ru", "be", "kk": return "ru"
+            case "pt": return "pt-BR"
+            case "zh":
+                // zh-Hant (Taiwan, Hong Kong, Macau) or simplified for the rest
+                if id.contains("hant") || id.contains("-tw") || id.contains("-hk") || id.contains("-mo") { return "zh-Hant" }
+                return "zh-Hans"
+            case "nb", "no", "da": continue
+            default:
+                if let hit = all.first(where: { $0 == base }) { return hit }
+            }
+        }
+        return "en"
+    }
+
+    private static var cache: [String: [String: String]] = [:]
+    static func strings(_ l: String) -> [String: String] {
+        if let c = cache[l] { return c }
+        var d: [String: String] = [:]
+        if let u = Bundle.main.url(forResource: "loc_\(l)", withExtension: "json"),
+           let data = try? Data(contentsOf: u),
+           let j = try? JSONDecoder().decode([String: String].self, from: data) { d = j }
+        cache[l] = d
+        return d
+    }
 
     static let table: [String: (ru: String, en: String)] = [
         "play": ("Играть", "Play"),
@@ -201,7 +233,11 @@ enum Loc {
 
 /// Russian plural for "ход": 1 ход, 2 хода, 5 ходов.
 func movesWord(_ n: Int) -> String {
-    guard Loc.lang == "ru" else { return n == 1 ? "1 move" : "\(n) moves" }
+    if Loc.lang == "en" { return n == 1 ? "1 move" : "\(n) moves" }
+    if Loc.lang != "ru" {
+        let w = L("moves")
+        return "\(n) " + (Loc.lang == "de" ? w : w.lowercased())
+    }
     let m10 = n % 10, m100 = n % 100
     let w = (m10 == 1 && m100 != 11) ? "ход" : ((2...4).contains(m10) && !(12...14).contains(m100) ? "хода" : "ходов")
     return "\(n) \(w)"
@@ -209,7 +245,11 @@ func movesWord(_ n: Int) -> String {
 
 func L(_ key: String) -> String {
     guard let e = Loc.table[key] else { return key }
-    return Loc.lang == "ru" ? e.ru : e.en
+    switch Loc.lang {
+    case "ru": return e.ru
+    case "en": return e.en
+    default: return Loc.strings(Loc.lang)[key] ?? e.en
+    }
 }
 
 func L(_ key: String, _ args: CVarArg...) -> String {
