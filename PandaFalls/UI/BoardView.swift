@@ -21,6 +21,7 @@ enum BoardArt {
 struct BoardView: View {
     @ObservedObject var session: GameSession
     let size: CGSize   // space available for the whole island
+    @State private var lastWet = 0
 
     var body: some View {
         let b = session.board
@@ -56,6 +57,14 @@ struct BoardView: View {
             }
         }
         .frame(width: size.width, height: size.height)
+        .onChange(of: session.flow.wet.count) { n in
+            // the water runs on into new channels: a soft bubbling, once per move
+            if n > lastWet, session.state == .playing || session.state == .won {
+                Sound.shared.play(.water, volume: 0.55)
+            }
+            lastWet = n
+        }
+        .onAppear { lastWet = session.flow.wet.count }
     }
 
     private func grid(tile: CGFloat) -> some View {

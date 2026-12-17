@@ -27,9 +27,12 @@ sfx_card_flip, sfx_pack_open, sfx_dice_roll
                         https://opengameart.org/content/54-casino-sound-effects-cards-dice-chips
 sfx_coin, sfx_stamp     Kenney "RPG Audio" (50 RPG sound effects), CC0 - www.kenney.nl
                         https://opengameart.org/content/50-rpg-sound-effects
-sfx_dig_crumble, sfx_dice_land, sfx_merge_pop, sfx_winter_bells
+sfx_dig_crumble, sfx_dice_land, sfx_winter_bells
                         "100 CC0 SFX" by rubberduck, CC0
                         https://opengameart.org/content/100-cc0-sfx
+sfx_water_bubble (bubble_01), sfx_water_splash (splash_03), amb_water (loop_water_02)
+                        "40 CC0 water / splash / slime SFX" by rubberduck, CC0
+                        https://opengameart.org/content/40-cc0-water-splash-slime-sfx
 Changes to SFX: trimmed silence, mono 44.1 kHz, level-normalised (winter bells low-passed).
 All other sounds are synthesized in code (SoundEngine.swift).
 

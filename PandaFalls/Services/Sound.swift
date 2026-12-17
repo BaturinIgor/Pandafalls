@@ -8,7 +8,7 @@ import Foundation
 import AVFoundation
 
 enum Sfx: String {
-    case turn = "sfx_click", tick = "sfx_tick", fill = "sfx_merge_pop", win = "sfx_win",
+    case turn = "sfx_click", tick = "sfx_tick", fill = "sfx_water_splash", water = "sfx_water_bubble", win = "sfx_win",
          fanfare = "sfx_fanfare", coin = "sfx_coin", fail = "sfx_fail", sparkle = "sfx_sparkle",
          thud = "sfx_thud", flip = "sfx_card_flip", reveal = "sfx_dig_reveal"
 }
@@ -18,6 +18,7 @@ final class Sound {
     private var pools: [Sfx: [AVAudioPlayer]] = [:]
     private var music: AVAudioPlayer?
     private var musicName: String?
+    private var ambience: AVAudioPlayer?
 
     private init() {
         try? AVAudioSession.sharedInstance().setCategory(.ambient, options: [.mixWithOthers])
@@ -44,6 +45,7 @@ final class Sound {
     /// "home" or "level". Crossfades when the track changes.
     func music(_ track: String) {
         let name = track == "home" ? "music_main" : "music_event_merge"
+        waterAmbience(track == "level")
         guard Player.shared.save.music, !Services.isTesting else { stopMusic(); return }
         if musicName == name, music?.isPlaying == true { return }
         let old = music
@@ -55,6 +57,23 @@ final class Sound {
         p.play()
         p.setVolume(0.35, fadeDuration: 0.8)
         music = p; musicName = name
+    }
+
+    /// A quiet running-water loop under the level music (CC0, see CREDITS.txt).
+    func waterAmbience(_ on: Bool) {
+        guard on, Player.shared.save.sound, !Services.isTesting else {
+            let a = ambience; ambience = nil
+            a?.setVolume(0, fadeDuration: 0.4)
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.45) { a?.stop() }
+            return
+        }
+        if ambience?.isPlaying == true { return }
+        guard let u = url("amb_water", "caf"), let p = try? AVAudioPlayer(contentsOf: u) else { return }
+        p.numberOfLoops = -1
+        p.volume = 0
+        p.play()
+        p.setVolume(0.16, fadeDuration: 1.2)
+        ambience = p
     }
 
     func stopMusic() {
