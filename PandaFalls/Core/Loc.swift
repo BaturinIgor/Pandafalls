@@ -8,7 +8,7 @@ import Foundation
 enum Loc {
     static var lang: String = {
         let l = Locale.preferredLanguages.first?.prefix(2).lowercased() ?? "en"
-        return ["ru", "uk", "be", "kk"].contains(String(l)) ? "ru" : "en"
+        return ["ru", "be", "kk"].contains(String(l)) ? "ru" : "en"
     }()
 
     static let table: [String: (ru: String, en: String)] = [
