@@ -143,6 +143,8 @@ jobs:
           git init -q -b screens && git add -A
           git -c user.name=ci -c user.email=ci@users.noreply.github.com commit -qm "screens run ${{ github.run_number }} (${{ github.sha }})"
           B=screens; case ",${{ inputs.sizes }}," in *,store,*) B=store-screens;; esac
+          # a language batch gets its own branch, so parallel batches do not overwrite each other
+          L="${{ inputs.langs }}"; [ -n "$L" ] && [ "$B" = screens ] && B="screens-${L%%,*}"
           git push -q -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" "screens:$B"
 
       - name: Gameplay recording (bot plays, frames every 0.35 s)
