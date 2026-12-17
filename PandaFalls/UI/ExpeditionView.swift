@@ -195,12 +195,13 @@ struct ExpeditionView: View {
                     guard Date().timeIntervalSince(lastClaim) > 1 else { return }
                     lastClaim = Date()
                     let final = s.expClaimed == Expedition.goals(s).count - 1
+                    let mainPrize = prizeArt          // read before the claim marks the fountain as owned
                     if let r = player.claimChapter() {
                         sel = max(0, player.save.expClaimed - 1)
                         Track.earn("coins", r.coins, from: "expedition"); Track.earn("gems", r.gems, from: "expedition")
                         withAnimation(.easeInOut(duration: 0.25)) {
                             // the last chapter gives the main prize itself, not another chest
-                            Router.shared.prize = Prize(title: L(final ? "exp_done" : "exp_chapter_done"), chest: final ? prizeArt : "goal_chest",
+                            Router.shared.prize = Prize(title: L(final ? "exp_done" : "exp_chapter_done"), chest: final ? mainPrize : "goal_chest",
                                                         coins: r.coins, gems: r.gems, booster: r.booster)
                         }
                     }

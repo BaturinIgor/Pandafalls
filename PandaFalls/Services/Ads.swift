@@ -39,8 +39,10 @@ final class Ads: NSObject, ObservableObject {
     #endif
 
     /// Consent form (EU etc.) → SDK start. Called once at launch.
+    private var bootstrapping = false
     func bootstrap() {
-        guard !Services.isTesting, !started else { return }
+        guard !Services.isTesting, !started, !bootstrapping else { return }
+        bootstrapping = true
         #if canImport(UserMessagingPlatform)
         let params = RequestParameters()
         ConsentInformation.shared.requestConsentInfoUpdate(with: params) { [weak self] _ in
@@ -57,6 +59,7 @@ final class Ads: NSObject, ObservableObject {
     }
 
     private func startIfAllowed() {
+        bootstrapping = false
         #if canImport(UserMessagingPlatform)
         guard ConsentInformation.shared.canRequestAds else { return }
         #endif
@@ -85,11 +88,21 @@ final class Ads: NSObject, ObservableObject {
         }
     }
 
+    /// Back in the app: start the SDK if an offline launch never did, reload a missing ad now.
+    func wake() {
+        guard !Services.isTesting else { return }
+        if !started { bootstrap(); return }
+        if !rewardedReady && !loading { retryDelay = 30; load() }
+    }
+    private var loading = false
+
     private func load() {
+        loading = true
         #if canImport(GoogleMobileAds)
         RewardedAd.load(with: AdUnit.rewarded, request: Request()) { [weak self] ad, error in
             DispatchQueue.main.async {
                 guard let self else { return }
+                self.loading = false
                 if let ad {
                     ad.fullScreenContentDelegate = self
                     // ad revenue goes to analytics (Firebase links it to LTV / ROAS)

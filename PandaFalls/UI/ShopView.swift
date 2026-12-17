@@ -260,12 +260,17 @@ struct LivesPopup: View {
                 .buttonStyle(PressStyle())
                 .offset(x: 10, y: -10)
         }
-        .onReceive(tick) { now = $0; Player.shared.refillLives(now: $0); if Player.shared.save.lives >= Player.maxLives { close() } }
+        .onReceive(tick) { now = $0; Player.shared.refillLives(now: $0)
+            if Player.shared.save.lives >= Player.maxLives || Player.shared.unlimited { close() } }
         .onAppear {
             // out of lives is the moment the starter pack helps most: shown once, by itself
             let p = Player.shared
-            if !p.save.starterBought && !p.hasLives && !Services.isTesting && !UserDefaults.standard.bool(forKey: "starterAuto") {
-                UserDefaults.standard.set(true, forKey: "starterAuto")
+            // not over a lost level (no sales pitch at the moment of defeat), and its own once-flag
+            var onLevel = false
+            if case .level = Router.shared.screen { onLevel = true }
+            if !p.save.starterBought && !p.hasLives && !onLevel && !Services.isTesting
+                && !UserDefaults.standard.bool(forKey: "starterAutoLives") {
+                UserDefaults.standard.set(true, forKey: "starterAutoLives")
                 DispatchQueue.main.asyncAfter(deadline: .now() + 0.7) { Router.shared.openOffer() }
             }
         }

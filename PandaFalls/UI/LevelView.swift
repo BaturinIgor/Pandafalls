@@ -205,7 +205,9 @@ struct LevelView: View {
         return HStack(spacing: 8) {
             Button {
                 Sound.shared.play(.tick)
-                if session.movesLeft < session.movesGranted && session.state == .playing {
+                if closed {
+                    Router.shared.go(.home)   // the life for this board is already paid
+                } else if session.movesLeft < session.movesGranted && session.state == .playing {
                     showQuit = true
                 } else if session.state == .lost {
                     giveUp()          // left before the lose popup: still a lost attempt (costs the life)
@@ -265,6 +267,7 @@ struct LevelView: View {
     private func booster(_ id: String, art: String, use: @escaping () -> Bool) -> some View {
         BoosterButton(art: art, count: player.save.boosters[id] ?? 0,
                       enabled: session.state == .playing && !closed && !(tutorial && level == 1),
+                      why: closed ? L("attempt_closed") : (tutorial && level == 1 ? L("booster_later") : nil),
                       size: 66 * min(1, (UIScreen.main.bounds.width - 32 - 28) / 372)) {
             guard (Player.shared.save.boosters[id] ?? 0) > 0 else {
                 Sound.shared.play(.tick)
@@ -392,6 +395,7 @@ struct LevelView: View {
     /// Restart button: free before the first move, otherwise (after our own popup) it costs a life.
     private func restartTapped() {
         Sound.shared.play(.tick)
+        if closed { Player.shared.refillLives(); if Player.shared.hasLives { Router.shared.restart(level) } else { Router.shared.openLives("restart") }; return }
         guard session.state == .playing else { return }
         if session.movesLeft < session.movesGranted { showRestart = true } else { Router.shared.restart(level) }
     }
@@ -406,7 +410,8 @@ struct LevelView: View {
     }
 
     private func retry() {
-        if closed { Router.shared.openLives("retry"); return }   // the life is already paid: just get lives
+        Player.shared.refillLives()
+        if closed { if Player.shared.hasLives { Router.shared.restart(level) } else { Router.shared.openLives("retry") }; return }   // the life is already paid: just get lives
         guard !busy else { return }
         busy = true
         track("retry")
@@ -444,6 +449,7 @@ struct LevelView: View {
 
     private func next() {
         Sound.shared.play(.tick)
+        Player.shared.refillLives()
         Ads.shared.askTrackingIfNeeded(level: level)
         let p = Player.shared
         if replay { Router.shared.go(.map); return }
@@ -585,11 +591,13 @@ struct BoosterButton: View {
     let art: String
     let count: Int
     var enabled = true
+    /// said in a toast when the greyed booster is tapped (never a silent tap)
+    var why: String? = nil
     var size: CGFloat = 66
     let action: () -> Void
 
     var body: some View {
-        Button(action: action) {
+        Button(action: { if enabled { action() } else if let w = why { Router.shared.say(w); Haptic.tap() } }) {
             ZStack {
                 Sprite("btn_round_brown")
                 // the compass hangs from its ring: lift it so its body sits in the middle
@@ -606,7 +614,6 @@ struct BoosterButton: View {
             .opacity(enabled ? 1 : 0.75)
         }
         .buttonStyle(PressStyle())
-        .disabled(!enabled)
     }
 }
 
@@ -836,7 +843,7 @@ struct LosePopup: View {
                     HStack(spacing: 10) {
                         let lifeNote: String? = closed ? nil : (Player.shared.unlimited ? L("lives_free") : L("minus_life"))
                         ArtButton(art: "btn_blue", title: L("retry"), subtitle: lifeNote, width: 130, height: 58, action: retry)
-                        ArtButton(art: "btn_red", title: L("give_up"), subtitle: lifeNote, width: 130, height: 58, action: giveUp)
+                        ArtButton(art: "btn_blue", title: L("give_up"), subtitle: lifeNote, width: 130, height: 58, action: giveUp)
                     }
                 }
                 .padding(.top, 34)
@@ -927,7 +934,8 @@ struct BoosterShopPopup: View {
                         .multilineTextAlignment(.center).frame(width: 240)
                         .fixedSize(horizontal: false, vertical: true)
                     ArtButton(art: "btn_green", title: "\(price)", icon: "cur_coin",
-                              width: 220, height: 62, enabled: coins >= price) {
+                              width: 220, height: 62, enabled: coins >= price,
+                              whyDisabled: L("coins_short", price - coins)) {
                         if Player.shared.buyBooster(booster) {
                             Sound.shared.play(.coin)
                             Track.spend("coins", price, on: "booster_" + booster)

@@ -118,10 +118,11 @@ enum DailyGift {
         Reward(coins: 0, gems: 0, booster: "turn"), Reward(coins: 150, gems: 0, booster: nil),
         Reward(coins: 200, gems: 15, booster: "hammer"),
     ]
-    static func dayKey(_ d: Date = Date()) -> String {
-        let f = DateFormatter(); f.calendar = Calendar(identifier: .gregorian); f.dateFormat = "yyyy-MM-dd"
-        return f.string(from: d)
-    }
+    private static let keyFormat: DateFormatter = {
+        let f = DateFormatter(); f.calendar = Calendar(identifier: .gregorian); f.locale = Locale(identifier: "en_US_POSIX")
+        f.dateFormat = "yyyy-MM-dd"; return f
+    }()
+    static func dayKey(_ d: Date = Date()) -> String { keyFormat.string(from: d) }
 }
 
 /// Booster prices in coins (the coin sink) — the shop popup and "+5 moves" escalation.
@@ -214,7 +215,8 @@ final class Player: ObservableObject {
         // clock turned back: a stamp in the future would block lives until real time catches up,
         // and an "unlimited" end far ahead would last for months
         if save.livesStamp > now && save.livesStamp != .distantPast { update { $0.livesStamp = now } }
-        if save.unlimitedUntil > now.addingTimeInterval(7 * 86400) { update { $0.unlimitedUntil = now.addingTimeInterval(3600) } }
+        // nothing sells more than a few hours of unlimited lives: an end far ahead means the clock went back
+        if save.unlimitedUntil > now.addingTimeInterval(6 * 3600) { update { $0.unlimitedUntil = now.addingTimeInterval(3600) } }
         guard save.lives < Self.maxLives else { return }
         let gained = Int(now.timeIntervalSince(save.livesStamp) / Self.lifeSeconds)
         guard gained > 0 else { return }
@@ -333,14 +335,15 @@ final class Player: ObservableObject {
         }
     }
 
-    var giftAvailable: Bool { save.giftDay != DailyGift.dayKey() }
+    var giftAvailable: Bool { save.giftDay.isEmpty || DailyGift.dayKey() > save.giftDay }
     /// The gift is worth a trip home only before its popup was seen today (closing it with X counts).
     var giftWaitsAtHome: Bool { giftAvailable && save.level > 2 && save.giftShown != DailyGift.dayKey() }
 
     /// Claims today's gift; returns the reward (nil if already taken today).
     func claimGift(now: Date = Date()) -> DailyGift.Reward? {
         let today = DailyGift.dayKey(now)
-        guard save.giftDay != today else { return nil }
+        // "yyyy-MM-dd" sorts by date: a day before the last claim (clock turned back) gives nothing
+        guard save.giftDay.isEmpty || today > save.giftDay else { return nil }
         let yesterday = DailyGift.dayKey(now.addingTimeInterval(-86_400))
         let streak = save.giftDay == yesterday ? save.giftStreak % 7 + 1 : 1
         let r = DailyGift.cycle[streak - 1]
