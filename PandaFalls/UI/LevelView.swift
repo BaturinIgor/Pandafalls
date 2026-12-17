@@ -541,6 +541,12 @@ struct GoalBar: View {
         let w = height * 2.79
         ZStack {
             Sprite("goal_bar")
+            if goals.count == 2 {
+                // two goals sit left and right; the big centre socket shows the water they wait for
+                Sprite("goal_drop").frame(width: height * 0.42, height: height * 0.42)
+                    .position(x: w * 0.5, y: height / 2)
+                    .opacity(0.9)
+            }
             ForEach(Array(goals.enumerated()), id: \.offset) { i, g in
                 let sock = Self.sockets[order[i]]
                 let d = height * sock.d

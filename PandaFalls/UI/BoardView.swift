@@ -42,8 +42,10 @@ struct BoardView: View {
                 .offset(x: -plazaDX, y: -plazaDY)
                 .allowsHitTesting(false)
             // one seamless paved floor under the whole grid: it never turns, only the channels do
+            // a little wider than the grid, so the paving reaches the plaza's stone rim with no bare strip
             FloorPaving(tile: tile)
-                .frame(width: gridW, height: gridH)
+                .frame(width: gridW + tile * 0.3, height: gridH + tile * 0.3)
+                .clipShape(RoundedRectangle(cornerRadius: tile * 0.12, style: .continuous))
                 .allowsHitTesting(false)
             grid(tile: tile)
                 .frame(width: gridW, height: gridH)

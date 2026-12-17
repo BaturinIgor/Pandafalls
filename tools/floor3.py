@@ -77,6 +77,22 @@ def honey(w):
     o = w.copy(); o[..., :3] = rgb * (1 - m[..., None]) + g * m[..., None]
     return o
 
+def heal(img, opens):
+    """Gemini draws a rounded end-stone where each arm meets the frame, so two tiles side by side show a
+    notch at the joint. Replace the outer strip of every open arm with a strip from deeper inside the same
+    straight arm (cross-faded), so arms run off the edge without a cap."""
+    E, F, OFF = 56, 24, 90   # strip width, cross-fade, how far inside to copy from (at N = 1024)
+    rot = {"L": 0, "U": 3, "R": 2, "D": 1}   # np.rot90 turns that bring the arm to the left edge
+    o = img.copy()
+    for e in opens:
+        k = rot[e]
+        a = np.rot90(o, k).copy()
+        src = a[:, OFF:OFF + E + F].copy()
+        w = np.ones(E + F); w[E:] = np.linspace(1, 0, F)
+        a[:, :E + F] = src * w[None, :, None] + a[:, :E + F] * (1 - w[None, :, None])
+        o = np.rot90(a, -k)
+    return o
+
 def save(arr, name):
     Image.fromarray(arr.astype(np.uint8), "RGBA").resize((SIZE, SIZE), Image.LANCZOS).save(os.path.join(out, name))
 
@@ -87,8 +103,9 @@ b = band(st[:, xs.min() + 15, 3] / 255, 0, 0)
 half = (b[1] - b[0]) / 2
 B = (N / 2 - half, N / 2 + half)
 for k, opens in OPEN.items():
+    dry_w = None
     for kind in ("dry", "wet"):
-        w = warp(rgba(os.path.join(src, f"ch_{kind}_{k}.png")), opens, B)
+        w = heal(warp(rgba(os.path.join(src, f"ch_{kind}_{k}.png")), opens, B), opens)
         if kind == "dry":
             # the dry bed reads as a darker, warmer groove against the sandstone floor
             rgb = w[..., :3].astype(float)
@@ -96,6 +113,13 @@ for k, opens in OPEN.items():
             rgb = (rgb - lum) * 1.25 + lum          # a little more colour
             rgb = rgb * np.array([0.78, 0.71, 0.64]) # darker, warm brown
             w = np.dstack([np.clip(rgb, 0, 255), w[..., 3]])
+            dry_w = w
+        else:
+            # the same stone banks as the dry piece, only the bed fills with water: no change of
+            # material when the water arrives
+            rgb = w[..., :3]
+            m = np.clip(((rgb[..., 2] - rgb[..., 0]) - 10) / 40, 0, 1)[..., None]
+            w = np.dstack([rgb * m + dry_w[..., :3] * (1 - m), np.maximum(w[..., 3], dry_w[..., 3])])
         save(w, f"ch_{kind}_{k}.png")
         if kind == "wet":
             g = gold(w); save(g, f"ch_gold_{k}.png")
