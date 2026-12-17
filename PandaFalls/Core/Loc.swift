@@ -283,7 +283,7 @@ private func rawL(_ key: String) -> String {
 /// as ONE piece inside the right-to-left line. Plain strings and formatted ones go through the same place.
 func arIsolate(_ s: String) -> String {
     guard Loc.lang == "ar" else { return s }
-    return s.replacingOccurrences(of: "[+\\-−]?\\d(?:[\\d  :/.,×–\\-]*\\d)?%?",
+    return s.replacingOccurrences(of: "[+\\-−]?\\d+(?:(?: \\d{3})+|(?:[:/.,×–\\-]\\d+)+)?%?",
                                   with: "\u{2066}$0\u{2069}", options: .regularExpression)
 }
 
