@@ -88,21 +88,22 @@ struct ShopPopup: View {
         return ZStack {
             Stretch("panel_plank", cap: 0.3)
             HStack(spacing: 8) {
-                Sprite(Piggy.art(n)).frame(width: 70, height: 70)
+                Sprite(Piggy.art(n)).frame(width: 60, height: 66)
                 VStack(alignment: .leading, spacing: 2) {
-                    GameText(L("piggy"), size: 17)
+                    GameText(L("piggy"), size: 16, lines: 2, align: .leading)
                     HStack(spacing: 3) {
                         Sprite("cur_gem").frame(width: 20, height: 20)
                         GameText("\(n) / \(Piggy.cap)", size: 13)
                     }
-                    GameText(ready ? L("piggy_ready") : L("piggy_more", Piggy.open - n), size: 12)
+                    GameText(ready ? L("piggy_ready") : L("piggy_more", Piggy.open - n), size: 12, lines: 2, align: .leading)
                 }
-                .frame(width: width - 70 - 90 - 30, alignment: .leading)
+                .frame(maxWidth: .infinity, alignment: .leading)
                 ArtButton(art: "btn_green", title: store.price(.piggyJug), width: 90, height: 48,
                           enabled: ready && store.busy == nil, whyDisabled: L("piggy_more", Piggy.open - n)) {
                     Task { await store.buy(.piggyJug) }
                 }
             }
+            .padding(.horizontal, 12)
         }
         .frame(width: width, height: 96)
     }
@@ -112,18 +113,19 @@ struct ShopPopup: View {
             ZStack {
                 Stretch("panel_plank", cap: 0.3)
                 HStack(spacing: 8) {
-                    Sprite("offer_bundle").frame(width: 64, height: 70)
+                    Sprite("offer_bundle").frame(width: 58, height: 66)
                     VStack(alignment: .leading, spacing: 2) {
-                        GameText(L("starter"), size: 18)
-                        GameText(L("starter_sub"), size: 12)
+                        GameText(L("starter"), size: 17, lines: 2, align: .leading)
+                        GameText(L("starter_sub"), size: 12, lines: 2, align: .leading)
                     }
-                    .frame(width: width - 64 - 84 - 30, alignment: .leading)
+                    .frame(maxWidth: .infinity, alignment: .leading)
                     ZStack {
                         Stretch("btn_green", cap: 0.3)
                         GameText(store.price(.starter), size: 16)
                     }
                     .frame(width: 84, height: 44)
                 }
+                .padding(.horizontal, 12)
             }
             .frame(width: width, height: 92)
         }
@@ -357,7 +359,7 @@ struct SpecialOffer: View {
                     GameText(L(stuck ? "stuck_title" : "backpack_title"), size: 24, title: true)
                     Sprite(item.art).frame(width: 190, height: 160)
                         .bob(3, period: 2.4)
-                    GameText(L(stuck ? "stuck_sub" : "backpack_sub"), size: 14, color: Theme.ink, outline: Theme.cream)
+                    GameText(L(stuck ? "stuck_sub" : "backpack_sub"), size: 14, color: Theme.ink, outline: Theme.cream, lines: 2)
                         .frame(width: 270)
                     HStack(spacing: 10) {
                         if item.shells > 0 { content("shell_m", "+\(item.shells)") }
