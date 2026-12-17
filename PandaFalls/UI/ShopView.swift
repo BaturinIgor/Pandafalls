@@ -11,7 +11,12 @@ struct ShopPopup: View {
     let close: () -> Void
     @ObservedObject private var store = Store.shared
     @ObservedObject private var player = Player.shared
-    @State private var coinsTab = false
+    @State private var coinsTab: Bool
+
+    init(close: @escaping () -> Void, coinsTab: Bool = false) {
+        self.close = close
+        _coinsTab = State(initialValue: coinsTab)
+    }
 
     var body: some View {
         GeometryReader { g in

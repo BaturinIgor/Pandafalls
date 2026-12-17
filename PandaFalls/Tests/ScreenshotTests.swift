@@ -40,6 +40,7 @@ final class ScreenshotTests: XCTestCase {
         while lost.state == .playing, let cell = c { lost.tap(cell) }
         list.append(("lose", AnyView(LevelView(level: 9, session: lost))))
         list.append(("shop", AnyView(ZStack { HomeView(); Scrim(); ShopPopup(close: {}) })))
+        list.append(("shop_coins", AnyView(ZStack { HomeView(); Scrim(); ShopPopup(close: {}, coinsTab: true) })))
         list.append(("offer", AnyView(ZStack { HomeView(); Scrim(); StarterOffer(close: {}) })))
         list.append(("lives", AnyView(ZStack { HomeView(); Scrim(); LivesPopup(close: {}) })))
         list.append(("map", AnyView(MapView())))
