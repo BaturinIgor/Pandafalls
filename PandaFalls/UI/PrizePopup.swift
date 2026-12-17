@@ -12,6 +12,10 @@ struct Prize: Equatable {
     let coins: Int
     let gems: Int
     let booster: String?
+    /// a new expedition: the button says "Let's go!" and leads there
+    var openExpedition = false
+    /// the expedition's main prize: home afterwards, where it now stands
+    var homeAfter = false
 }
 
 struct PrizePopup: View {
@@ -52,7 +56,7 @@ struct PrizePopup: View {
                     }
                 }
                 .frame(height: 86)
-                ArtButton(art: "btn_green", title: L("take"), width: 220, height: 64) {
+                ArtButton(art: "btn_green", title: L(prize.openExpedition ? "intro_go" : "take"), width: 220, height: 64) {
                     Sound.shared.play(.tick); close()
                 }
             }

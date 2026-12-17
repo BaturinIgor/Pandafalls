@@ -191,7 +191,12 @@ struct RootView: View {
             }
             if let p = router.prize {
                 Scrim().transition(.opacity)
-                PrizePopup(prize: p, close: { withAnimation(.easeInOut(duration: 0.25)) { router.prize = nil } })
+                PrizePopup(prize: p, close: {
+                    withAnimation(.easeInOut(duration: 0.25)) {
+                        router.prize = nil
+                        if p.openExpedition { router.go(.expedition) } else if p.homeAfter { router.go(.home) }
+                    }
+                })
                     .transition(.opacity)
             }
             if let t = router.toast {

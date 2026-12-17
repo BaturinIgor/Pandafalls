@@ -202,7 +202,7 @@ struct ExpeditionView: View {
                         withAnimation(.easeInOut(duration: 0.25)) {
                             // the last chapter gives the main prize itself, not another chest
                             Router.shared.prize = Prize(title: L(final ? "exp_done" : "exp_chapter_done"), chest: final ? mainPrize : "goal_chest",
-                                                        coins: r.coins, gems: r.gems, booster: r.booster)
+                                                        coins: r.coins, gems: r.gems, booster: r.booster, homeAfter: final)
                         }
                     }
                 }

@@ -40,6 +40,7 @@
 "exp_late": "前回の探検の報酬",
 "exp_locked": "探検はレベル%dで開放",
 "exp_need": "あと%d必要",
+"exp_new": "新しい探検！",
 "exp_next": "次の探検まで %@",
 "exp_over": "探検は終了しました。次をお楽しみに！",
 "exp_prize": "大賞",

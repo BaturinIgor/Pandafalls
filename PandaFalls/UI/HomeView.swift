@@ -111,6 +111,14 @@ struct HomeView: View {
                 DispatchQueue.main.asyncAfter(deadline: .now() + 0.8) { Router.shared.openOffer() }
             }
             Sound.shared.music("home")
+            // a new expedition run starts here, with its own popup (and then nothing else pops up this time)
+            if !Services.isTesting && Player.shared.startExpeditionIfNeeded() {
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.8) {
+                    Router.shared.prize = Prize(title: L("exp_new"), chest: "exp_chapter_1", coins: 0, gems: 0, booster: nil,
+                                                openExpedition: true)
+                }
+                return
+            }
             // the gift opens by itself once a day, after the first two (tutorial) levels
             let today = DailyGift.dayKey()
             if Player.shared.giftAvailable && Player.shared.save.level > 2 && !Services.isTesting

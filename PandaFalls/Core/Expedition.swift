@@ -48,10 +48,11 @@ enum Expedition {
 extension Player {
     /// Starts the first expedition once the player reaches the unlock level.
     /// Starts the first expedition at the unlock level, and a new one after each run's rest.
-    func startExpeditionIfNeeded(now: Date = Date()) {
-        guard save.level >= Expedition.unlockLevel else { return }
+    @discardableResult
+    func startExpeditionIfNeeded(now: Date = Date()) -> Bool {
+        guard save.level >= Expedition.unlockLevel else { return false }
         let first = save.expStart == .distantPast
-        guard first || now >= Expedition.nextStart(save) else { return }
+        guard first || now >= Expedition.nextStart(save) else { return false }
         // chapters reached but not claimed last season are given now, never lost
         var late: [Expedition.Reward] = []
         while let r = claimChapter() { late.append(r) }
@@ -64,12 +65,13 @@ extension Player {
             if b > 0 { parts.append(L("got_boosters", b)) }
             DispatchQueue.main.async { Router.shared.say(L("exp_late") + " + " + parts.joined(separator: ", ")) }
         }
-        guard Expedition.enabled else { return }
+        guard Expedition.enabled else { return false }
         update {
             $0.expStart = now; $0.expShells = 0; $0.expClaimed = 0; $0.expRun += first ? 0 : 1
             $0.expDays = Expedition.days; $0.expGoals = Expedition.goals
         }
         Track.log("event_start", ["event": "expedition", "run": save.expRun + 1])
+        return true
     }
 
     /// Shells for a win (0 when no expedition runs).

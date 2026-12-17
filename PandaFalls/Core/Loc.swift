@@ -62,6 +62,7 @@ enum Loc {
         "teach_compass": ("Подарок: компас! Он покажет трубу", "A gift: the compass shows a pipe"),
         "teach_turn": ("Подарок: волшебный поворот ставит трубу сам", "A gift: the magic turn sets a pipe for you"),
         "teach_hammer": ("Подарок: молот ставит сразу 3 трубы", "A gift: the hammer sets 3 pipes at once"),
+        "exp_new": ("Новая экспедиция!", "A new expedition!"),
         "next_try_moves": ("В следующей попытке: +3 хода в подарок", "Next try: +3 bonus moves"),
         "next_try_compass": ("В следующей попытке: +3 хода и компас", "Next try: +3 moves and a compass"),
         "closed_text": ("Эта попытка закрыта. Пополни жизни, и уровень начнётся заново.", "This attempt is over. Refill your lives and the level starts again."),
