@@ -1,0 +1,10 @@
+{
+ "default": "shop.jpg",
+ "com.dawnwell.pandafalls.starterpack": "starter.jpg",
+ "com.dawnwell.pandafalls.stuckoffer": "stuck.jpg",
+ "com.dawnwell.pandafalls.backpack": "backpack.jpg",
+ "com.dawnwell.pandafalls.piggy": "coins.jpg",
+ "com.dawnwell.pandafalls.coins_s": "coins.jpg",
+ "com.dawnwell.pandafalls.coins_m": "coins.jpg",
+ "com.dawnwell.pandafalls.coins_l": "coins.jpg"
+}
