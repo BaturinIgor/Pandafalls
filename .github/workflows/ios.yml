@@ -36,7 +36,7 @@ on:
         default: "macos-26"
 
 concurrency:
-  group: ios-${{ github.ref }}-${{ inputs.mode }}-${{ inputs.sizes }}
+  group: ios-${{ github.ref }}-${{ inputs.mode }}-${{ inputs.sizes }}-${{ inputs.langs }}-${{ inputs.names }}
   cancel-in-progress: true
 
 permissions:
