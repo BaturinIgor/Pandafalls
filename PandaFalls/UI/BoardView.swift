@@ -103,14 +103,19 @@ struct TileView: View {
         ZStack {
             switch t.kind {
             case .spring:
+                // square stone spring (art outlet points right): mirrored so the waterfall stays on top
+                let r = t.rotation % 4
                 SourceSprite()
-                    .rotationEffect(.degrees(Double(t.rotation + 1) * 90))
+                    .scaleEffect(x: r == 2 ? 1 : -1, y: 1)
+                    .rotationEffect(.degrees(r == 2 ? 0 : Double(r) * 90))
             case .pond:
+                GoalInlets(session: session, cell: cell)
                 Sprite("ov_pond_dry")
                 Sprite("ov_pond_wet").opacity(filled ? 1 : 0)
                     .scaleEffect(filled ? 1 : 0.6)
                     .animation(.easeOut(duration: 0.5).delay(delay), value: filled)
             case .garden:
+                GoalInlets(session: session, cell: cell)
                 Sprite("ov_garden")
                 Sprite("ov_flowers").opacity(filled ? 1 : 0)
                     .scaleEffect(filled ? 1 : 0.5)
@@ -124,6 +129,7 @@ struct TileView: View {
                 HiveSprite(rotation: t.rotation, size: size)
             case .honeyPot:
                 // own honey-pot art: empty honeycomb bowl, then the same bowl full of honey (cross-fade)
+                GoalInlets(session: session, cell: cell)
                 Sprite("ov_honeypot_dry")
                 Sprite("ov_honeypot_full").opacity(filled ? 1 : 0)
                     .scaleEffect(filled ? 1 : 0.92)
@@ -149,7 +155,7 @@ struct TileView: View {
             if t.ice > 0 {
                 // ice sits on top and does not turn; every tap breaks a layer
                 ZStack {
-                    Sprite("ov_ice").opacity(t.ice > 1 ? 0.78 : 0.6)   // see-through: the pipe under it reads
+                    Sprite("ov_ice_clear").opacity(t.ice > 1 ? 1 : 0.85)   // clear centre: the pipe under it reads
                     if t.ice > 1 {
                         ZStack { Sprite("count_badge"); GameText("\(t.ice)", size: max(12, size * 0.2)) }
                             .frame(width: size * 0.36, height: size * 0.36)
@@ -165,8 +171,8 @@ struct TileView: View {
                 Sprite("ov_fog").scaleEffect(1.12).transition(.opacity)
             }
             if t.fixed {
-                Sprite("badge_lock").frame(width: size * 0.3, height: size * 0.3)
-                    .offset(x: size * 0.32, y: -size * 0.32)
+                // bolted bronze frame: this tile cannot be turned
+                Sprite("ov_bolted").padding(size * 0.03)
             }
             if session.hint == cell {
                 HintMark(size: size)
@@ -233,9 +239,9 @@ struct SourceSprite: View {
     @State private var b = false
     var body: some View {
         ZStack {
-            Sprite("source_0")
-            Sprite("source_1").opacity(a ? 1 : 0)
-            Sprite("source_2").opacity(b ? 0.7 : 0)
+            Sprite("source_square")
+            // the pool shimmers: the channel's own water glint, breathing slowly
+            Sprite("source_square").brightness(0.08).opacity(a ? 0.35 : 0)
         }
         .onAppear { run() }
         .onChange(of: loopsOn) { _ in run() }
@@ -243,6 +249,33 @@ struct SourceSprite: View {
     private func run() {
         Motion.drive(loopsOn, .easeInOut(duration: 0.9).repeatForever(autoreverses: true)) { a = $0 }
         Motion.drive(loopsOn, .easeInOut(duration: 1.3).repeatForever(autoreverses: true)) { b = $0 }
+    }
+}
+
+/// Goal tiles: a stone inlet runs from every neighbour whose channel opens into the goal,
+/// so the water visibly arrives instead of stopping at the tile edge. Wet once the flow reaches it.
+struct GoalInlets: View {
+    @ObservedObject var session: GameSession
+    let cell: Cell
+    var body: some View {
+        let b = session.board
+        ZStack {
+            ForEach(Dir.allCases, id: \.rawValue) { d in
+                let n = Cell(y: cell.y + d.dy, x: cell.x + d.dx)
+                if b.inside(n), b[n].openings().contains(d.opposite), !b[n].kind.isTarget {
+                    let wet = session.flow.wet.contains(n)
+                    // art enters from the left edge; left = 0°, top = 90°, right = 180°, bottom = 270°
+                    let deg = Double((d.rawValue + 1) % 4) * 90
+                    ZStack {
+                        Sprite("ov_inlet_dry")
+                        Sprite("ov_inlet_wet").opacity(wet ? 1 : 0)
+                            .animation(.easeOut(duration: 0.4), value: wet)
+                    }
+                    .scaleEffect(1.015)
+                    .rotationEffect(.degrees(deg))
+                }
+            }
+        }
     }
 }
 

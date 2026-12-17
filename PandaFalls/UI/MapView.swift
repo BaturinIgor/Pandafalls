@@ -96,7 +96,7 @@ struct MapView: View {
         let kind = LevelKind.of(n)
         let art = done ? (kind == .boss ? "node_boss" : "node_done")
             : n == cur ? (kind == .boss ? "node_boss" : "node_current")
-            : "node_locked"
+            : (kind == .boss ? "node_boss_locked" : "node_locked")
         Button { tap(n) } label: {
             VStack(spacing: -6) {
                 ZStack {
@@ -104,7 +104,7 @@ struct MapView: View {
                     GameText("\(n)", size: n > cur ? 18 : 22).opacity(n > cur ? 0.8 : 1).offset(y: n > cur ? -4 : 0)
                 }
                 .frame(width: n == cur ? 78 : 64, height: n == cur ? 78 : 64)
-                .saturation(n > cur ? 0 : 1)
+                .saturation(n > cur && kind != .boss ? 0 : 1)
                 if done {
                     let b = player.save.best[String(n)] ?? 0
                     HStack(spacing: 0) {

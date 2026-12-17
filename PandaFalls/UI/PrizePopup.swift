@@ -41,7 +41,10 @@ struct PrizePopup: View {
                 GameText(prize.title, size: 26, title: true)
                 ZStack {
                     Sprite("fx_ring").opacity(open ? 0.9 : 0).scaleEffect(open ? 1.3 : 0.4)
-                    Sprite(prize.chest).scaleEffect(open ? 1 : 0.6)
+                    // the star chest swaps to its own open art as it bursts
+                    let openArt = prize.chest == "star_chest" ? "star_chest_open" : prize.chest
+                    Sprite(prize.chest).scaleEffect(open ? 1 : 0.6).opacity(open && openArt != prize.chest ? 0 : 1)
+                    Sprite(openArt).scaleEffect(open ? 1 : 0.6).opacity(open ? 1 : 0)
                 }
                 .frame(width: 150, height: 150)
                 HStack(spacing: 14) {
