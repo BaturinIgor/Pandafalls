@@ -540,6 +540,10 @@
   "expedition/shell_l.png": {
    "size": 256,
    "name": "shell_l"
+  },
+  "r8/honeypot_dry.png": {
+   "size": 256,
+   "name": "ov_honeypot_dry"
   }
  },
  "frames": {
