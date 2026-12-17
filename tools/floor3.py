@@ -82,7 +82,7 @@ def heal(img, opens):
     notch at the joint. Replace the outer strip of every open arm with a strip from deeper inside the same
     straight arm (cross-faded), so arms run off the edge without a cap."""
     E, F, OFF = 56, 24, 90   # strip width, cross-fade, how far inside to copy from (at N = 1024)
-    rot = {"L": 0, "U": 3, "R": 2, "D": 1}   # np.rot90 turns that bring the arm to the left edge
+    rot = {"L": 0, "U": 1, "R": 2, "D": 3}   # np.rot90 turns that bring the arm to the left edge
     o = img.copy()
     for e in opens:
         k = rot[e]
