@@ -1,0 +1,122 @@
+//
+//  Fly.swift
+//  Currency flies to its counter: after a purchase, a chest or a gift the coins / gems leave the
+//  popup one by one, land on the HUD pill and the number there counts up as they land.
+//  The amount is credited at once (saves stay honest); the pills only show it late ("pending").
+//
+
+import SwiftUI
+
+final class Fly: ObservableObject {
+    static let shared = Fly()
+
+    struct Bit: Identifiable, Equatable {
+        let id = UUID()
+        let icon: String
+        let from: CGPoint
+        let to: CGPoint
+        let delay: Double
+    }
+
+    /// amount already credited but not yet shown in the pills, by pill icon ("cur_coin", "cur_gem")
+    @Published private(set) var pending: [String: Int] = [:]
+    @Published private(set) var bits: [Bit] = []
+    /// global centre of each pill's icon; the last pill to appear wins (shop over home)
+    private var targets: [String: [(UUID, CGPoint)]] = [:]
+
+    /// what a pill shows: the real balance minus what is still in the air
+    func shown(_ icon: String, _ real: Int) -> Int { max(0, real - (pending[icon] ?? 0)) }
+
+    func setTarget(_ icon: String, id: UUID, _ p: CGPoint) {
+        var l = targets[icon, default: []].filter { $0.0 != id }
+        l.append((id, p)); targets[icon] = l
+    }
+    func dropTarget(_ icon: String, id: UUID) { targets[icon]?.removeAll { $0.0 == id } }
+
+    /// Holds an amount back from the pills until `launch` flies it in.
+    func hold(_ icon: String, _ n: Int) {
+        guard n > 0, !Services.isTesting else { return }
+        pending[icon, default: 0] += n
+    }
+
+    /// Flies everything held for these icons from `from` (global point) to the pills.
+    func launch(_ icons: [String], from: CGPoint) {
+        for (k, icon) in icons.enumerated() {
+            guard let total = pending[icon], total > 0 else { continue }
+            guard let to = targets[icon]?.last?.1 else { pending[icon] = nil; continue }
+            let n = min(10, max(4, total / 50))
+            var left = total
+            for i in 0..<n {
+                let share = i == n - 1 ? left : total / n
+                left -= share
+                let jitter = CGPoint(x: from.x + CGFloat.random(in: -40...40), y: from.y + CGFloat.random(in: -30...30))
+                let delay = Double(k) * 0.25 + Double(i) * 0.07
+                let b = Bit(icon: icon, from: jitter, to: to, delay: delay)
+                bits.append(b)
+                DispatchQueue.main.asyncAfter(deadline: .now() + delay + Bit.flight) { [weak self] in
+                    guard let self else { return }
+                    self.pending[icon] = max(0, (self.pending[icon] ?? 0) - share)
+                    if self.pending[icon] == 0 { self.pending[icon] = nil }
+                    self.bits.removeAll { $0.id == b.id }
+                    Sound.shared.play(.coin, volume: 0.35)
+                    Haptic.tap()
+                }
+            }
+        }
+    }
+}
+
+extension Fly.Bit { static let flight = 0.65 }
+extension Fly {
+    static var screenCentre: CGPoint { let b = UIScreen.main.bounds; return CGPoint(x: b.midX, y: b.midY - 40) }
+}
+
+/// Draws the bits in flight; sits on top of everything and never takes taps.
+struct FlyLayer: View {
+    @ObservedObject private var fly = Fly.shared
+    var body: some View {
+        GeometryReader { g in
+            let o = g.frame(in: .global).origin
+            ZStack {
+                ForEach(fly.bits) { b in
+                    FlyBitView(bit: b, origin: o)
+                }
+            }
+        }
+        .ignoresSafeArea()
+        .allowsHitTesting(false)
+    }
+}
+
+private struct FlyBitView: View {
+    let bit: Fly.Bit
+    let origin: CGPoint
+    @State private var gone = false
+    var body: some View {
+        let p = gone ? bit.to : bit.from
+        Sprite(bit.icon)
+            .frame(width: 34, height: 34)
+            .scaleEffect(gone ? 0.7 : 1.15)
+            .position(x: p.x - origin.x, y: p.y - origin.y)
+            .onAppear {
+                withAnimation(.easeIn(duration: Fly.Bit.flight).delay(bit.delay)) { gone = true }
+            }
+    }
+}
+
+/// Registers a pill's icon centre as the landing point for its currency.
+struct FlyTarget: ViewModifier {
+    let icon: String
+    @State private var id = UUID()
+    func body(content: Content) -> some View {
+        content.background(
+            GeometryReader { g in
+                let f = g.frame(in: .global)
+                Color.clear
+                    .onAppear { Fly.shared.setTarget(icon, id: id, CGPoint(x: f.minX + f.width * 0.168, y: f.midY)) }
+                    .onChange(of: f) { f in Fly.shared.setTarget(icon, id: id, CGPoint(x: f.minX + f.width * 0.168, y: f.midY)) }
+                    .onDisappear { Fly.shared.dropTarget(icon, id: id) }
+            }
+        )
+    }
+}

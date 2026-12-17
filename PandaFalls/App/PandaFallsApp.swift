@@ -69,6 +69,7 @@ final class Router: ObservableObject {
 
     /// The only way into a level from a menu: no lives -> the lives popup instead.
     func play(_ n: Int, from: String) {
+        Player.shared.refillLives()   // back after hours on the map / expedition: count the lives first
         guard Player.shared.hasLives else { openLives(from); return }
         go(.level(n))
     }
@@ -200,6 +201,7 @@ struct RootView: View {
                 .transition(.opacity)
                 .allowsHitTesting(false)
             }
+            FlyLayer().zIndex(20)
         }
     }
 }

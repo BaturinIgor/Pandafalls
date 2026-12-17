@@ -59,6 +59,8 @@ struct PrizePopup: View {
             .padding(.vertical, 24)
         }
         .frame(width: 320, height: 430)
+        .onAppear { Fly.shared.hold("cur_coin", prize.coins); Fly.shared.hold("cur_gem", prize.gems) }
+        .onDisappear { Fly.shared.launch(["cur_coin", "cur_gem"], from: Fly.screenCentre) }
         .task {
             if Services.isTesting { open = true; shown = items.count; return }
             Haptic.win(); Sound.shared.play(.win)

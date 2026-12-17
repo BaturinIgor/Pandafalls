@@ -8,6 +8,7 @@ import SwiftUI
 
 struct HomeView: View {
     @ObservedObject private var player = Player.shared
+    @ObservedObject private var fly = Fly.shared
     @State private var now = Date()
     @State private var buildPop = false
     @State private var cinema: BuildShot?
@@ -152,9 +153,9 @@ struct HomeView: View {
                     if lives < Player.maxLives && !Player.shared.unlimited { Router.shared.openLives("lives_pill") }
                     else { Router.shared.say(L("lives_full")) }
                 }
-            CurrencyPill(icon: "cur_coin", value: fmt(player.save.coins), width: pillW)
+            CurrencyPill(icon: "cur_coin", value: fmt(fly.shown("cur_coin", player.save.coins)), width: pillW)
                 .onTapGesture { Sound.shared.play(.tick); Router.shared.openShop("coins_pill") }
-            CurrencyPill(icon: "cur_gem", value: fmt(player.save.gems), width: pillW)
+            CurrencyPill(icon: "cur_gem", value: fmt(fly.shown("cur_gem", player.save.gems)), width: pillW)
                 .onTapGesture { Sound.shared.play(.tick); Router.shared.openShop("gems_pill") }
             Spacer(minLength: 0)
             RoundButton(icon: "ic_gear", size: 48) { Sound.shared.play(.tick); showSettings = true }

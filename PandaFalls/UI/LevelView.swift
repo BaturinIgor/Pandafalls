@@ -111,6 +111,12 @@ struct LevelView: View {
                               closed: closed, buy: buyMoves, watchAd: movesForAd, retry: retry, giveUp: giveUp)
                         .transition(.opacity)
                 }
+                // the last life went on "Restart": the board is closed, say so instead of a silent board
+                if closed && session.state == .playing && !router.lives {
+                    Scrim().transition(.opacity)
+                    ClosedAttemptPopup(lives: { Router.shared.openLives("closed") }, home: { Router.shared.go(.home) })
+                        .transition(.opacity)
+                }
                 if showQuit {
                     Scrim().transition(.opacity)
                     QuitPopup(stay: { showQuit = false }, leave: {
@@ -805,6 +811,16 @@ struct LosePopup: View {
         return Offers.stuck && !closed && s.lossLevel == session.def.id && s.lossCount >= 2
     }
 
+    /// what the next attempt on this level brings (the loss is counted when the attempt ends)
+    private var nextGift: String? {
+        guard !closed else { return nil }
+        let s = Player.shared.save
+        let after = s.lossLevel == session.def.id ? s.lossCount + 1 : 1
+        if after == 3 { return L("next_try_compass") }
+        if after >= 2 { return L("next_try_moves") }
+        return nil
+    }
+
     var body: some View {
         let price = Prices.plus5(session.extraMovesBought)
         let left = session.goalsLeft.filter { $0.1 > 0 }
@@ -840,6 +856,14 @@ struct LosePopup: View {
                                 .fixedSize(horizontal: false, vertical: true)
                         }
                     }
+                    if let gift = nextGift {
+                        HStack(spacing: 6) {
+                            Sprite("cur_gift").frame(width: 28, height: 28)
+                            Text(gift).font(Theme.font(14)).foregroundColor(Theme.ink)
+                                .fixedSize(horizontal: false, vertical: true)
+                        }
+                        .frame(width: 270)
+                    }
                     // honest price: short of gems, the button says so (and leads to the shop)
                     ArtButton(art: gems >= price ? "btn_green" : "btn_orange", title: L("plus5"),
                               subtitle: gems >= price ? "\(price)" : L("gems_short", price, gems), icon: "cur_gem",
@@ -874,9 +898,31 @@ struct LosePopup: View {
                 .padding(.top, 34)
                 .padding(.bottom, 22)
             }
-            .frame(width: 320, height: stuckOffer ? 540 : 470)
+            .frame(width: 320, height: (stuckOffer ? 540 : 470) + (nextGift != nil ? 34 : 0))
             .offset(y: -30)
         }
+    }
+}
+
+/// The last life went on a restart: the board is closed. Get lives (the level restarts) or go home.
+struct ClosedAttemptPopup: View {
+    let lives: () -> Void
+    let home: () -> Void
+    var body: some View {
+        ZStack {
+            Stretch("panel_parchment", cap: 0.3)
+            VStack(spacing: 14) {
+                GameText(L("no_lives"), size: 26, title: true)
+                Sprite("panda_lose").frame(width: 110, height: 110)
+                Text(L("closed_text")).font(Theme.font(15)).foregroundColor(Theme.ink)
+                    .multilineTextAlignment(.center).frame(width: 250)
+                    .fixedSize(horizontal: false, vertical: true)
+                ArtButton(art: "btn_green", title: L("get_lives"), width: 230, height: 62) { Sound.shared.play(.tick); lives() }
+                ArtButton(art: "btn_blue", title: L("give_up"), width: 230, height: 56) { Sound.shared.play(.tick); home() }
+            }
+            .padding(.vertical, 26)
+        }
+        .frame(width: 320, height: 460)
     }
 }
 

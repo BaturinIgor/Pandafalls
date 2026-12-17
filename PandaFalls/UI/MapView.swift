@@ -131,6 +131,7 @@ struct MapView: View {
     }
 
     private func open(_ n: Int) {
+        Player.shared.refillLives()
         guard Player.shared.hasLives else { Router.shared.openLives("map"); return }
         if n < player.save.level { Track.log("replay_start", ["level": n, "best": player.save.best[String(n)] ?? 0]) }
         Router.shared.go(.level(n))

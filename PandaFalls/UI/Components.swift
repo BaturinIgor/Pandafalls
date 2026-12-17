@@ -37,6 +37,7 @@ struct CurrencyPill: View {
                 .offset(x: width * 0.9 - h * 0.5)
         }
         .frame(width: width, height: h)
+        .modifier(FlyTarget(icon: icon))
     }
 }
 

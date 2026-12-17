@@ -11,6 +11,7 @@ struct ShopPopup: View {
     let close: () -> Void
     @ObservedObject private var store = Store.shared
     @ObservedObject private var player = Player.shared
+    @ObservedObject private var fly = Fly.shared
     @State private var coinsTab: Bool
 
     init(close: @escaping () -> Void, coinsTab: Bool = false) {
@@ -29,8 +30,8 @@ struct ShopPopup: View {
                     VStack(spacing: 10) {
                         GameText(L("shop"), size: 26, title: true)
                         HStack(spacing: 8) {
-                            CurrencyPill(icon: "cur_gem", value: fmt(player.save.gems), width: 120)
-                            CurrencyPill(icon: "cur_coin", value: fmt(player.save.coins), width: 120)
+                            CurrencyPill(icon: "cur_gem", value: fmt(fly.shown("cur_gem", player.save.gems)), width: 120)
+                            CurrencyPill(icon: "cur_coin", value: fmt(fly.shown("cur_coin", player.save.coins)), width: 120)
                         }
                         if Offers.coins || Piggy.on {
                             HStack(spacing: 8) {
@@ -249,7 +250,11 @@ struct RewardPopup: View {
             BuildBurst(trigger: pop ? 1 : 0).allowsHitTesting(false)
         }
         .frame(width: 320, height: item.boosters.isEmpty ? 360 : 450)
-        .onAppear { pop = true }
+        .onAppear {
+            pop = true
+            Fly.shared.hold("cur_gem", item.gems); Fly.shared.hold("cur_coin", item.coins)
+        }
+        .onDisappear { Fly.shared.launch(["cur_gem", "cur_coin"], from: Fly.screenCentre) }
     }
 
     private func row(_ icon: String, _ text: String) -> some View {
