@@ -32,11 +32,9 @@ struct ExpeditionView: View {
                     bar(width: w, s: s, next: next)
                     medals(width: w, s: s, shown: shown)
                     if true {
-                        Text(L("exp_how"))
-                            .font(Theme.font(small ? 12 : 14)).foregroundColor(Theme.cream)
-                            .multilineTextAlignment(.center)
+                        // outlined like every other game text: readable over the light clouds in every language
+                        GameText(L("exp_how"), size: small ? 12 : 14, lines: 3)
                             .frame(width: w - 20)
-                            .shadow(color: .black.opacity(0.6), radius: 2)
                     }
                     Spacer(minLength: 0)
                     button(width: w, s: s)
