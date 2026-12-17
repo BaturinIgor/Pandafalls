@@ -295,7 +295,8 @@ struct LevelView: View {
     private func booster(_ id: String, art: String, use: @escaping () -> Bool) -> some View {
         // a booster stays greyed until its lesson level (and says when it opens)
         let lessonAt = Self.boosterLessons.first(where: { $0.id == id })?.level ?? 1
-        let locked = level < lessonAt && !player.save.introsSeen.contains("bst_" + id)
+        // owned boosters (bought or gifted) are usable at once; the lesson still comes at its level
+        let locked = level < lessonAt && !player.save.introsSeen.contains("bst_" + id) && (player.save.boosters[id] ?? 0) == 0
         return BoosterButton(art: art, count: player.save.boosters[id] ?? 0,
                       enabled: session.state == .playing && !closed && !(tutorial && level == 1) && !locked,
                       why: closed ? L("attempt_closed") : (locked || (tutorial && level == 1)
@@ -794,7 +795,7 @@ struct WinPopup: View {
                         // the jug fills as you play: seen on every win (a full jug says so), never a hidden shop item
                         HStack(spacing: 6) {
                             Sprite(Piggy.art(Player.shared.save.piggy)).frame(width: 30, height: 34)
-                            GameText(piggy > 0 ? L("piggy_add", piggy) : L("piggy") + ": " + L("piggy_ready"), size: 14)
+                            GameText(piggy > 0 ? L("piggy_add", piggy) : L("piggy_ready"), size: 14)
                         }
                         .opacity(appear ? 1 : 0)
                     }
@@ -961,7 +962,7 @@ struct LosePopup: View {
                     HStack(spacing: 10) {
                         let lifeNote: String? = closed ? nil : (Player.shared.unlimited ? L("lives_free") : L("minus_life"))
                         ArtButton(art: "btn_blue", title: L("retry"), subtitle: lifeNote, width: 130, height: 58, action: retry)
-                        ArtButton(art: "btn_blue", title: L("give_up"), subtitle: lifeNote, width: 130, height: 58, action: giveUp)
+                        ArtButton(art: "btn_brown", title: L("give_up"), subtitle: lifeNote, width: 130, height: 58, action: giveUp)
                     }
                 }
                 .padding(.top, 34)
@@ -988,7 +989,7 @@ struct ClosedAttemptPopup: View {
                     .multilineTextAlignment(.center).frame(width: 250)
                     .fixedSize(horizontal: false, vertical: true)
                 ArtButton(art: "btn_green", title: L("get_lives"), width: 230, height: 62) { Sound.shared.play(.tick); lives() }
-                ArtButton(art: "btn_blue", title: L("give_up"), width: 230, height: 56) { Sound.shared.play(.tick); home() }
+                ArtButton(art: "btn_brown", title: L("give_up"), width: 230, height: 56) { Sound.shared.play(.tick); home() }
             }
             .padding(.vertical, 26)
         }

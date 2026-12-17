@@ -114,7 +114,11 @@ final class OfferTests: XCTestCase {
     func testBoughtBoostersAreNotLockedUntilTheirLesson() {
         var s = PlayerSave()
         Store.add(ShopItem.starter, to: &s, tx: "t1")
-        for (k, v) in ShopItem.starter.boosters where v > 0 { XCTAssertTrue(s.introsSeen.contains("bst_" + k)) }
+        // owning them unlocks them (LevelView); the lesson itself is NOT skipped
+        for (k, v) in ShopItem.starter.boosters where v > 0 {
+            XCTAssertGreaterThan(s.boosters[k] ?? 0, 0)
+            XCTAssertFalse(s.introsSeen.contains("bst_" + k))
+        }
     }
 
     func testCloudMergeDoesNotPayTwiceForATrimmedPurchase() {

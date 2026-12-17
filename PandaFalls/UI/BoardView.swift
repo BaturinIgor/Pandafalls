@@ -100,7 +100,8 @@ struct TileView: View {
         let spin = session.spins[cell.y * session.board.w + cell.x]
         let golden = LevelKind.of(session.def.id) == .golden
         let honey = session.flow.honey.contains(cell)
-        let caps = Self.caps(session.board, cell)
+        // capped arms in the art's own directions (board direction turned back by the tile's rotation)
+        let localCaps = Self.caps(session.board, cell).map { $0.turned(-t.rotation) }
 
         ZStack {
             switch t.kind {
@@ -136,43 +137,36 @@ struct TileView: View {
                     .animation(.easeOut(duration: 0.5).delay(delay), value: filled)
             default:
                 ZStack {
-                    // the channel alone (transparent around it) on the shared floor
-                    Sprite("ch_dry_" + art(t.kind))
-                    Sprite((honey ? "ch_honey_" : golden ? "ch_gold_" : "ch_wet_") + art(t.kind))
-                        .opacity(wet ? 1 : 0)
-                        .animation(.easeOut(duration: 0.18).delay(wet ? delay : 0), value: wet)
-                    if wet {
-                        // a soft glint runs along the wet path, cell after cell (no jumps)
-                        WaterGlint(name: (honey ? "ch_honeywater_" : golden ? "ch_goldwater_" : "ch_water_") + art(t.kind),
-                                   delay: delay * 2.4)
+                    ZStack {
+                        // the channel alone (transparent around it) on the shared floor
+                        Sprite("ch_dry_" + art(t.kind))
+                        Sprite((honey ? "ch_honey_" : golden ? "ch_gold_" : "ch_wet_") + art(t.kind))
+                            .opacity(wet ? 1 : 0)
+                            .animation(.easeOut(duration: 0.18).delay(wet ? delay : 0), value: wet)
+                        if wet {
+                            // a soft glint runs along the wet path, cell after cell (no jumps)
+                            WaterGlint(name: (honey ? "ch_honeywater_" : golden ? "ch_goldwater_" : "ch_water_") + art(t.kind),
+                                       delay: delay * 2.4)
+                        }
+                    }
+                    // an arm that meets nothing ends in a rounded stone end, not a flat cut. The ends live in
+                    // the tile's own (turning) layer, so they turn with it; the cut starts past any bend (0.72).
+                    .modifier(CapCut(caps: localCaps, size: size))
+                    ForEach(localCaps, id: \.self) { d in
+                        ZStack {
+                            Sprite("ch_cap_dry")
+                            Sprite(honey ? "ch_cap_honey" : golden ? "ch_cap_gold" : "ch_cap_wet").opacity(wet ? 1 : 0)
+                                .animation(.easeOut(duration: 0.18).delay(wet ? delay : 0), value: wet)
+                        }
+                        .rotationEffect(.degrees(Double(d.rawValue - 1) * 90))
+                        .transition(.opacity)
                     }
                 }
+                .animation(.easeOut(duration: 0.15), value: localCaps)
                 // 1.5 % larger: neighbouring channels overlap by a hair, no light seam across the water
                 .scaleEffect(1.015)
                 .rotationEffect(.degrees(Double(spin) * 90))
                 .animation(.easeInOut(duration: 0.22), value: spin)
-                // an arm that meets nothing ends in a rounded stone end, not a flat cut
-                .mask {
-                    ZStack {
-                        Rectangle()
-                        ForEach(caps, id: \.self) { d in
-                            Rectangle().frame(width: size * 0.4, height: size * 0.36)
-                                .offset(x: size * 0.31).rotationEffect(.degrees(Double(d.rawValue - 1) * 90))
-                                .blendMode(.destinationOut)
-                        }
-                    }
-                    .compositingGroup()
-                }
-                ForEach(caps, id: \.self) { d in
-                    ZStack {
-                        Sprite("ch_cap_dry")
-                        Sprite(honey || golden ? "ch_cap_gold" : "ch_cap_wet").opacity(wet ? 1 : 0)
-                            .animation(.easeOut(duration: 0.18).delay(wet ? delay : 0), value: wet)
-                    }
-                    .scaleEffect(1.015)
-                    .rotationEffect(.degrees(Double(d.rawValue - 1) * 90))
-                    .transition(.opacity)
-                }
             }
             if t.ice > 0 {
                 // ice sits on top and does not turn; every tap breaks a layer
@@ -223,6 +217,7 @@ struct TileView: View {
         .onTapGesture {
             guard session.state == .playing else { return }
             guard t.turnable || t.fog else {
+                guard t.fixed else { return }   // springs, goals, rocks: nothing to say
                 // a locked tile answers: a small shake and a soft tick, never silence
                 Haptic.tap()
                 Sound.shared.play(.tick, volume: 0.5)
@@ -492,6 +487,30 @@ struct FloorPaving: View {
             Rectangle().fill(ImagePaint(image: Image(uiImage: i), scale: tile * 2.5 / max(1, i.size.width)))
         } else {
             Color.clear
+        }
+    }
+}
+
+/// Cuts the last part (from 0.72 of the tile) of each capped arm, in the art's own directions.
+/// No mask at all on tiles without an end (no extra render pass).
+struct CapCut: ViewModifier {
+    let caps: [Dir]
+    let size: CGFloat
+    func body(content: Content) -> some View {
+        if caps.isEmpty {
+            content
+        } else {
+            content.mask {
+                ZStack {
+                    Rectangle().frame(width: size * 1.1, height: size * 1.1)
+                    ForEach(caps, id: \.self) { d in
+                        Rectangle().frame(width: size * 0.32, height: size * 0.38)
+                            .offset(x: size * 0.38).rotationEffect(.degrees(Double(d.rawValue - 1) * 90))
+                            .blendMode(.destinationOut)
+                    }
+                }
+                .compositingGroup()
+            }
         }
     }
 }

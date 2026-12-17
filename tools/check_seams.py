@@ -58,6 +58,44 @@ for state in ("dry", "wet", "gold", "honey"):
         bad.append(f"{state}: colour jump {worst[0]:.0f} at {worst[1]}")
     print(f"{state}: {len(pieces)} piece rotations, worst joint colour diff {worst[0]:.0f} ({worst[1]})")
 
+# Rounded ends (ch_cap_*, BoardView CapCut): the cut starts at 0.72 of the tile on the RIGHT arm.
+# 1) every piece with an arm there must be plain straight channel in the cut box (no bend cut away);
+# 2) the end must continue the straight piece without a colour jump at the joint.
+X0, Y0, Y1 = int(256 * 0.72), int(256 * 0.31), int(256 * 0.69) + 1
+for state in ("dry", "wet", "gold", "honey"):
+    cp = os.path.join(ART, f"ch_cap_{state}.png")
+    st = os.path.join(ART, f"ch_{state}_straight.png")
+    if not (os.path.exists(cp) and os.path.exists(st)):
+        if state != "honey": bad.append(f"{state}: missing ch_cap_{state}.png"); continue
+        continue
+    cap = np.array(Image.open(cp).convert("RGBA")).astype(float)
+    s_ = np.array(Image.open(st).convert("RGBA")).astype(float)
+    for k, opens in OPEN.items():
+        if k in ("leak", "gate", "gateup"): continue
+        p = os.path.join(ART, f"ch_{state}_{k}.png")
+        if not os.path.exists(p): continue
+        a = np.array(Image.open(p).convert("RGBA")).astype(float)
+        for r in range(4):
+            o = opens
+            for _ in range(r): o = "".join(ROT[c] for c in o)
+            if "R" not in o: continue
+            b = np.rot90(a, -r)
+            box_a, box_s = b[Y0:Y1, X0:, 3] > 128, s_[Y0:Y1, X0:, 3] > 128
+            if (box_a != box_s).sum() > 40:
+                bad.append(f"{state} {k} r{r}: the end's cut box is not plain straight channel ({(box_a != box_s).sum()} px)")
+            outside = b[:, X0:, 3] > 128
+            outside[Y0:Y1] = False
+            if outside.sum() > 40:
+                bad.append(f"{state} {k} r{r}: channel outside the cut box would show past the end ({outside.sum()} px)")
+    m = (cap[:, X0 + 2, 3] > 200) & (s_[:, X0 + 2, 3] > 200)
+    jd = np.abs(cap[m, X0 + 2, :3] - s_[m, X0 + 2, :3]).mean() if m.sum() else 999
+    prof = [np.abs(cap[m2, x, :3] - cap[m2, x + 1, :3]).mean()
+            for x in range(X0 + 2, 250) for m2 in [(cap[:, x, 3] > 200) & (cap[:, x + 1, 3] > 200)] if m2.sum() > 10]
+    step = max(prof) if prof else 0
+    print(f"{state}: end joint diff {jd:.1f}, worst column step inside the end {step:.1f}")
+    if jd > 4: bad.append(f"{state}: rounded end does not continue the straight piece (diff {jd:.0f})")
+    if step > 30: bad.append(f"{state}: a hard step inside the rounded end ({step:.0f})")
+
 if bad:
     print("SEAM PROBLEMS:\n" + "\n".join(sorted(set(bad))[:60]))
     sys.exit(1)

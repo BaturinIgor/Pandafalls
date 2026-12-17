@@ -21,16 +21,27 @@ def rgba(path, N=1024):
 src = os.path.join(sys.argv[1], "r14")
 out = os.path.join(os.path.dirname(__file__), "..", "PandaFalls", "Resources", "Art")
 
-for k in ("dry", "wet", "gold"):
-    a = rgba(f"{src}/ch_cap_{k}_raw.png")                       # 1024 RGBA
+# The end is BUILT from the straight piece itself (same walls, same light): plain straight for
+# x 184..219, then the rounded tip from Igor's art (its last 42 px), cross-faded over 10 px.
+# x 184 = 0.72 of the tile: past the bend of a corner (its arm is straight from x 174 on).
+J0, TIP = 184, 42
+def straight(name):
+    return np.array(Image.open(os.path.join(out, name)).convert("RGBA")).astype(float)
+for k, base in (("dry", "dry"), ("wet", "wet"), ("gold", "gold"), ("honey", "gold")):
+    a = rgba(f"{src}/ch_cap_{base}_raw.png")
     small = np.array(Image.fromarray(a.astype(np.uint8), "RGBA").resize((256, 256), Image.LANCZOS)).astype(float)
-    al = small[..., 3] > 128
-    cols = np.where(al.any(0))[0]; end = cols.max()                 # rounded end
-    piece = small[:, end - 95:end + 1].copy()
-    piece[:, :2, 3] = np.where((piece[:, 2, 3] > 128)[:, None], 255, piece[:, :2, 3])   # crisp joint
-    tile = np.zeros((256, 256, 4)); tile[:, 250 - 95:251] = piece
-    Image.fromarray(tile.astype(np.uint8), "RGBA").save(os.path.join(out, f"ch_cap_{k}.png"))
-    print(k, "end", end, "rows", np.where(al[:, end - 40])[0].min(), np.where(al[:, end - 40])[0].max())
+    end = np.where((small[..., 3] > 128).any(0))[0].max()
+    tip = small[:, end - TIP + 1:end + 1]
+    st = straight(f"ch_{k}_straight.png")
+    tile = np.zeros((256, 256, 4))
+    tile[:, J0:251 - TIP] = st[:, J0:251 - TIP]
+    t0 = 251 - TIP
+    tile[:, t0:251] = tip
+    for i in range(10):                                   # soft hand-over from straight to the tip
+        f = (i + 0.5) / 10
+        tile[:, t0 + i] = st[:, t0 + i] * (1 - f) + tip[:, i] * f
+    Image.fromarray(np.clip(tile, 0, 255).astype(np.uint8), "RGBA").save(os.path.join(out, f"ch_cap_{k}.png"))
+    print(k, "tip from", end - TIP + 1, "to", end)
 
 # ice: magenta M=(255,0,255) behind a light ice colour; green says how much ice there is
 a = np.array(Image.open(f"{src}/ov_ice_clear_raw.png").convert("RGB").resize((1024, 1024), Image.LANCZOS)).astype(float)
@@ -38,6 +49,7 @@ M = np.array([255.0, 0, 255.0])
 alpha = np.clip(a[..., 1] / 235.0, 0, 1)
 bg = (np.abs(a - M).sum(-1) < 60)
 alpha[bg] = 0
+alpha = np.minimum(alpha, 0.55)          # the frosty rim stays see-through too
 fg = (a - (1 - alpha[..., None]) * M) / np.maximum(alpha[..., None], 1e-3)
 fg = np.clip(fg, 0, 255)
 fg[..., 2] = np.maximum(fg[..., 2], np.minimum(255, fg[..., 1] + 12))   # ice stays blue-white,
