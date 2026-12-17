@@ -112,7 +112,7 @@
 "minus_life": "−1 حياة",
 "moves": "الحركات",
 "moves_for_ad": "+3 حركات مقابل فيديو",
-"moves_to_coins": "%@ → +%d",
+"moves_to_coins": "%@ ← +%d",
 "music": "الموسيقى",
 "need_gems": "لا توجد جواهر كافية",
 "need_stars": "تحتاج %d أخرى",
