@@ -1,6 +1,6 @@
 # Bot playtest (200 runs per level per skill)
 
-levels.json sha1: cda5e3162d00
+levels.json sha1: d05bb188bd23
 
 | lvl | size | moves | need | novice | average | strong | avg moves left (avg bot) |
 |---|---|---|---|---|---|---|---|

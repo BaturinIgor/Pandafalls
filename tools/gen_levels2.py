@@ -90,7 +90,7 @@ def make(idx, rng):
             k, r = kind_for(opens[c]); grid[c[0]][c[1]] = k; sol[c[0]][c[1]] = r
         grid[src[0]][src[1]] = 'S'; sol[src[0]][src[1]] = kind_for(opens[src])[1]
         if m: grid[m[0]][m[1]] = 'M'
-        for i, g in enumerate(goals): grid[g[0]][g[1]] = 'P' if i % 2 == 0 else 'G'
+        for i, g in enumerate(goals): grid[g[0]][g[1]] = 'P' if (i % 2 == 0 or (mill and honey)) else 'G'   # max 3 goal kinds
         htree = set()
         if honey:
             # honey keeps a cell away from the water tree where it can (touching only through openings)
