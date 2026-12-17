@@ -92,8 +92,8 @@ def main():
                     if flow(k2, r2, w, h)[1] != filled or flow(k2, r2, w, h)[2]: continue
                     r3 = r2[:]; r3[di] = wr
                     if di not in flow(k2, r3, w, h)[2]: continue
-                    start = (tr + rng.choice([1, 2, 3])) % 4
-                    k[pc] = 't'; sol[pc] = tr; r[pc] = start
+                    r0 = (tr + rng.choice([1, 2, 3])) % 4
+                    k[pc] = 't'; sol[pc] = tr; r[pc] = r0
                     k[di] = 'L'; sol[di] = dr; r[di] = wr
                     sr = [sol[i] if i in turnable else r[i] for i in range(len(k))]
                     wet, filled, _ = flow(k, sr, w, h)

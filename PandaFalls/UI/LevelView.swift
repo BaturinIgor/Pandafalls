@@ -79,7 +79,8 @@ struct LevelView: View {
                         BoardView(session: session, size: bg.size)
                             // idle loops on the board rest under any popup or overlay
                             .loops(session.state == .playing && !showWin && !showLose && !showQuit
-                                   && !showRestart && intro == nil && !router.shop && !router.lives && !router.offer)
+                                   && !showRestart && intro == nil && !router.shop && !router.lives && !router.offer
+                                   && shop == nil && router.reward == nil && router.prize == nil)
                             .allowsHitTesting(!closed)
                     }
                     .frame(maxHeight: .infinity)
@@ -107,7 +108,7 @@ struct LevelView: View {
                 if session.state == .lost && showLose {
                     Scrim().transition(.opacity)
                     LosePopup(session: session, gems: player.save.gems, adReady: ads.rewardedReady && session.canContinueForAd,
-                              buy: buyMoves, watchAd: movesForAd, retry: retry, giveUp: giveUp)
+                              closed: closed, buy: buyMoves, watchAd: movesForAd, retry: retry, giveUp: giveUp)
                         .transition(.opacity)
                 }
                 if showQuit {
@@ -263,7 +264,7 @@ struct LevelView: View {
 
     private func booster(_ id: String, art: String, use: @escaping () -> Bool) -> some View {
         BoosterButton(art: art, count: player.save.boosters[id] ?? 0,
-                      enabled: session.state == .playing && !(tutorial && level == 1),
+                      enabled: session.state == .playing && !closed && !(tutorial && level == 1),
                       size: 66 * min(1, (UIScreen.main.bounds.width - 32 - 28) / 372)) {
             guard (Player.shared.save.boosters[id] ?? 0) > 0 else {
                 Sound.shared.play(.tick)
@@ -405,6 +406,7 @@ struct LevelView: View {
     }
 
     private func retry() {
+        if closed { Router.shared.openLives("retry"); return }   // the life is already paid: just get lives
         guard !busy else { return }
         busy = true
         track("retry")
@@ -425,6 +427,7 @@ struct LevelView: View {
     }
 
     private func giveUp() {
+        if closed { Router.shared.go(.home); return }            // never a second life for the same board
         guard !busy else { return }
         busy = true
         track("give_up")
@@ -448,7 +451,7 @@ struct LevelView: View {
         let canBuild = (p.nextStepCost.map { p.save.stars >= $0 } ?? false)
             || (p.nextStepCost == nil && !p.allIslandsDone)              // island done, the next one waits
             || (p.allIslandsDone && p.save.stars >= Player.starChestCost)
-        let homeWaits = canBuild || p.giftAvailable || Expedition.claimable(p.save)
+        let homeWaits = canBuild || p.giftWaitsAtHome || Expedition.claimable(p.save)
         LevelView.streak += 1
         if !homeWaits && p.hasLives && LevelView.streak < 5 {
             Router.shared.go(.level(p.save.level))
@@ -717,7 +720,7 @@ struct WinPopup: View {
                     if movesLeft > 0 {
                         HStack(spacing: 6) {
                             CascadeSprite().frame(width: 34, height: 44)
-                            GameText(L("moves_to_coins", movesWord(movesLeft), movesLeft * 2)
+                            GameText(L("moves_to_coins", movesWord(movesLeft), movesLeft * 2 / (replay ? 3 : 1))
                                      + (LevelKind.of(level).coinFactor > 1 ? "  ×\(LevelKind.of(level).coinFactor)" : ""), size: 15)
                         }
                         .opacity(appear ? 1 : 0)
@@ -725,11 +728,11 @@ struct WinPopup: View {
                     HStack(spacing: 8) {
                         if coinsTotal > 0 {
                             // ×2 coins for a video: greyed while no ad is loaded or once used, never hidden
-                            ArtButton(art: "btn_orange", title: "+\(coinsTotal)", icon: "ic_play", width: 112, height: 72,
+                            ArtButton(art: "btn_orange", title: "×2", subtitle: "+\(coinsTotal)", icon: "ic_play", width: 132, height: 72,
                                       enabled: adReady && !doubled,
                                       whyDisabled: L(doubled ? "x2_done" : "ad_not_ready"), action: onDouble)
                         }
-                        ArtButton(art: "btn_green", title: L("next"), width: coinsTotal > 0 ? 176 : 230, height: 72, action: onNext)
+                        ArtButton(art: "btn_green", title: L("next"), width: coinsTotal > 0 ? 160 : 230, height: 72, action: onNext)
                             .pulse(0.04)
                     }
                 }
@@ -783,6 +786,7 @@ struct LosePopup: View {
     @ObservedObject var session: GameSession
     let gems: Int
     let adReady: Bool
+    var closed = false
     let buy: () -> Void
     let watchAd: () -> Void
     let retry: () -> Void
@@ -791,6 +795,7 @@ struct LosePopup: View {
     var body: some View {
         let price = Prices.plus5(session.extraMovesBought)
         let left = session.goalsLeft.filter { $0.1 > 0 }
+        let why = L("attempt_closed")
         // "almost there" only when water really reached a goal; otherwise suggest another path
         let partly = !session.flow.filled.isEmpty
         VStack(spacing: 0) {
@@ -825,11 +830,11 @@ struct LosePopup: View {
                     // honest price: short of gems, the button says so (and leads to the shop)
                     ArtButton(art: gems >= price ? "btn_green" : "btn_orange", title: L("plus5"),
                               subtitle: gems >= price ? "\(price)" : L("gems_short", price, gems), icon: "cur_gem",
-                              width: 250, height: 68, action: buy)
-                    ArtButton(art: "btn_orange", title: L("moves_for_ad"), subtitle: adReady ? nil : L("ad_loading"), icon: "ic_play",
-                              width: 250, height: 58, enabled: adReady, whyDisabled: L("ad_not_ready"), action: watchAd)
+                              width: 250, height: 68, enabled: !closed, whyDisabled: why, action: buy)
+                    ArtButton(art: "btn_orange", title: L("moves_for_ad"), subtitle: closed || adReady ? nil : L("ad_loading"), icon: "ic_play",
+                              width: 250, height: 58, enabled: adReady && !closed, whyDisabled: closed ? why : L("ad_not_ready"), action: watchAd)
                     HStack(spacing: 10) {
-                        let lifeNote = Player.shared.unlimited ? L("lives_free") : L("minus_life")
+                        let lifeNote: String? = closed ? nil : (Player.shared.unlimited ? L("lives_free") : L("minus_life"))
                         ArtButton(art: "btn_blue", title: L("retry"), subtitle: lifeNote, width: 130, height: 58, action: retry)
                         ArtButton(art: "btn_red", title: L("give_up"), subtitle: lifeNote, width: 130, height: 58, action: giveUp)
                     }

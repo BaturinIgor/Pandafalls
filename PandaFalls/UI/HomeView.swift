@@ -102,6 +102,7 @@ struct HomeView: View {
             .animation(.easeInOut(duration: 0.35), value: cinema)
         }
         .onAppear {
+            LevelView.streak = 0
             // the starter pack opens by itself once: after the first boss (level 10) or when lives run out
             if !player.save.starterBought, player.save.level > 10 || !Player.shared.hasLives, !UserDefaults.standard.bool(forKey: "starterAuto"),
                ProcessInfo.processInfo.environment["XCTestConfigurationFilePath"] == nil {
@@ -201,6 +202,7 @@ struct HomeView: View {
                     Cloud.shared.push(force: true)
                 } else if let r = Player.shared.openStarChest() {
                     sparkle += 1
+                    Track.earn("coins", r.coins, from: "star_chest"); Track.earn("gems", r.gems, from: "star_chest")
                     withAnimation(.easeInOut(duration: 0.25)) {
                         Router.shared.prize = Prize(title: L("star_chest"), chest: "goal_chest",
                                                     coins: r.coins, gems: r.gems, booster: r.booster)

@@ -194,10 +194,13 @@ struct ExpeditionView: View {
                     // one tap = one chapter: a fast double tap must not open the next one unseen
                     guard Date().timeIntervalSince(lastClaim) > 1 else { return }
                     lastClaim = Date()
+                    let final = s.expClaimed == Expedition.goals(s).count - 1
                     if let r = player.claimChapter() {
                         sel = max(0, player.save.expClaimed - 1)
+                        Track.earn("coins", r.coins, from: "expedition"); Track.earn("gems", r.gems, from: "expedition")
                         withAnimation(.easeInOut(duration: 0.25)) {
-                            Router.shared.prize = Prize(title: L("exp_chapter_done"), chest: "goal_chest",
+                            // the last chapter gives the main prize itself, not another chest
+                            Router.shared.prize = Prize(title: L(final ? "exp_done" : "exp_chapter_done"), chest: final ? prizeArt : "goal_chest",
                                                         coins: r.coins, gems: r.gems, booster: r.booster)
                         }
                     }

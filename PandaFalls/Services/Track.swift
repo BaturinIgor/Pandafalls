@@ -79,6 +79,7 @@ enum Track {
         log("spend_virtual_currency", ["virtual_currency_name": currency, "value": amount, "item_name": item])
     }
     static func earn(_ currency: String, _ amount: Int, from source: String) {
+        guard amount > 0 else { return }
         log("earn_virtual_currency", ["virtual_currency_name": currency, "value": amount, "source": source])
     }
     static func ad(_ stage: String, placement: String) { log("ad_" + stage, ["placement": placement]) }

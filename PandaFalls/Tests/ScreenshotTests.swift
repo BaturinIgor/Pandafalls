@@ -32,8 +32,9 @@ final class ScreenshotTests: XCTestCase {
     private func screens() -> [(String, AnyView)] {
         var list: [(String, AnyView)] = [("home", AnyView(HomeView()))]
         list.append(("level", AnyView(LevelView(level: 14, session: session(level: 14, turns: 2)))))
-        let won = session(level: 3, turns: 40)
-        list.append(("win", AnyView(LevelView(level: 3, session: won, instantWin: true))))
+        // the current level (not a replay), so the popup shows what a player really gets
+        let won = session(level: 14, turns: 80)
+        list.append(("win", AnyView(LevelView(level: 14, session: won, instantWin: true))))
         let lost = GameSession(def: LevelStore.shared.level(9)!)
         let c = lost.board.allCells.first { lost.board[$0].turnable && !lost.def.isRight(lost.board, $0) }
         while lost.state == .playing, let cell = c { lost.tap(cell) }
@@ -62,6 +63,7 @@ final class ScreenshotTests: XCTestCase {
         mid.level = 14; mid.stars = 2; mid.coins = 1240; mid.gems = 35; mid.lives = 4
         mid.expStart = Date().addingTimeInterval(-3 * 86_400); mid.expShells = 112; mid.expClaimed = 1
         mid.livesStamp = Date().addingTimeInterval(-600); mid.islandStep = 3
+        for n in 1...13 { mid.best[String(n)] = n % 4 == 0 ? 2 : 3 }   // passed levels show their stars on the map
         Player.shared.replace(mid)
 
         let langsEnv = ProcessInfo.processInfo.environment["SCREENSHOT_LANGS"] ?? ""

@@ -94,8 +94,9 @@ struct ArtButton: View {
                 HStack(spacing: 8) {
                     if let i = icon { Sprite(i).frame(width: height * 0.5, height: height * 0.5).saturation(enabled ? 1 : 0) }
                     VStack(spacing: 0) {
-                        GameText(title, size: height * 0.34)
-                        if let s = subtitle { GameText(s, size: max(12, height * 0.18)) }
+                        GameText(title, size: height * (subtitle == nil ? 0.34 : 0.3))
+                            .lineLimit(1).minimumScaleFactor(0.6)
+                        if let s = subtitle { GameText(s, size: max(12, height * 0.22)).lineLimit(1).minimumScaleFactor(0.7) }
                     }
                 }
                 .padding(.horizontal, height * 0.3)

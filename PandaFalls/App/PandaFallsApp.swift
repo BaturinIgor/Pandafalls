@@ -155,7 +155,7 @@ struct RootView: View {
                 .transition(.opacity)
                 .zIndex(5)
             }
-            if router.lives && !router.shop {
+            if router.lives && !router.shop && !router.offer {
                 Scrim().transition(.opacity)
                 LivesPopup(close: { withAnimation(.easeInOut(duration: 0.25)) { router.lives = false } })
                     .transition(.opacity)

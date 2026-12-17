@@ -25,6 +25,7 @@ enum Loc {
         "give_up": ("Выйти", "Leave"),
         "retry": ("Ещё раз", "Try again"),
         "minus_life": ("−1 жизнь", "−1 life"),
+        "attempt_closed": ("Жизни кончились: попытка закрыта", "Out of lives: this attempt is over"),
         "mech_ice_title": ("Лёд!", "Ice!"),
         "mech_ice_text": ("Плитка во льду не крутится. Первое нажатие разбивает лёд, потом она поворачивается.", "A frozen tile won't turn. The first tap breaks the ice, then it turns."),
         "mech_leak_title": ("Дырявая труба!", "Leaky pipe!"),

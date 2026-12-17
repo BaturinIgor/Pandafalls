@@ -208,6 +208,7 @@ struct LivesPopup: View {
     @ObservedObject private var player = Player.shared
     @ObservedObject private var ads = Ads.shared
     @State private var now = Date()
+    @State private var busy = false
     private let tick = Timer.publish(every: 1, on: .main, in: .common).autoconnect()
 
     var body: some View {
@@ -223,15 +224,23 @@ struct LivesPopup: View {
                         GameText(L("next_life", "\(t / 60):" + String(format: "%02d", t % 60)), size: 16,
                                  color: Theme.ink, outline: Theme.cream)
                     }
-                    ArtButton(art: "btn_green", title: L("refill"), subtitle: L("refill_sub", Prices.refill(missing: Player.maxLives - player.save.lives)),
-                              icon: "cur_heart", width: 270, height: 70) {
-                        if player.buyFullLives() { Sound.shared.play(.coin); close() }
-                        else { Router.shared.openShop("refill_lives") }
+                    let refillPrice = Prices.refill(missing: Player.maxLives - player.save.lives)
+                    ArtButton(art: player.save.gems >= refillPrice ? "btn_green" : "btn_orange", title: L("refill"),
+                              subtitle: L("refill_sub", refillPrice),
+                              icon: "cur_heart", width: 270, height: 70,
+                              enabled: !player.unlimited, whyDisabled: L("lives_free")) {
+                        guard !busy else { return }
+                        if player.save.gems < refillPrice { Router.shared.openShop("refill_lives"); return }
+                        busy = true
+                        if player.buyFullLives() { Sound.shared.play(.coin); close() } else { busy = false }
                     }
-                    ArtButton(art: "btn_blue", title: L("unlimited_btn"), subtitle: L("for_gems", Prices.unlimited1h),
+                    ArtButton(art: player.save.gems >= Prices.unlimited1h ? "btn_blue" : "btn_orange", title: L("unlimited_btn"),
+                              subtitle: L("for_gems", Prices.unlimited1h),
                               icon: "cur_heart_inf", width: 270, height: 70) {
-                        if player.buyUnlimitedHour() { Sound.shared.play(.coin); close() }
-                        else { Router.shared.openShop("unlimited_1h") }
+                        guard !busy else { return }
+                        if player.save.gems < Prices.unlimited1h { Router.shared.openShop("unlimited_1h"); return }
+                        busy = true
+                        if player.buyUnlimitedHour() { Sound.shared.play(.coin); close() } else { busy = false }
                     }
                     ArtButton(art: "btn_orange", title: L("video_life"), subtitle: ads.rewardedReady
                                 ? L("ad_lives_left", player.adLivesLeft) : L("ad_loading"),
@@ -252,5 +261,13 @@ struct LivesPopup: View {
                 .offset(x: 10, y: -10)
         }
         .onReceive(tick) { now = $0; Player.shared.refillLives(now: $0); if Player.shared.save.lives >= Player.maxLives { close() } }
+        .onAppear {
+            // out of lives is the moment the starter pack helps most: shown once, by itself
+            let p = Player.shared
+            if !p.save.starterBought && !p.hasLives && !Services.isTesting && !UserDefaults.standard.bool(forKey: "starterAuto") {
+                UserDefaults.standard.set(true, forKey: "starterAuto")
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.7) { Router.shared.openOffer() }
+            }
+        }
     }
 }

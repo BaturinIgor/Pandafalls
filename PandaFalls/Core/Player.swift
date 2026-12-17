@@ -211,6 +211,10 @@ final class Player: ObservableObject {
     // MARK: lives
 
     func refillLives(now: Date = Date()) {
+        // clock turned back: a stamp in the future would block lives until real time catches up,
+        // and an "unlimited" end far ahead would last for months
+        if save.livesStamp > now && save.livesStamp != .distantPast { update { $0.livesStamp = now } }
+        if save.unlimitedUntil > now.addingTimeInterval(7 * 86400) { update { $0.unlimitedUntil = now.addingTimeInterval(3600) } }
         guard save.lives < Self.maxLives else { return }
         let gained = Int(now.timeIntervalSince(save.livesStamp) / Self.lifeSeconds)
         guard gained > 0 else { return }
@@ -330,6 +334,8 @@ final class Player: ObservableObject {
     }
 
     var giftAvailable: Bool { save.giftDay != DailyGift.dayKey() }
+    /// The gift is worth a trip home only before its popup was seen today (closing it with X counts).
+    var giftWaitsAtHome: Bool { giftAvailable && save.level > 2 && save.giftShown != DailyGift.dayKey() }
 
     /// Claims today's gift; returns the reward (nil if already taken today).
     func claimGift(now: Date = Date()) -> DailyGift.Reward? {
