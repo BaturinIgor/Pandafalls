@@ -136,10 +136,11 @@ def calibrate():
     path = os.path.join(ROOT, "PandaFalls/Resources/levels.json")
     data = json.load(open(path))
     first = int(os.environ.get("FROM", "1"))
+    last = int(os.environ.get("TO", "100000"))
     global L, INTRO
     L = data["levels"]; INTRO = intro_levels()
     for lv in data["levels"]:
-        if lv["id"] < first: continue
+        if lv["id"] < first or lv["id"] > last: continue
         rng = random.Random(lv["id"])
         want = target(lv["id"])
         lo, hi = lv["need"], lv["need"] * 3 + 10

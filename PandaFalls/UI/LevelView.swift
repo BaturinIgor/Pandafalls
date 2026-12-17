@@ -168,11 +168,13 @@ struct LevelView: View {
                 intro = m
                 Player.shared.update { $0.introsSeen.append(m) }
             }
+            startBoosterLesson()
             if instantWin && session.state == .won { showWin = true }
             if session.state == .lost { showLose = true }   // opened already lost (screenshots)
         }
         .onChange(of: session.movesLeft) { m in
-            if tutorial { session.tutorialHint() }
+            // level 1 leads every move; level 2 only shows the first tile, then the player leads
+            if level == 1 { session.tutorialHint() }
             if m < session.movesGranted { Player.shared.beginAttempt(level) }
             if intro != nil { intro = nil }
         }
@@ -270,6 +272,22 @@ struct LevelView: View {
         .frame(width: width, height: 100)
     }
 
+    /// Boosters are taught one by one (compass on 5, free turn on 8, hammer on 12): the first one is
+    /// a gift, the plaque says what it does and the paw taps the button.
+    static let boosterLessons: [(level: Int, id: String)] = [(5, "compass"), (8, "turn"), (12, "hammer")]
+
+    private func startBoosterLesson() {
+        guard !instantWin, intro == nil, session.state == .playing, !replay else { return }
+        guard let l = Self.boosterLessons.first(where: { level >= $0.level && !player.save.introsSeen.contains("bst_" + $0.id) })
+        else { return }
+        Player.shared.update {
+            $0.introsSeen.append("bst_" + l.id)
+            if ($0.boosters[l.id] ?? 0) == 0 { $0.boosters[l.id] = 1 }
+        }
+        teach = l.id
+        Track.log("booster_lesson", ["level": level, "booster": l.id])
+    }
+
     private func booster(_ id: String, art: String, use: @escaping () -> Bool) -> some View {
         BoosterButton(art: art, count: player.save.boosters[id] ?? 0,
                       enabled: session.state == .playing && !closed && !(tutorial && level == 1),
@@ -281,6 +299,7 @@ struct LevelView: View {
                 return
             }
             if use() {
+                if teach == id { teach = nil }
                 _ = Player.shared.useBooster(id)
                 boostersUsed += 1
                 Sound.shared.play(id == "hammer" ? .thud : .sparkle)
@@ -288,11 +307,19 @@ struct LevelView: View {
                 Track.booster(id, level: level)
             }
         }
+        .overlay(
+            Group {
+                if teach == id && session.state == .playing && intro == nil {
+                    PawTap(size: 66).offset(y: -10).transition(.opacity)
+                }
+            }
+        )
     }
 
     private var plaqueText: String {
         if mixShown { return L("honey_mixed") }
         if leakShown { return L("leak_plaque") }
+        if let t = teach, session.state == .playing { return L("teach_" + t) }
         if tutorial { return L(level == 1 ? "tap_to_turn" : "lead_water") }
         switch LevelKind.of(level) {
         case .boss: return L("boss_level", level)
@@ -322,6 +349,8 @@ struct LevelView: View {
     @State private var shellsWon = 0
     /// the attempt is over (life taken) but no lives are left: the board can no longer be continued
     @State private var closed = false
+    /// the booster being taught on this level (paw on its button, plaque explains it)
+    @State private var teach: String?
     /// win coins doubled for a rewarded video (once per win)
     @State private var doubled = false
 
