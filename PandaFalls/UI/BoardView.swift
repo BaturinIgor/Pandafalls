@@ -109,7 +109,7 @@ struct TileView: View {
             case .pond:
                 GoalInlets(session: session, cell: cell)
                 Sprite("ov_pond_dry")
-                Sprite("ov_pond_wet").opacity(filled ? 1 : 0)
+                Sprite(golden ? "ov_pond_gold" : "ov_pond_wet").opacity(filled ? 1 : 0)
                     .scaleEffect(filled ? 1 : 0.6)
                     .animation(.easeOut(duration: 0.5).delay(delay), value: filled)
             case .garden:
@@ -153,7 +153,7 @@ struct TileView: View {
             if t.ice > 0 {
                 // ice sits on top and does not turn; every tap breaks a layer
                 ZStack {
-                    Sprite("ov_ice_slab_1").opacity(t.ice > 1 ? 0.92 : 0.72)   // an ice slab; the pipe under it still reads
+                    Sprite(t.ice > 1 ? "ov_ice_slab_2" : "ov_ice_slab_1").opacity(t.ice > 1 ? 0.9 : 0.72)   // an ice slab; the pipe under it still reads
                     if t.ice > 1 {
                         ZStack { Sprite("count_badge"); GameText("\(t.ice)", size: max(12, size * 0.2)) }
                             .frame(width: size * 0.36, height: size * 0.36)
