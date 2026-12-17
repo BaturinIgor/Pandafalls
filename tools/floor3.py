@@ -77,21 +77,38 @@ def honey(w):
     o = w.copy(); o[..., :3] = rgb * (1 - m[..., None]) + g * m[..., None]
     return o
 
-def heal(img, opens):
-    """Gemini draws a rounded end-stone where each arm meets the frame, so two tiles side by side show a
-    notch at the joint. Replace the outer strip of every open arm with a strip from deeper inside the same
-    straight arm (cross-faded), so arms run off the edge without a cap."""
-    E, F, OFF = 56, 24, 90   # strip width, cross-fade, how far inside to copy from (at N = 1024)
-    rot = {"L": 0, "U": 1, "R": 2, "D": 3}   # np.rot90 turns that bring the arm to the left edge
+ARM, FADE, SRC = 300, 60, 362   # at N = 1024: arm length taken from the straight piece, cross-fade, where
+
+def arm_strip(straight):
+    """the one arm every piece uses: a stretch of the straight piece's middle, ARM + FADE wide"""
+    s = straight[:, SRC:SRC + ARM + FADE].copy()
+    # mirror the top half onto the bottom: the game turns pieces by 90/180 degrees, so the two banks
+    # must look alike or a turned piece would meet its neighbour bank-to-other-bank
+    h = s.shape[0] // 2
+    s[h:] = s[:h][::-1]
+    return s
+
+def unify(img, opens, S):
+    """Every open arm becomes the same strip S (mirrored, never rotated, so banks keep their light side),
+    so any two arms that meet at a tile edge show the very same pixels on both sides: no step, no notch,
+    no change of stone pattern at the joint. The piece's own centre (curve, hub, gate) is kept and
+    cross-faded into the strip."""
     o = img.copy()
+    w = np.ones(ARM + FADE); w[ARM:] = np.linspace(1, 0, FADE)
+    w = w[None, :, None]
+    def paste_left(a, strip):
+        a[:, :ARM + FADE] = strip * w + a[:, :ARM + FADE] * (1 - w)
+        return a
     for e in opens:
-        k = rot[e]
-        a = np.rot90(o, k).copy()
-        src = a[:, OFF:OFF + E + F].copy()
-        w = np.ones(E + F); w[E:] = np.linspace(1, 0, F)
-        a[:, :E + F] = src * w[None, :, None] + a[:, :E + F] * (1 - w[None, :, None])
-        o = np.rot90(a, -k)
-    return o
+        if e == "L":
+            o = paste_left(o, S)
+        elif e == "R":
+            o = np.fliplr(paste_left(np.fliplr(o).copy(), S))
+        elif e == "U":
+            o = np.transpose(paste_left(np.transpose(o, (1, 0, 2)).copy(), S), (1, 0, 2))
+        elif e == "D":
+            o = np.flipud(np.transpose(paste_left(np.transpose(np.flipud(o), (1, 0, 2)).copy(), S), (1, 0, 2)))
+    return np.ascontiguousarray(o)
 
 def save(arr, name):
     Image.fromarray(arr.astype(np.uint8), "RGBA").resize((SIZE, SIZE), Image.LANCZOS).save(os.path.join(out, name))
@@ -102,10 +119,11 @@ xs = np.where(st[..., 3] > 128)[1]
 b = band(st[:, xs.min() + 15, 3] / 255, 0, 0)
 half = (b[1] - b[0]) / 2
 B = (N / 2 - half, N / 2 + half)
+STRIP = {kind: arm_strip(warp(rgba(os.path.join(src, f"ch_{kind}_straight.png")), "LR", B)) for kind in ("dry", "wet")}
 for k, opens in OPEN.items():
     dry_w = None
     for kind in ("dry", "wet"):
-        w = heal(warp(rgba(os.path.join(src, f"ch_{kind}_{k}.png")), opens, B), opens)
+        w = unify(warp(rgba(os.path.join(src, f"ch_{kind}_{k}.png")), opens, B), opens, STRIP[kind])
         if kind == "dry":
             # the dry bed reads as a darker, warmer groove against the sandstone floor
             rgb = w[..., :3].astype(float)
