@@ -752,6 +752,21 @@ def cmd_iap_shots():
     say(f"- uploaded {done}, already had one {skipped}, failed {failed}")
     if failed: raise RuntimeError(f"{failed} screenshot failures")
 
+def cmd_iap_delete_old(confirm=None):
+    """Deletes in-app purchases whose productId is not in store_catalog.json (old ids). Only with `iap_delete_old yes`."""
+    real = confirm == "yes"
+    cat = catalog()
+    live = {p["productId"] for p in cat.get("iaps", []) + cat.get("subscriptions", [])}
+    aid = app_id()
+    n = 0
+    for x in paged(f"/v1/apps/{aid}/inAppPurchasesV2"):
+        pid = x["attributes"].get("productId")
+        if pid in live: continue
+        if not real: say(f"- would delete {pid} ({x['attributes'].get('state')})"); continue
+        call2("DELETE", f"/v2/inAppPurchases/{x['id']}")
+        say(f"- deleted {pid}"); n += 1
+    say(f"- {'deleted' if real else 'dry run'}: {n}")
+
 def cmd_attach_build(number=None):
     if not number: raise RuntimeError("usage: attach_build <buildNumber>")
     aid = app_id()
@@ -1002,8 +1017,8 @@ if __name__ == "__main__":
     try:
         if c in ("meta_push", "shots_push"):
             {"meta_push": cmd_meta_push, "shots_push": cmd_shots_push}[c](set(",".join(args).split(",")) - {""} or None)
-        elif c in ("attach_build", "submit", "iap_submit", "app_avail"):
-            {"attach_build": cmd_attach_build, "submit": cmd_submit, "iap_submit": cmd_iap_submit, "app_avail": cmd_app_avail}[c](args[0] if args else None)
+        elif c in ("attach_build", "submit", "iap_submit", "app_avail", "iap_delete_old"):
+            {"attach_build": cmd_attach_build, "submit": cmd_submit, "iap_submit": cmd_iap_submit, "app_avail": cmd_app_avail, "iap_delete_old": cmd_iap_delete_old}[c](args[0] if args else None)
         else:
             {"review_prep": cmd_review_prep, "iap_status": cmd_iap_status, "iap_shots": cmd_iap_shots, "status": cmd_status, "bundle": cmd_bundle, "testflight": cmd_testflight,
              "iaps": cmd_iaps, "builds": cmd_builds, "compliance": cmd_compliance, "subs": cmd_subs, "gamecenter": cmd_gamecenter, "crashes": cmd_crashes, "certs": cmd_certs, "diag": cmd_diag, "certs_snapshot": cmd_certs_snapshot, "certs_revoke_new": cmd_certs_revoke_new, "certs_revoke_api": cmd_certs_revoke_api, "age_show": cmd_age_show, "review_show": cmd_review_show, "age_set": cmd_age_set,
