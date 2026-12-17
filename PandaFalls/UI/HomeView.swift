@@ -104,12 +104,6 @@ struct HomeView: View {
         }
         .onAppear {
             LevelView.streak = 0
-            // the starter pack opens by itself once: after the first boss (level 10) or when lives run out
-            if !player.save.starterBought, player.save.level > 10 || !Player.shared.hasLives, !UserDefaults.standard.bool(forKey: "starterAuto"),
-               ProcessInfo.processInfo.environment["XCTestConfigurationFilePath"] == nil {
-                UserDefaults.standard.set(true, forKey: "starterAuto")
-                DispatchQueue.main.asyncAfter(deadline: .now() + 0.8) { Router.shared.openOffer() }
-            }
             Sound.shared.music("home")
             // a new expedition run starts here, with its own popup (and then nothing else pops up this time)
             if !Services.isTesting && (Player.shared.startExpeditionIfNeeded() || Expedition.introPending) {
@@ -118,6 +112,14 @@ struct HomeView: View {
                     Router.shared.prize = Prize(title: L("exp_new"), chest: "exp_chapter_1", coins: 0, gems: 0, booster: nil,
                                                 openExpedition: true)
                 }
+                return
+            }
+            // one popup per visit: the starter pack opens by itself once, after the first boss (level 10)
+            // or when lives run out, and then nothing else pops up this time
+            if !player.save.starterBought, player.save.level > 10 || !Player.shared.hasLives, !UserDefaults.standard.bool(forKey: "starterAuto"),
+               !Services.isTesting {
+                UserDefaults.standard.set(true, forKey: "starterAuto")
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.8) { Router.shared.openOffer() }
                 return
             }
             // the gift opens by itself once a day, after the first two (tutorial) levels

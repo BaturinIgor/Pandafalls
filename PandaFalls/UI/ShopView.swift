@@ -29,11 +29,16 @@ struct ShopPopup: View {
             ZStack(alignment: .topTrailing) {
                 ZStack {
                     Stretch("panel_parchment", cap: 0.3)
-                    VStack(spacing: 10) {
+                    // short screens (SE): the balance pills repeat the HUD, so they go and the sheet fits
+                    // at full size (no shrinking: text stays >= 12 pt)
+                    let compact = g.size.height < 700
+                    VStack(spacing: compact ? 6 : 10) {
                         GameText(L("shop"), size: 26, title: true)
-                        HStack(spacing: 8) {
-                            CurrencyPill(icon: "cur_gem", value: fmt(fly.shown("cur_gem", player.save.gems)), width: 120)
-                            CurrencyPill(icon: "cur_coin", value: fmt(fly.shown("cur_coin", player.save.coins)), width: 120)
+                        if !compact {
+                            HStack(spacing: 8) {
+                                CurrencyPill(icon: "cur_gem", value: fmt(fly.shown("cur_gem", player.save.gems)), width: 120)
+                                CurrencyPill(icon: "cur_coin", value: fmt(fly.shown("cur_coin", player.save.coins)), width: 120)
+                            }
                         }
                         if Offers.coins || Piggy.on {
                             HStack(spacing: 8) {
@@ -58,7 +63,7 @@ struct ShopPopup: View {
                         }
                         .buttonStyle(PressStyle())
                     }
-                    .padding(.vertical, 22)
+                    .padding(.vertical, g.size.height < 700 ? 14 : 22)
                 }
                 .frame(width: w)
                 .fixedSize(horizontal: false, vertical: true)

@@ -155,7 +155,7 @@ struct TileView: View {
             if t.ice > 0 {
                 // ice sits on top and does not turn; every tap breaks a layer
                 ZStack {
-                    Sprite("ov_ice_clear").opacity(t.ice > 1 ? 1 : 0.85)   // clear centre: the pipe under it reads
+                    Sprite("ov_ice").opacity(t.ice > 1 ? 0.78 : 0.6)   // see-through: the pipe under it reads
                     if t.ice > 1 {
                         ZStack { Sprite("count_badge"); GameText("\(t.ice)", size: max(12, size * 0.2)) }
                             .frame(width: size * 0.36, height: size * 0.36)
@@ -171,8 +171,9 @@ struct TileView: View {
                 Sprite("ov_fog").scaleEffect(1.12).transition(.opacity)
             }
             if t.fixed {
-                // bolted bronze frame: this tile cannot be turned
-                Sprite("ov_bolted").padding(size * 0.03)
+                // padlock badge: this tile cannot be turned (bigger bolted art is on the way)
+                Sprite("badge_lock").frame(width: size * 0.3, height: size * 0.3)
+                    .offset(x: size * 0.32, y: -size * 0.32)
             }
             if session.hint == cell {
                 HintMark(size: size)
@@ -236,7 +237,6 @@ struct TileView: View {
 struct SourceSprite: View {
     @Environment(\.loopsOn) private var loopsOn
     @State private var a = false
-    @State private var b = false
     var body: some View {
         ZStack {
             Sprite("source_square")
@@ -248,7 +248,6 @@ struct SourceSprite: View {
     }
     private func run() {
         Motion.drive(loopsOn, .easeInOut(duration: 0.9).repeatForever(autoreverses: true)) { a = $0 }
-        Motion.drive(loopsOn, .easeInOut(duration: 1.3).repeatForever(autoreverses: true)) { b = $0 }
     }
 }
 

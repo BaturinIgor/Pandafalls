@@ -232,16 +232,40 @@ enum Loc {
     ]
 }
 
-/// Russian plural for "ход": 1 ход, 2 хода, 5 ходов.
+/// "N moves" with the right plural form in every language (CLDR rules for the 20 languages).
 func movesWord(_ n: Int) -> String {
-    if Loc.lang == "en" { return n == 1 ? "1 move" : "\(n) moves" }
-    if Loc.lang != "ru" {
-        let w = L("moves")
-        return "\(n) " + (Loc.lang == "de" ? w : w.lowercased())
-    }
     let m10 = n % 10, m100 = n % 100
-    let w = (m10 == 1 && m100 != 11) ? "ход" : ((2...4).contains(m10) && !(12...14).contains(m100) ? "хода" : "ходов")
-    return "\(n) \(w)"
+    /// Slavic: one / few / many (ru, uk; pl has no "one" for 21, 31…)
+    func slavic(_ one: String, _ few: String, _ many: String, polish: Bool = false) -> String {
+        if n == 1 || (!polish && m10 == 1 && m100 != 11) { return one }
+        return (2...4).contains(m10) && !(12...14).contains(m100) ? few : many
+    }
+    switch Loc.lang {
+    case "ru": return "\(n) " + slavic("ход", "хода", "ходов")
+    case "uk": return "\(n) " + slavic("хід", "ходи", "ходів")
+    case "pl": return "\(n) " + slavic("ruch", "ruchy", "ruchów", polish: true)
+    case "en": return n == 1 ? "1 move" : "\(n) moves"
+    case "de": return n == 1 ? "1 Zug" : "\(n) Züge"
+    case "fr": return n <= 1 ? "\(n) coup" : "\(n) coups"
+    case "es": return n == 1 ? "1 movimiento" : "\(n) movimientos"
+    case "it": return n == 1 ? "1 mossa" : "\(n) mosse"
+    case "pt-BR": return n <= 1 ? "\(n) jogada" : "\(n) jogadas"
+    case "nl": return n == 1 ? "1 zet" : "\(n) zetten"
+    case "sv": return "\(n) drag"
+    case "tr": return "\(n) hamle"
+    case "id": return "\(n) langkah"
+    case "vi": return "\(n) lượt"
+    case "th": return "\(n) ตา"
+    case "ja": return "\(n)手"
+    case "ko": return "\(n)번 이동"
+    case "zh-Hans": return "\(n)步"
+    case "zh-Hant": return "\(n)步"
+    case "ar":
+        // Arabic: 1 / 2 (dual) / 3–10 (plural) / 11+ (singular); the number kept left-to-right
+        let w = n == 1 ? "حركة واحدة" : n == 2 ? "حركتان" : (3...10).contains(m100) ? "حركات" : "حركة"
+        return n <= 2 ? w : "\u{2066}\(n)\u{2069} " + w
+    default: return "\(n) " + L("moves").lowercased()
+    }
 }
 
 func L(_ key: String) -> String {

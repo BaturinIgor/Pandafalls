@@ -46,4 +46,17 @@ final class LocTests: XCTestCase {
             XCTAssertFalse(L("moves_to_coins", movesWord(5), 10).contains("%"), "\(l)")
         }
     }
+
+    func testMovesPlurals() {
+        let saved = Loc.lang
+        defer { Loc.lang = saved }
+        let cases: [(String, Int, String)] = [
+            ("ru", 1, "1 ход"), ("ru", 3, "3 хода"), ("ru", 11, "11 ходов"), ("ru", 21, "21 ход"), ("ru", 24, "24 хода"),
+            ("uk", 1, "1 хід"), ("uk", 2, "2 ходи"), ("uk", 5, "5 ходів"),
+            ("pl", 1, "1 ruch"), ("pl", 3, "3 ruchy"), ("pl", 21, "21 ruchów"), ("pl", 22, "22 ruchy"),
+            ("de", 1, "1 Zug"), ("de", 4, "4 Züge"), ("fr", 1, "1 coup"), ("fr", 2, "2 coups"), ("en", 1, "1 move"),
+        ]
+        for (l, n, want) in cases { Loc.lang = l; XCTAssertEqual(movesWord(n), want, l) }
+        for l in Loc.all { Loc.lang = l; XCTAssertFalse(movesWord(7).isEmpty, l) }
+    }
 }

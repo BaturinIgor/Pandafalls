@@ -46,12 +46,14 @@ final class GameSession: ObservableObject {
     }
 
     func tap(_ c: Cell) {
-        guard state == .playing, board[c].turnable, movesLeft > 0 else { return }
-        if board[c].fog {
+        guard state == .playing, movesLeft > 0 else { return }
+        // fog lifts on any tile, a locked one too (it just can't be turned after that)
+        if board[c].fog && (board[c].turnable || board[c].fixed) {
             // revealing a fogged tile is free: the player must see it before turning it
             board[c].fog = false
             return
         }
+        guard board[c].turnable else { return }
         let before = flow.filled
         if board.turn(c) { spins[c.y * board.w + c.x] += 1 }
         movesLeft -= 1
@@ -62,7 +64,7 @@ final class GameSession: ObservableObject {
         if board.isSolved {
             state = .won
         } else if movesLeft == 0 {
-            if def.id <= 2 {
+            if (1...2).contains(def.id) {
                 // the first two levels teach; they can't be lost: quietly a few more moves
                 movesLeft += 4; movesGranted += 4
             } else {

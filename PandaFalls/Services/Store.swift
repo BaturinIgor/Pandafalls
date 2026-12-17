@@ -87,10 +87,11 @@ final class Store: ObservableObject {
 
     func buy(_ item: ShopItem) async {
         guard busy == nil else { return }
-        if products[item.id] == nil { await load() }
-        guard let p = products[item.id] else { Router.shared.say(L("store_off")); return }
+        // busy before any await: two quick taps never open two purchase sheets
         busy = item.id
         defer { busy = nil }
+        if products[item.id] == nil { await load() }
+        guard let p = products[item.id] else { Router.shared.say(L("store_off")); return }
         Track.log("purchase_tap", ["item": short(item.id)])
         do {
             switch try await p.purchase() {
@@ -167,7 +168,8 @@ final class Store: ObservableObject {
     @discardableResult
     private func grant(_ item: ShopItem, tx: String, price: Decimal?) -> Bool {
         let pl = Player.shared
-        guard !pl.save.grantedTx.contains(tx) else { return false }
+        // paidLog keeps every purchase for good (grantedTx is trimmed to 200), so an old one never pays twice
+        guard !pl.save.grantedTx.contains(tx), pl.save.paidLog[tx] == nil else { return false }
         pl.update { s in
             s.grantedTx.append(tx)
             if s.grantedTx.count > 200 { s.grantedTx.removeFirst(s.grantedTx.count - 200) }
@@ -194,9 +196,11 @@ final class Store: ObservableObject {
     private func revoke(_ item: ShopItem, tx: String) {
         let pl = Player.shared
         let key = "r" + tx
-        guard pl.save.grantedTx.contains(tx), !pl.save.grantedTx.contains(key) else { return }
+        guard pl.save.grantedTx.contains(tx) || pl.save.paidLog[tx] != nil, !pl.save.grantedTx.contains(key),
+              pl.save.paidLog[key] == nil else { return }
         pl.update { s in
             s.grantedTx.append(key)
+            s.paidLog[key] = "refund"
             Store.remove(item, tx: tx, from: &s)
         }
         Track.log("iap_refund", ["item": short(item.id)])

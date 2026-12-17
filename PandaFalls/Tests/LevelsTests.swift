@@ -84,6 +84,22 @@ final class FlowTests: XCTestCase {
         s.tap(Cell(y: 0, x: 1))
         XCTAssertEqual(s.state, .won)
     }
+
+    func testOutOfMovesIsALoss() {
+        // s1 needs two turns to face the pond; one move only -> lost (level id 50: not a lesson level)
+        let def = LevelDef(id: 50, w: 3, h: 1, moves: 1, need: 1, tiles: ["S2 c0 P0"], sol: ["2 0 0"])
+        let s = GameSession(def: def)
+        s.tap(Cell(y: 0, x: 1))
+        XCTAssertEqual(s.state, .lost)
+    }
+
+    func testFirstLevelsAddMovesInsteadOfLosing() {
+        let def = LevelDef(id: 1, w: 3, h: 1, moves: 1, need: 1, tiles: ["S2 c0 P0"], sol: ["2 0 0"])
+        let s = GameSession(def: def)
+        s.tap(Cell(y: 0, x: 1))
+        XCTAssertEqual(s.state, .playing)
+        XCTAssertEqual(s.movesLeft, 4)
+    }
 }
 
 final class PlayerTests: XCTestCase {

@@ -231,8 +231,9 @@ struct LevelView: View {
             Spacer(minLength: 0)
             MovesPlaque(moves: finaleMoves ?? session.movesLeft, height: h,
                         total: session.state == .playing ? session.def.moves : 0,
-                        stars: Player.winStars(movesLeft: session.ownMovesLeft, total: session.def.moves,
-                                               need: session.def.need))
+                        stars: session.state == .lost ? 0
+                            : Player.winStars(movesLeft: session.ownMovesLeft, total: session.def.moves,
+                                              need: session.def.need))
                 .overlay(
                     ZStack {
                         ForEach(coinPops, id: \.self) { id in CoinPop(id: id) }
@@ -493,7 +494,7 @@ struct LevelView: View {
         let canBuild = (p.nextStepCost.map { p.save.stars >= $0 } ?? false)
             || (p.nextStepCost == nil && !p.allIslandsDone)              // island done, the next one waits
             || (p.allIslandsDone && p.save.stars >= Player.starChestCost)
-        let homeWaits = canBuild || p.giftWaitsAtHome || Expedition.claimable(p.save)
+        let homeWaits = canBuild || p.giftWaitsAtHome || Expedition.claimable(p.save) || Expedition.introPending
         LevelView.streak += 1
         if !homeWaits && p.hasLives && LevelView.streak < 5 {
             Router.shared.go(.level(p.save.level))
@@ -909,12 +910,13 @@ struct LosePopup: View {
                         }
                         .frame(width: 270)
                     }
+                    // the free video comes first; the paid +5 moves second
+                    ArtButton(art: "btn_green", title: L("moves_for_ad"), subtitle: closed || adReady ? nil : L("ad_loading"), icon: "ic_play",
+                              width: 250, height: 62, enabled: adReady && !closed, whyDisabled: closed ? why : L("ad_not_ready"), action: watchAd)
                     // honest price: short of gems, the button says so (and leads to the shop)
-                    ArtButton(art: gems >= price ? "btn_green" : "btn_orange", title: L("plus5"),
+                    ArtButton(art: "btn_orange", title: L("plus5"),
                               subtitle: gems >= price ? "\(price)" : L("gems_short", price, gems), icon: "cur_gem",
-                              width: 250, height: 68, enabled: !closed, whyDisabled: why, action: buy)
-                    ArtButton(art: "btn_orange", title: L("moves_for_ad"), subtitle: closed || adReady ? nil : L("ad_loading"), icon: "ic_play",
-                              width: 250, height: 58, enabled: adReady && !closed, whyDisabled: closed ? why : L("ad_not_ready"), action: watchAd)
+                              width: 250, height: 64, enabled: !closed, whyDisabled: why, action: buy)
                     if stuckOffer {
                         Button { Router.shared.openSpecial(.stuck, from: "lose") } label: {
                             ZStack {
@@ -932,12 +934,11 @@ struct LosePopup: View {
                             .frame(width: 270, height: 62)
                         }
                         .buttonStyle(PressStyle())
-                        .pulse(0.03)
                     }
                     HStack(spacing: 10) {
                         let lifeNote: String? = closed ? nil : (Player.shared.unlimited ? L("lives_free") : L("minus_life"))
                         ArtButton(art: "btn_blue", title: L("retry"), subtitle: lifeNote, width: 130, height: 58, action: retry)
-                        ArtButton(art: "btn_blue", title: L("give_up"), subtitle: lifeNote, width: 130, height: 58, action: giveUp)
+                        ArtButton(art: "btn_grey", title: L("give_up"), subtitle: lifeNote, width: 130, height: 58, action: giveUp)
                     }
                 }
                 .padding(.top, 34)
@@ -977,7 +978,7 @@ struct ClosedAttemptPopup: View {
 struct MechanicIntro: View {
     let mech: String
     let close: () -> Void
-    private var art: String { ["ice": "ov_ice_clear", "leak": "ch_wet_leak", "fog": "ov_fog", "gate": "ch_dry_gate", "mill": "windmill_body", "honey": "ov_honeypot_full"][mech] ?? "ov_ice" }
+    private var art: String { ["ice": "ov_ice", "leak": "ch_wet_leak", "fog": "ov_fog", "gate": "ch_dry_gate", "mill": "windmill_body", "honey": "ov_honeypot_full"][mech] ?? "ov_ice" }
     var body: some View {
         ZStack {
             Stretch("panel_parchment", cap: 0.3)
