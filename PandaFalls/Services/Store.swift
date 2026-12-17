@@ -133,17 +133,34 @@ final class Store: ObservableObject {
     }
 
     /// What a purchase gives, applied to any save (used again when a cloud copy lacks a purchase).
-    nonisolated static func add(_ item: ShopItem, to s: inout PlayerSave) {
+    /// `jug` = the honey-jug gems this transaction really opened (cloud merge); nil = open the save's own jug.
+    nonisolated static func add(_ item: ShopItem, to s: inout PlayerSave, tx: String? = nil, jug: Int? = nil) {
         s.gems += item.gems
         s.coins += item.coins
         for (k, v) in item.boosters { s.boosters[k, default: 0] += v }
         if item.unlimitedHours > 0 { s.unlimitedUntil = max(s.unlimitedUntil, Date()).addingTimeInterval(item.unlimitedHours * 3600) }
         if item.id == ShopItem.starter.id { s.starterBought = true }
-        if item.shells > 0 { s.expShells += item.shells }
+        if item.shells > 0 { s.expShells += item.shells; s.backpackRun = s.expRun }
         if item.piggy {
-            s.gems += s.piggy
-            s.piggyLast = s.piggy
-            s.piggy = 0
+            if let jug {
+                s.gems += jug
+            } else {
+                s.gems += s.piggy
+                s.piggyLast = s.piggy
+                s.piggy = 0
+            }
+            if let tx { s.paidJug[tx] = jug ?? s.piggyLast }
+        }
+    }
+
+    /// What a refund takes back: exactly what that transaction gave (never below zero).
+    nonisolated static func remove(_ item: ShopItem, tx: String, from s: inout PlayerSave) {
+        s.gems = max(0, s.gems - item.gems - (item.piggy ? s.paidJug[tx] ?? 0 : 0))
+        s.expShells = max(0, s.expShells - item.shells)
+        s.coins = max(0, s.coins - item.coins)
+        for (k, v) in item.boosters { s.boosters[k] = max(0, s.boosters[k, default: 0] - v) }
+        if item.unlimitedHours > 0, s.unlimitedUntil > Date() {
+            s.unlimitedUntil = max(Date(), s.unlimitedUntil.addingTimeInterval(-item.unlimitedHours * 3600))
         }
     }
 
@@ -155,7 +172,7 @@ final class Store: ObservableObject {
             s.grantedTx.append(tx)
             if s.grantedTx.count > 200 { s.grantedTx.removeFirst(s.grantedTx.count - 200) }
             s.paidLog[tx] = item.id
-            Store.add(item, to: &s)
+            Store.add(item, to: &s, tx: tx)
             s.paidCount += 1
         }
         Sound.shared.play(.coin)
@@ -180,10 +197,7 @@ final class Store: ObservableObject {
         guard pl.save.grantedTx.contains(tx), !pl.save.grantedTx.contains(key) else { return }
         pl.update { s in
             s.grantedTx.append(key)
-            s.gems = max(0, s.gems - item.gems)
-            s.expShells = max(0, s.expShells - item.shells)
-            s.coins = max(0, s.coins - item.coins)
-            for (k, v) in item.boosters { s.boosters[k] = max(0, s.boosters[k, default: 0] - v) }
+            Store.remove(item, tx: tx, from: &s)
         }
         Track.log("iap_refund", ["item": short(item.id)])
         Cloud.shared.push(force: true)

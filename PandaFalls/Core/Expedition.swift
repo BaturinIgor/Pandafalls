@@ -8,6 +8,8 @@
 import Foundation
 
 enum Expedition {
+    /// a run started on a level win: home shows its "new expedition" popup next time it opens
+    static var introPending = false
     static var unlockLevel: Int { Remote.int("exp_unlock_level", 8) }
     /// the switch only stops NEW seasons; a running one and its rewards stay
     static var enabled: Bool { Remote.bool("exp_enabled", true) }

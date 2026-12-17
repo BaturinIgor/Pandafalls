@@ -18,7 +18,8 @@ enum Remote {
     static let keys = ["exp_enabled", "exp_unlock_level", "exp_days", "exp_pause_days", "exp_goals",
                        "price_compass", "price_turn", "price_hammer", "price_plus5", "price_plus5_step",
                        "price_life", "price_unlimited_1h", "ad_boosters_per_day",
-                       "offer_stuck", "offer_backpack", "offer_piggy", "offer_coins"]
+                       "offer_stuck", "offer_backpack", "offer_piggy", "offer_coins",
+                       "piggy_per_win", "piggy_open", "piggy_cap"]
 
     /// allowed range per key: a typo in the console falls back to the default, never to a free gift
     static let ranges: [String: ClosedRange<Int>] = [
@@ -26,6 +27,7 @@ enum Remote {
         "price_compass": 50...2000, "price_turn": 50...2000, "price_hammer": 50...3000,
         "price_plus5_step": 0...200, "price_life": 5...40, "price_unlimited_1h": 30...300,
         "ad_boosters_per_day": 0...20,
+        "piggy_per_win": 5...100, "piggy_open": 100...1000, "piggy_cap": 300...3000,
     ]
 
     static func int(_ k: String, _ def: Int) -> Int {

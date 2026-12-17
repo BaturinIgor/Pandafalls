@@ -19,6 +19,8 @@ struct ShopPopup: View {
         _coinsTab = State(initialValue: coinsTab)
     }
 
+    @State private var panelH: CGFloat = 0
+
     var body: some View {
         GeometryReader { g in
             // the close button sticks out 10 pt: keep it inside the 16 pt screen margin too
@@ -65,6 +67,10 @@ struct ShopPopup: View {
                     .offset(x: 10, y: -10)
             }
             .frame(width: w)
+            .background(GeometryReader { p in Color.clear.onAppear { panelH = p.size.height }
+                .onChange(of: p.size.height) { panelH = $0 } })
+            // never taller than the screen (iPhone SE): the whole sheet shrinks a little instead
+            .scaleEffect(panelH > 0 ? min(1, (g.size.height - 36) / panelH) : 1)
             .position(x: g.size.width / 2, y: g.size.height / 2)
         }
         .onAppear { Track.log("shop_open", ["level": Player.shared.save.level]) }

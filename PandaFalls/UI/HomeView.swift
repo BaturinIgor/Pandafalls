@@ -112,7 +112,8 @@ struct HomeView: View {
             }
             Sound.shared.music("home")
             // a new expedition run starts here, with its own popup (and then nothing else pops up this time)
-            if !Services.isTesting && Player.shared.startExpeditionIfNeeded() {
+            if !Services.isTesting && (Player.shared.startExpeditionIfNeeded() || Expedition.introPending) {
+                Expedition.introPending = false
                 DispatchQueue.main.asyncAfter(deadline: .now() + 0.8) {
                     Router.shared.prize = Prize(title: L("exp_new"), chest: "exp_chapter_1", coins: 0, gems: 0, booster: nil,
                                                 openExpedition: true)

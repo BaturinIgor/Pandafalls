@@ -17,6 +17,8 @@ final class GameSession: ObservableObject {
     /// Total quarter turns per cell for the rotation animation (never wraps, so it never spins back).
     @Published private(set) var spins: [Int]
     @Published private(set) var hint: Cell?
+    /// the glow came from a paid compass (a free idle/tutorial glow never blocks the compass)
+    private var hintPaid = false
     @Published private(set) var extraMovesBought = 0
     /// Every move the player was given (start + bought + video), for analytics.
     private(set) var movesGranted = 0
@@ -60,18 +62,24 @@ final class GameSession: ObservableObject {
         if board.isSolved {
             state = .won
         } else if movesLeft == 0 {
-            state = .lost
+            if def.id <= 2 {
+                // the first two levels teach; they can't be lost: quietly a few more moves
+                movesLeft += 4; movesGranted += 4
+            } else {
+                state = .lost
+            }
         }
     }
 
     /// Compass: points at one path tile that is still wrong.
     func showHint() -> Bool {
         guard state == .playing else { return false }
-        if let h = hint, !def.isRight(board, h) { return false }   // already showing: don't spend another
+        if hintPaid, let h = hint, !def.isRight(board, h) { return false }   // already showing: don't spend another
         hint = nil
         let wrong = def.pathCells(board).filter { !def.isRight(board, $0) }
         guard let c = wrong.min(by: { (flow.order[$0] ?? 99, $0.y) < (flow.order[$1] ?? 99, $1.y) }) ?? wrong.first else { return false }
         hint = c
+        hintPaid = true
         return true
     }
 
@@ -109,6 +117,7 @@ final class GameSession: ObservableObject {
         guard state == .playing else { return }
         let wrong = def.pathCells(board).filter { !def.isRight(board, $0) }
         hint = wrong.min { (flow.order[$0] ?? 99, $0.y, $0.x) < (flow.order[$1] ?? 99, $1.y, $1.x) }
+        hintPaid = false
     }
 
     private(set) var adContinues = 0

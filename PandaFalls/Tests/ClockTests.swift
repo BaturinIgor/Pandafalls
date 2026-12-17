@@ -57,6 +57,46 @@ final class OfferTests: XCTestCase {
         XCTAssertEqual(s.boosters["hammer"], 1 + 2)
     }
 
+    func testJugRefundTakesBackWhatItGave() {
+        var s = PlayerSave()
+        s.piggy = 1500
+        let gems = s.gems
+        Store.add(.piggyJug, to: &s, tx: "t1")
+        XCTAssertEqual(s.gems, gems + 1500)
+        s.piggy = 300   // the jug fills again after the purchase
+        Store.remove(.piggyJug, tx: "t1", from: &s)
+        XCTAssertEqual(s.gems, gems)
+    }
+
+    func testEveryProductRefundsToTheStart() {
+        for item in ShopItem.all {
+            var s = PlayerSave()
+            s.piggy = 500
+            let before = s
+            Store.add(item, to: &s, tx: "t")
+            Store.remove(item, tx: "t", from: &s)
+            XCTAssertEqual(s.gems, before.gems, item.id)
+            XCTAssertEqual(s.coins, before.coins, item.id)
+            XCTAssertEqual(s.expShells, before.expShells, item.id)
+            XCTAssertEqual(s.boosters, before.boosters, item.id)
+        }
+    }
+
+    func testCloudMergeUsesTheJugThisPhoneOpened() {
+        var local = PlayerSave()
+        local.piggy = 800
+        Store.add(.piggyJug, to: &local, tx: "t9")
+        local.grantedTx.append("t9"); local.paidLog["t9"] = ShopItem.piggyJug.id
+        var cloud = PlayerSave()
+        cloud.piggy = 1500   // the cloud copy's jug is not what was bought
+        let m = Cloud.merge(cloud: cloud, local: local)
+        XCTAssertEqual(m.gems, cloud.gems + 800)
+        var refunded = local
+        refunded.grantedTx.append("rt9")
+        let m2 = Cloud.merge(cloud: cloud, local: refunded)
+        XCTAssertEqual(m2.gems, cloud.gems)
+    }
+
     func testEveryProductIdIsUnique() {
         XCTAssertEqual(Set(ShopItem.all.map(\.id)).count, ShopItem.all.count)
     }

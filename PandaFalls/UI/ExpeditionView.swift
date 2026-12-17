@@ -216,6 +216,8 @@ struct ExpeditionView: View {
         } else {
             VStack(spacing: 8) {
                 if Offers.backpack {
+                    // once per run: after the purchase it stays, greyed, until the next expedition
+                    let bought = s.backpackRun == s.expRun
                     Button { Router.shared.openSpecial(.backpack, from: "expedition") } label: {
                         HStack(spacing: 6) {
                             Sprite("offer_backpack").frame(width: 48, height: 48)
@@ -224,6 +226,8 @@ struct ExpeditionView: View {
                         .frame(width: min(260, width), height: 52)
                     }
                     .buttonStyle(PressStyle())
+                    .disabled(bought)
+                    .saturation(bought ? 0 : 1).opacity(bought ? 0.55 : 1)
                 }
                 ArtButton(art: "btn_green", title: L("play"), subtitle: L("level_n", s.level),
                           width: min(260, width), height: 76) {

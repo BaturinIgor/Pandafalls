@@ -282,7 +282,7 @@ struct LevelView: View {
         else { return }
         Player.shared.update {
             $0.introsSeen.append("bst_" + l.id)
-            if ($0.boosters[l.id] ?? 0) == 0 { $0.boosters[l.id] = 1 }
+            $0.boosters[l.id, default: 0] += 1   // the plaque says "a gift": it always is one
         }
         teach = l.id
         Track.log("booster_lesson", ["level": level, "booster": l.id])
@@ -363,7 +363,8 @@ struct LevelView: View {
                                                     total: session.def.moves, need: session.def.need))
             Player.shared.endAttempt(won: true)
             Player.shared.win(level: level, movesLeft: session.ownMovesLeft, total: session.def.moves, need: session.def.need)
-            Player.shared.startExpeditionIfNeeded()
+            // a run that starts on this win is announced on home (its popup), not silently
+            if Player.shared.startExpeditionIfNeeded() { Expedition.introPending = true }
             shellsWon = Player.shared.addShells(movesLeft: session.ownMovesLeft, level: level, replay: replay)
             if level <= 2 { Player.shared.update { $0.tutorialDone = true } }
             Track.earn("coins", coins, from: "level_win")
@@ -841,9 +842,18 @@ struct LosePopup: View {
     let giveUp: () -> Void
 
     /// third loss in a row on this level (two already counted): the stuck pack
-    private var stuckOffer: Bool {
-        let s = Player.shared.save
-        return Offers.stuck && !closed && s.lossLevel == session.def.id && s.lossCount >= 2
+    private var stuckOffer: Bool { stuckNow }
+    /// decided once when the popup opens: once per level and at most once a day (not on every loss)
+    @State private var stuckNow = false
+    private func decideStuck() {
+        let s = Player.shared.save, d = UserDefaults.standard
+        guard Offers.stuck, !closed, s.lossLevel == session.def.id, s.lossCount >= 2 else { return }
+        let day = DailyGift.dayKey()
+        var levels = d.array(forKey: "stuckLevels") as? [Int] ?? []
+        guard d.string(forKey: "stuckDay") != day, !levels.contains(session.def.id) else { return }
+        levels.append(session.def.id)
+        d.set(levels, forKey: "stuckLevels"); d.set(day, forKey: "stuckDay")
+        stuckNow = true
     }
 
     /// what the next attempt on this level brings (the loss is counted when the attempt ends)
@@ -936,6 +946,7 @@ struct LosePopup: View {
             .frame(width: 320, height: (stuckOffer ? 540 : 470) + (nextGift != nil ? 34 : 0))
             .offset(y: -30)
         }
+        .onAppear(perform: decideStuck)
     }
 }
 

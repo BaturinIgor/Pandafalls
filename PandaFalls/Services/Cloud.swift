@@ -93,7 +93,18 @@ final class Cloud {
     static func merge(cloud: PlayerSave, local: PlayerSave) -> PlayerSave {
         var m = cloud
         for tx in local.grantedTx where !cloud.grantedTx.contains(tx) {
-            if let pid = local.paidLog[tx], let item = ShopItem.find(pid), !tx.hasPrefix("r") { Store.add(item, to: &m) }
+            if tx.hasPrefix("r") {
+                // a refund this phone saw: take back that purchase from the cloud copy too
+                let orig = String(tx.dropFirst())
+                if let pid = local.paidLog[orig] ?? cloud.paidLog[orig], let item = ShopItem.find(pid),
+                   m.grantedTx.contains(orig) {
+                    if let j = local.paidJug[orig] { m.paidJug[orig] = j }
+                    Store.remove(item, tx: orig, from: &m)
+                }
+            } else if let pid = local.paidLog[tx], let item = ShopItem.find(pid) {
+                // the jug: what this phone really opened, not the cloud copy's jug
+                Store.add(item, to: &m, tx: tx, jug: item.piggy ? (local.paidJug[tx] ?? 0) : nil)
+            }
             m.grantedTx.append(tx)
             if let pid = local.paidLog[tx] { m.paidLog[tx] = pid }
         }

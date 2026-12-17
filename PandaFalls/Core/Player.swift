@@ -53,6 +53,11 @@ struct PlayerSave: Codable, Equatable {
     var expGoals: [Int] = []
     /// transaction id -> product id of every granted purchase (to re-add it if a cloud copy lacks it)
     var paidLog: [String: String] = [:]
+    /// transaction id -> gems the honey jug actually held when that purchase opened it (refunds and
+    /// cloud merges use this, never the jug's current amount)
+    var paidJug: [String: Int] = [:]
+    /// the expedition run in which the backpack was bought (once per run: shells must stay earned by play)
+    var backpackRun = -1
     /// bumped on every change: the cloud copy is taken only when it is newer than this phone's
     var rev = 0
     var fountain = false
@@ -105,6 +110,8 @@ struct PlayerSave: Codable, Equatable {
         expDays = (try? c.decode(Int.self, forKey: .expDays)) ?? z.expDays
         expGoals = (try? c.decode([Int].self, forKey: .expGoals)) ?? z.expGoals
         paidLog = (try? c.decode([String: String].self, forKey: .paidLog)) ?? z.paidLog
+        paidJug = (try? c.decode([String: Int].self, forKey: .paidJug)) ?? z.paidJug
+        backpackRun = (try? c.decode(Int.self, forKey: .backpackRun)) ?? z.backpackRun
         rev = (try? c.decode(Int.self, forKey: .rev)) ?? z.rev
         fountain = (try? c.decode(Bool.self, forKey: .fountain)) ?? z.fountain
         introSeen = (try? c.decode(Bool.self, forKey: .introSeen)) ?? (((try? c.decode(Int.self, forKey: .level)) ?? 1) > 1)
@@ -446,9 +453,10 @@ enum LevelKind {
 enum Piggy {
     static var on: Bool { Remote.bool("offer_piggy", true) }
     static let fromLevel = 8
-    static let perWin = 25
-    static let open = 300
-    static let cap = 1500
+    /// tuned from Remote Config; the full jug is worth about 2.5x the best gem pack per dollar (was 5x at 1500)
+    static var perWin: Int { Remote.int("piggy_per_win", 25) }
+    static var open: Int { Remote.int("piggy_open", 300) }
+    static var cap: Int { max(open, Remote.int("piggy_cap", 750)) }
     static func art(_ n: Int) -> String { n >= cap ? "jug_full" : (n >= open ? "jug_half" : "jug_empty") }
 }
 
