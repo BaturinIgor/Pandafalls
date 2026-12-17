@@ -792,7 +792,12 @@ def cmd_submit(confirm=None):
     say(f"- version {va.get('versionString')} {va.get('appStoreState')} release {va.get('releaseType')} build {bld['attributes'].get('version') if bld else 'NONE'}")
     if not bld: raise RuntimeError("no build attached (run attach_build <n>)")
     rows, subs = _iap_rows()
+    # only products the game sells (store_catalog.json): old ids left in ASC would fail review as "not found in the app"
+    cat = catalog()
+    live = {p["productId"] for p in cat.get("iaps", []) + cat.get("subscriptions", [])}
     for r in rows + subs:
+        if r["pid"] not in live:
+            say(f"- {r['pid']}: not in store_catalog.json (old id), not submitted"); continue
         if r["state"] != "READY_TO_SUBMIT":
             say(f"- {r['pid']}: {r['state']}, not submitted" + (f" ({', '.join(_blockers(r))})" if _blockers(r) else "")); continue
         kind, rel, rtype = (("inAppPurchaseSubmissions", "inAppPurchaseV2", "inAppPurchases") if r["kind"] == "iap"
@@ -885,8 +890,10 @@ def cmd_iap_submit(limit=None):
     """POST inAppPurchaseSubmissions / subscriptionSubmissions for READY_TO_SUBMIT products (throttled)."""
     rows, subs = _iap_rows()
     n = 0
+    cat = catalog()
+    live = {p["productId"] for p in cat.get("iaps", []) + cat.get("subscriptions", [])}
     for r in rows + subs:
-        if r["state"] != "READY_TO_SUBMIT": continue
+        if r["state"] != "READY_TO_SUBMIT" or r["pid"] not in live: continue
         kind, rel, rtype = (("inAppPurchaseSubmissions", "inAppPurchaseV2", "inAppPurchases") if r["kind"] == "iap"
                             else ("subscriptionSubmissions", "subscription", "subscriptions"))
         time.sleep(2)
