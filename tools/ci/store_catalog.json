@@ -15,7 +15,8 @@
      "name": "Набор новичка",
      "description": "Монеты, кристаллы, 6 бустеров, 1 ч жизней"
     }
-   }
+   },
+   "note": "Shop > Gems tab, the banner at the top (also opens by itself after level 10 or when lives run out). One purchase per player; afterwards the banner disappears. Grants coins, gems, 6 boosters and 1 hour of unlimited lives instantly."
   },
   {
    "productId": "com.dawnwell.pandafalls.gems100",
@@ -31,7 +32,8 @@
      "name": "100 кристаллов",
      "description": "Кристаллы для ходов и жизней"
     }
-   }
+   },
+   "note": "Shop (Home > shop button or + on the gem counter) > Gems tab. Gems are granted instantly and spent on extra moves, lives and boosters."
   },
   {
    "productId": "com.dawnwell.pandafalls.gems550",
@@ -47,7 +49,8 @@
      "name": "550 кристаллов",
      "description": "Кристаллы для ходов и жизней"
     }
-   }
+   },
+   "note": "Shop (Home > shop button or + on the gem counter) > Gems tab. Gems are granted instantly and spent on extra moves, lives and boosters."
   },
   {
    "productId": "com.dawnwell.pandafalls.gems1200",
@@ -63,7 +66,8 @@
      "name": "1200 кристаллов",
      "description": "Кристаллы для ходов и жизней"
     }
-   }
+   },
+   "note": "Shop (Home > shop button or + on the gem counter) > Gems tab. Gems are granted instantly and spent on extra moves, lives and boosters."
   },
   {
    "productId": "com.dawnwell.pandafalls.gems2600",
@@ -79,7 +83,8 @@
      "name": "2600 кристаллов",
      "description": "Кристаллы для ходов и жизней"
     }
-   }
+   },
+   "note": "Shop (Home > shop button or + on the gem counter) > Gems tab. Gems are granted instantly and spent on extra moves, lives and boosters."
   },
   {
    "productId": "com.dawnwell.pandafalls.gems5600",
@@ -95,7 +100,8 @@
      "name": "5600 кристаллов",
      "description": "Кристаллы для ходов и жизней"
     }
-   }
+   },
+   "note": "Shop (Home > shop button or + on the gem counter) > Gems tab. Gems are granted instantly and spent on extra moves, lives and boosters."
   },
   {
    "productId": "com.dawnwell.pandafalls.gems15000",
@@ -111,7 +117,8 @@
      "name": "15000 кристаллов",
      "description": "Кристаллы для ходов и жизней"
     }
-   }
+   },
+   "note": "Shop (Home > shop button or + on the gem counter) > Gems tab. Gems are granted instantly and spent on extra moves, lives and boosters."
   },
   {
    "productId": "com.dawnwell.pandafalls.stuckoffer",
@@ -127,7 +134,8 @@
      "name": "Набор «Застрял»",
      "description": "100 кристаллов и по 3 каждой подсказки"
     }
-   }
+   },
+   "note": "Shown on the 'Out of moves' popup after losing the same level 3 times in a row (at most once a day). Grants 100 gems and boosters instantly."
   },
   {
    "productId": "com.dawnwell.pandafalls.backpack",
@@ -143,7 +151,8 @@
      "name": "Рюкзак путника",
      "description": "150 ракушек экспедиции, 200 кристаллов и подсказки"
     }
-   }
+   },
+   "note": "Expedition event (Home > event card, from level 8): the backpack button on the expedition screen. Grants 150 event shells instantly, once per expedition run."
   },
   {
    "productId": "com.dawnwell.pandafalls.piggy",
@@ -159,7 +168,8 @@
      "name": "Медовый кувшин",
      "description": "Открой кувшин и забери накопленные кристаллы"
     }
-   }
+   },
+   "note": "Shop > Coins tab, 'Honey jug' banner. Every new level win from level 8 puts 25 gems in the jug; it can be bought once it holds 300 gems and gives all gems saved in it."
   },
   {
    "productId": "com.dawnwell.pandafalls.coins_s",
@@ -175,7 +185,8 @@
      "name": "1000 монет",
      "description": "Монеты для подсказок"
     }
-   }
+   },
+   "note": "Shop > Coins tab. Coins are granted instantly and spent on boosters."
   },
   {
    "productId": "com.dawnwell.pandafalls.coins_m",
@@ -191,7 +202,8 @@
      "name": "3500 монет",
      "description": "Монеты для подсказок"
     }
-   }
+   },
+   "note": "Shop > Coins tab. Coins are granted instantly and spent on boosters."
   },
   {
    "productId": "com.dawnwell.pandafalls.coins_l",
@@ -207,7 +219,8 @@
      "name": "7000 монет",
      "description": "Монеты для подсказок"
     }
-   }
+   },
+   "note": "Shop > Coins tab. Coins are granted instantly and spent on boosters."
   }
  ],
  "subscriptions": [],

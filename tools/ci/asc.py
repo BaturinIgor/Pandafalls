@@ -191,6 +191,20 @@ def cmd_iaps():
         except RuntimeError as e:
             say(f"- {it['ref']}: FAILED {e}")
 
+def cmd_iap_notes():
+    """Per-product review notes from store_catalog.json ("note"): where App Review finds each purchase."""
+    aid = app_id(); cat = catalog()
+    have = {x["attributes"]["productId"]: x for x in paged(f"/v1/apps/{aid}/inAppPurchasesV2")}
+    for it in cat["iaps"]:
+        x = have.get(it["productId"])
+        if not x or not it.get("note"): say(f"- {it['ref']}: skipped"); continue
+        try:
+            call2("PATCH", f"/v2/inAppPurchases/{x['id']}", {"data": {"type": "inAppPurchases", "id": x["id"],
+                  "attributes": {"reviewNote": it["note"]}}})
+            say(f"- {it['ref']}: note set")
+        except RuntimeError as e:
+            say(f"- {it['ref']}: FAILED {e}")
+
 def cmd_subs():
     aid = app_id(); cat = catalog(); g = cat["subscriptionGroup"]
     groups = paged(f"/v1/apps/{aid}/subscriptionGroups")
@@ -455,7 +469,7 @@ def cmd_age_set():
 # ---- Store listing (texts + screenshots). Never submits for review. ----
 EDITABLE = {"PREPARE_FOR_SUBMISSION", "DEVELOPER_REJECTED", "REJECTED", "METADATA_REJECTED", "INVALID_BINARY"}
 # our l10n/appstore_metadata.json codes -> App Store Connect locale codes (identical today, kept explicit)
-ASC_LOCALE = {k: k for k in ["en-US", "en-GB", "ru", "de-DE", "fr-FR", "es-ES", "es-MX", "it", "pt-BR", "ja", "ko", "zh-Hans",
+ASC_LOCALE = {k: k for k in ["en-US", "en-GB", "en-AU", "en-CA", "fr-CA", "ru", "de-DE", "fr-FR", "es-ES", "es-MX", "it", "pt-BR", "ja", "ko", "zh-Hans",
                              "zh-Hant", "tr", "pl", "nl-NL", "sv", "id", "th", "vi", "uk", "ar-SA"]}
 
 def store_meta():
@@ -1021,7 +1035,7 @@ if __name__ == "__main__":
             {"attach_build": cmd_attach_build, "submit": cmd_submit, "iap_submit": cmd_iap_submit, "app_avail": cmd_app_avail, "iap_delete_old": cmd_iap_delete_old}[c](args[0] if args else None)
         else:
             {"review_prep": cmd_review_prep, "iap_status": cmd_iap_status, "iap_shots": cmd_iap_shots, "status": cmd_status, "bundle": cmd_bundle, "testflight": cmd_testflight,
-             "iaps": cmd_iaps, "builds": cmd_builds, "compliance": cmd_compliance, "subs": cmd_subs, "gamecenter": cmd_gamecenter, "crashes": cmd_crashes, "certs": cmd_certs, "diag": cmd_diag, "certs_snapshot": cmd_certs_snapshot, "certs_revoke_new": cmd_certs_revoke_new, "certs_revoke_api": cmd_certs_revoke_api, "age_show": cmd_age_show, "review_show": cmd_review_show, "age_set": cmd_age_set,
+             "iaps": cmd_iaps, "iap_notes": cmd_iap_notes, "builds": cmd_builds, "compliance": cmd_compliance, "subs": cmd_subs, "gamecenter": cmd_gamecenter, "crashes": cmd_crashes, "certs": cmd_certs, "diag": cmd_diag, "certs_snapshot": cmd_certs_snapshot, "certs_revoke_new": cmd_certs_revoke_new, "certs_revoke_api": cmd_certs_revoke_api, "age_show": cmd_age_show, "review_show": cmd_review_show, "age_set": cmd_age_set,
              "meta_show": cmd_meta_show, "set_version": cmd_set_version, "store_basics": cmd_store_basics, "gc_version": cmd_gc_version, "cancel_review": cmd_cancel_review, "versions": cmd_versions, "sub_items": cmd_sub_items, "resubmit": cmd_resubmit}[c]()
         code = 0
     except Exception as e:
