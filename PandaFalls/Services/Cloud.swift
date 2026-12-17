@@ -19,6 +19,8 @@ final class Cloud {
     private var pending = false
     /// no write before the cloud copy was read once: a fresh reinstall must not overwrite real progress
     private var pulled = false
+    /// the save revision last sent: any change since (gems or boosters spent too) is sent on going to background
+    private var pushedRev = -1
 
     /// anonymous Firebase id: the key of the cloud save, shown in Settings for support
     var uid: String? {
@@ -36,6 +38,7 @@ final class Cloud {
         guard pulled else { pending = true; return }
         guard force || Date().timeIntervalSince(lastWrite) > 60 else { pending = true; return }
         lastWrite = Date()
+        pushedRev = Player.shared.save.rev
         pending = false
         let s = Player.shared.save
         let data: [String: Any] = [
@@ -120,7 +123,7 @@ final class Cloud {
     }
 
     /// On going to background: flush a write that was held back.
-    func flush() { wasAway = true; if pending { push(force: true) } }
+    func flush() { wasAway = true; if pending || Player.shared.save.rev != pushedRev { push(force: true) } }
 
     /// Back from the background: read the cloud once (another device may have played). Plain
     /// focus changes (notification centre, purchase sheet) don't re-read.
