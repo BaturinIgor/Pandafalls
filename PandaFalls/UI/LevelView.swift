@@ -978,7 +978,7 @@ struct ClosedAttemptPopup: View {
 struct MechanicIntro: View {
     let mech: String
     let close: () -> Void
-    private var art: String { ["ice": "ov_ice", "leak": "ch_wet_leak", "fog": "ov_fog", "gate": "ch_dry_gate", "mill": "windmill_body", "honey": "ov_honeypot_full"][mech] ?? "ov_ice" }
+    private var art: String { ["ice": "ov_ice_slab_1", "leak": "ch_wet_leak", "fog": "ov_fog", "gate": "ch_dry_gate", "mill": "windmill_body", "honey": "ov_honeypot_full"][mech] ?? "ov_ice" }
     var body: some View {
         ZStack {
             Stretch("panel_parchment", cap: 0.3)

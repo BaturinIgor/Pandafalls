@@ -103,11 +103,9 @@ struct TileView: View {
         ZStack {
             switch t.kind {
             case .spring:
-                // square stone spring (art outlet points right): mirrored so the waterfall stays on top
-                let r = t.rotation % 4
-                SourceSprite()
-                    .scaleEffect(x: r == 2 ? 1 : -1, y: 1)
-                    .rotationEffect(.degrees(r == 2 ? 0 : Double(r) * 90))
+                // round spring seen from above (art outlet points right): any turn looks right
+                SourceSprite(gold: golden)
+                    .rotationEffect(.degrees(Double(t.rotation + 2) * 90))
             case .pond:
                 GoalInlets(session: session, cell: cell)
                 Sprite("ov_pond_dry")
@@ -155,7 +153,7 @@ struct TileView: View {
             if t.ice > 0 {
                 // ice sits on top and does not turn; every tap breaks a layer
                 ZStack {
-                    Sprite("ov_ice").opacity(t.ice > 1 ? 0.78 : 0.6)   // see-through: the pipe under it reads
+                    Sprite("ov_ice_slab_1").opacity(t.ice > 1 ? 0.92 : 0.72)   // an ice slab; the pipe under it still reads
                     if t.ice > 1 {
                         ZStack { Sprite("count_badge"); GameText("\(t.ice)", size: max(12, size * 0.2)) }
                             .frame(width: size * 0.36, height: size * 0.36)
@@ -171,9 +169,8 @@ struct TileView: View {
                 Sprite("ov_fog").scaleEffect(1.12).transition(.opacity)
             }
             if t.fixed {
-                // padlock badge: this tile cannot be turned (bigger bolted art is on the way)
-                Sprite("badge_lock").frame(width: size * 0.3, height: size * 0.3)
-                    .offset(x: size * 0.32, y: -size * 0.32)
+                // brass corner brackets and a padlock: this tile cannot be turned
+                Sprite("ov_bolted_v2")
             }
             if session.hint == cell {
                 HintMark(size: size)
@@ -235,13 +232,14 @@ struct TileView: View {
 
 /// Spring: the Gemini gushing-water frames, cross-faded slowly so the source flows instead of jumping.
 struct SourceSprite: View {
+    var gold = false
     @Environment(\.loopsOn) private var loopsOn
     @State private var a = false
     var body: some View {
         ZStack {
-            Sprite("source_square")
-            // the pool shimmers: the channel's own water glint, breathing slowly
-            Sprite("source_square").brightness(0.08).opacity(a ? 0.35 : 0)
+            Sprite(gold ? "source_round_gold" : "source_round")
+            // the pool shimmers, breathing slowly
+            Sprite(gold ? "source_round_gold" : "source_round").brightness(0.08).opacity(a ? 0.35 : 0)
         }
         .onAppear { run() }
         .onChange(of: loopsOn) { _ in run() }
