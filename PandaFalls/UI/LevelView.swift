@@ -295,8 +295,9 @@ struct LevelView: View {
     private func booster(_ id: String, art: String, use: @escaping () -> Bool) -> some View {
         // a booster stays greyed until its lesson level (and says when it opens)
         let lessonAt = Self.boosterLessons.first(where: { $0.id == id })?.level ?? 1
-        // owned boosters (bought or gifted) are usable at once; the lesson still comes at its level
-        let locked = level < lessonAt && !player.save.introsSeen.contains("bst_" + id) && (player.save.boosters[id] ?? 0) == 0
+        // boosters given beyond the starting stock (bought or gifted) are usable at once; the lesson still comes
+        let locked = level < lessonAt && !player.save.introsSeen.contains("bst_" + id)
+            && !player.save.introsSeen.contains("own_" + id)
         return BoosterButton(art: art, count: player.save.boosters[id] ?? 0,
                       enabled: session.state == .playing && !closed && !(tutorial && level == 1) && !locked,
                       why: closed ? L("attempt_closed") : (locked || (tutorial && level == 1)
@@ -527,9 +528,12 @@ struct TutorialPlaque: View {
             Stretch("plaque", cap: 0.3)
             HStack(spacing: 6) {
                 if let icon { Sprite(icon).frame(width: 30, height: 30) }
-                GameText(text, size: 16)
+                // long lesson texts (de, tr, fr…) wrap to a 2nd line, never "…"
+                // (same 48 pt height, so the board never jumps)
+                GameText(text, size: text.count > 34 ? 14 : 16, lines: 2)
             }
-            .padding(.horizontal, 24)
+            .padding(.horizontal, 22)
+            .padding(.vertical, 3)
         }
         .frame(width: 320, height: 48)
     }

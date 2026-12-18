@@ -8,6 +8,13 @@ import Foundation
 import Combine
 
 struct PlayerSave: Codable, Equatable {
+    /// A booster given beyond the starting stock (bought, gifted, won, bought for coins): usable at once,
+    /// even before its lesson level. The starting stock alone does not unlock it; the lesson still comes.
+    mutating func grantBooster(_ id: String, _ n: Int = 1) {
+        boosters[id, default: 0] += n
+        if n > 0 && !introsSeen.contains("own_" + id) { introsSeen.append("own_" + id) }
+    }
+
     var level = 1
     var stars = 0
     var coins = 200
@@ -183,7 +190,7 @@ final class Player: ObservableObject {
         update { s in
             if s.adBoostDay != today { s.adBoostDay = today; s.adBoostCount = 0 }
             s.adBoostCount += 1
-            s.boosters[id, default: 0] += 1
+            s.grantBooster(id)
         }
     }
     static let lifeSeconds: TimeInterval = 30 * 60
@@ -261,7 +268,7 @@ final class Player: ObservableObject {
             else if s.lossLevel == lvl { s.lossCount += 1 }
             else { s.lossLevel = lvl; s.lossCount = 1 }
             // third loss in a row: a free compass to point at the next pipe
-            if !won && s.lossCount == 3 { s.boosters["compass", default: 0] += 1 }
+            if !won && s.lossCount == 3 { s.grantBooster("compass") }
         }
         if !won { loseLife() }
     }
@@ -363,14 +370,14 @@ final class Player: ObservableObject {
         update { s in
             s.giftDay = today; s.giftStreak = streak
             s.coins += r.coins; s.gems += r.gems
-            if let b = r.booster { s.boosters[b, default: 0] += 1 }
+            if let b = r.booster { s.grantBooster(b) }
         }
         return r
     }
 
     func buyBooster(_ id: String) -> Bool {
         guard let p = Prices.booster[id], save.coins >= p else { return false }
-        update { $0.coins -= p; $0.boosters[id, default: 0] += 1 }
+        update { $0.coins -= p; $0.grantBooster(id) }
         return true
     }
 
@@ -422,7 +429,7 @@ final class Player: ObservableObject {
             s.stars -= Self.starChestCost
             s.coins += coins
             s.gems += gems
-            if let b = booster { s.boosters[b, default: 0] += 1 }
+            if let b = booster { s.grantBooster(b) }
         }
         Track.log("star_chest", ["coins": coins, "gems": gems, "booster": booster ?? ""])
         return Expedition.Reward(coins: coins, gems: gems, booster: booster)

@@ -307,7 +307,10 @@ struct GoalInlets: View {
                     let deg = Double((d.rawValue + 1) % 4) * 90
                     ZStack {
                         Sprite("ov_inlet_dry")
-                        Sprite("ov_inlet_wet").opacity(wet ? 1 : 0)
+                        // the liquid matches the channel that feeds it: water, gold (golden level) or honey
+                        Sprite(session.flow.honey.contains(n) ? "ov_inlet_honey"
+                               : LevelKind.of(session.def.id) == .golden ? "ov_inlet_gold" : "ov_inlet_wet")
+                            .opacity(wet ? 1 : 0)
                             .animation(.easeOut(duration: 0.4), value: wet)
                     }
                     .scaleEffect(1.015)

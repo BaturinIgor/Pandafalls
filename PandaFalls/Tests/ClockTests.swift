@@ -118,7 +118,10 @@ final class OfferTests: XCTestCase {
         for (k, v) in ShopItem.starter.boosters where v > 0 {
             XCTAssertGreaterThan(s.boosters[k] ?? 0, 0)
             XCTAssertFalse(s.introsSeen.contains("bst_" + k))
+            XCTAssertTrue(s.introsSeen.contains("own_" + k), "bought: usable before its lesson")
         }
+        // the starting stock alone unlocks nothing: lessons 5/8/12 keep them grey until then
+        XCTAssertFalse(PlayerSave().introsSeen.contains { $0.hasPrefix("own_") })
     }
 
     func testCloudMergeDoesNotPayTwiceForATrimmedPurchase() {

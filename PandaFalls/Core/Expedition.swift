@@ -104,7 +104,7 @@ extension Player {
         update { s in
             s.expClaimed += 1
             s.coins += r.coins; s.gems += r.gems
-            if let b = r.booster { s.boosters[b, default: 0] += 1 }
+            if let b = r.booster { s.grantBooster(b) }
             if last { s.fountain = true }
         }
         Track.log("event_step", ["event": "expedition", "run": save.expRun + 1, "step": i + 1])

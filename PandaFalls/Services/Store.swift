@@ -138,7 +138,7 @@ final class Store: ObservableObject {
     nonisolated static func add(_ item: ShopItem, to s: inout PlayerSave, tx: String? = nil, jug: Int? = nil) {
         s.gems += item.gems
         s.coins += item.coins
-        for (k, v) in item.boosters { s.boosters[k, default: 0] += v }
+        for (k, v) in item.boosters { s.grantBooster(k, v) }
         if item.unlimitedHours > 0 { s.unlimitedUntil = max(s.unlimitedUntil, Date()).addingTimeInterval(item.unlimitedHours * 3600) }
         if item.id == ShopItem.starter.id { s.starterBought = true }
         if item.shells > 0 { s.expShells += item.shells; s.backpackRun = s.expRun }
