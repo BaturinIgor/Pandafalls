@@ -1034,14 +1034,14 @@ def cmd_app_avail(confirm=None):
         n = len(avail)
         say(f"- territories listed {len(rr.get('data', []))}, available {n}; states {sorted(set(str(x['attributes'].get('contentStatuses')) for x in rr.get('data', [])))[:5]}")
     if n == 0 and confirm == "yes":
-        terr = [t for t in territories() if t not in ("CHN", "KOR")]   # China needs a game licence (ISBN), Korea a GRN rating
+        terr = territories(); off = ("CHN", "KOR")   # China needs a game licence (ISBN), Korea a GRN rating
         body = {"data": {"type": "appAvailabilities", "attributes": {"availableInNewTerritories": True},
                          "relationships": {"app": {"data": {"type": "apps", "id": aid}},
                                            "territoryAvailabilities": {"data": [{"type": "territoryAvailabilities", "id": f"${{{t}}}"} for t in terr]}}},
-                "included": [{"type": "territoryAvailabilities", "id": f"${{{t}}}", "attributes": {"available": True},
+                "included": [{"type": "territoryAvailabilities", "id": f"${{{t}}}", "attributes": {"available": t not in off},
                               "relationships": {"territory": {"data": {"type": "territories", "id": t}}}} for t in terr]}
         call2("POST", "/v2/appAvailabilities", body)
-        say(f"- app made available in {len(terr)} territories")
+        say(f"- app made available in {len(terr) - len(off)} territories (not {', '.join(off)})")
 
 if __name__ == "__main__":
     argv = (" ".join(sys.argv[1:]) or "status").split()
