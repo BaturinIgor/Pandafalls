@@ -820,9 +820,30 @@ def cmd_submit(confirm=None):
     bld = call("GET", f"/appStoreVersions/{v['id']}/build").get("data")
     say(f"- version {va.get('versionString')} {va.get('appStoreState')} release {va.get('releaseType')} build {bld['attributes'].get('version') if bld else 'NONE'}")
     if not bld: raise RuntimeError("no build attached (run attach_build <n>)")
+    open_states = ["READY_FOR_REVIEW", "WAITING_FOR_REVIEW", "IN_REVIEW", "UNRESOLVED_ISSUES"]
+    ex = call("GET", "/reviewSubmissions", params={"filter[app]": aid, "filter[platform]": "IOS",
+                                                   "filter[state]": ",".join(open_states), "limit": 5}).get("data", [])
+    for x in ex: say(f"- existing reviewSubmission {x['id']}: {x['attributes'].get('state')}")
+    if any(x["attributes"].get("state") in ("WAITING_FOR_REVIEW", "IN_REVIEW") for x in ex):
+        say("- already submitted, nothing to do"); return
+    if not real:
+        say("- would create reviewSubmission (IOS), add item appStoreVersion, POST IAP submissions, PATCH submitted=true"); return
+    rs = next((x for x in ex if x["attributes"].get("state") == "READY_FOR_REVIEW"), None)
+    if not rs:
+        rs = call("POST", "/reviewSubmissions", {"data": {"type": "reviewSubmissions", "attributes": {"platform": "IOS"},
+            "relationships": {"app": {"data": {"type": "apps", "id": aid}}}}})["data"]
+        say(f"- reviewSubmission created {rs['id']}")
+    items = call("GET", f"/reviewSubmissions/{rs['id']}/items", params={"include": "appStoreVersion", "limit": 50}).get("data", [])
+    if not any(((i.get("relationships", {}).get("appStoreVersion") or {}).get("data") or {}).get("id") == v["id"] for i in items):
+        it = call("POST", "/reviewSubmissionItems", {"data": {"type": "reviewSubmissionItems", "relationships": {
+            "reviewSubmission": {"data": {"type": "reviewSubmissions", "id": rs["id"]}},
+            "appStoreVersion": {"data": {"type": "appStoreVersions", "id": v["id"]}}}}})["data"]
+        say(f"- item added {it['id']} (appStoreVersion {va.get('versionString')})")
+    else:
+        say("- version already an item of this submission")
+    # First IAPs must ride with a version: add them only after the version is an item of the open submission.
     rows, subs = _iap_rows()
-    # only products the game sells (store_catalog.json): old ids left in ASC would fail review as "not found in the app"
-    cat = catalog()
+    cat = catalog()   # only products the game sells; old ids left in ASC would fail review
     live = {p["productId"] for p in cat.get("iaps", []) + cat.get("subscriptions", [])}
     for r in rows + subs:
         if r["pid"] not in live:
@@ -839,32 +860,29 @@ def cmd_submit(confirm=None):
             say(f"- {r['pid']}: submitted ({kind})")
         except RuntimeError as e:
             say(f"- {r['pid']}: submission ERROR {e}")
-    open_states = ["READY_FOR_REVIEW", "WAITING_FOR_REVIEW", "IN_REVIEW", "UNRESOLVED_ISSUES"]
-    ex = call("GET", "/reviewSubmissions", params={"filter[app]": aid, "filter[platform]": "IOS",
-                                                   "filter[state]": ",".join(open_states), "limit": 5}).get("data", [])
-    for x in ex: say(f"- existing reviewSubmission {x['id']}: {x['attributes'].get('state')}")
-    if any(x["attributes"].get("state") in ("WAITING_FOR_REVIEW", "IN_REVIEW") for x in ex):
-        say("- already submitted, nothing to do"); return
-    if not real:
-        say("- would create reviewSubmission (IOS), add item appStoreVersion, PATCH submitted=true"); return
-    rs = next((x for x in ex if x["attributes"].get("state") == "READY_FOR_REVIEW"), None)
-    if not rs:
-        rs = call("POST", "/reviewSubmissions", {"data": {"type": "reviewSubmissions", "attributes": {"platform": "IOS"},
-            "relationships": {"app": {"data": {"type": "apps", "id": aid}}}}})["data"]
-        say(f"- reviewSubmission created {rs['id']}")
-    items = call("GET", f"/reviewSubmissions/{rs['id']}/items", params={"include": "appStoreVersion", "limit": 50}).get("data", [])
-    if not any(((i.get("relationships", {}).get("appStoreVersion") or {}).get("data") or {}).get("id") == v["id"] for i in items):
-        it = call("POST", "/reviewSubmissionItems", {"data": {"type": "reviewSubmissionItems", "relationships": {
-            "reviewSubmission": {"data": {"type": "reviewSubmissions", "id": rs["id"]}},
-            "appStoreVersion": {"data": {"type": "appStoreVersions", "id": v["id"]}}}}})["data"]
-        say(f"- item added {it['id']} (appStoreVersion {va.get('versionString')})")
-    else:
-        say("- version already an item of this submission")
     s = call("PATCH", f"/reviewSubmissions/{rs['id']}", {"data": {"type": "reviewSubmissions", "id": rs["id"],
         "attributes": {"submitted": True}}})["data"]
     say(f"- reviewSubmission {rs['id']}: {s['attributes'].get('state')}")
     v2 = call("GET", f"/appStoreVersions/{v['id']}")["data"]["attributes"]
     say(f"- version state now {v2.get('appStoreState')}")
+
+
+def cmd_sub_send(rid=None):
+    """Submit an already assembled review submission (items added in App Store Connect): PATCH submitted=true."""
+    if not rid: raise RuntimeError("usage: sub_send <reviewSubmission id>")
+    items = call("GET", f"/reviewSubmissions/{rid}/items", params={"limit": 50}).get("data", [])
+    say(f"- {len(items)} items in {rid}")
+    s = call("PATCH", f"/reviewSubmissions/{rid}", {"data": {"type": "reviewSubmissions", "id": rid, "attributes": {"submitted": True}}})["data"]
+    say(f"- reviewSubmission {rid}: {s['attributes'].get('state')}")
+
+
+def cmd_sub_show():
+    """Read-only: app store versions and review submissions with their states."""
+    aid = app_id()
+    for v in call("GET", f"/apps/{aid}/appStoreVersions", params={"limit": 5}).get("data", []):
+        say(f"- version {v['attributes'].get('versionString')}: {v['attributes'].get('appStoreState')}")
+    for x in call("GET", "/reviewSubmissions", params={"filter[app]": aid, "limit": 5}).get("data", []):
+        say(f"- reviewSubmission {x['id']}: {x['attributes'].get('state')} submitted {x['attributes'].get('submittedDate')}")
 
 def cmd_set_version(vs="1.0.0"):
     """Make the store version string match the build's CFBundleShortVersionString."""
@@ -1031,12 +1049,12 @@ if __name__ == "__main__":
     try:
         if c in ("meta_push", "shots_push"):
             {"meta_push": cmd_meta_push, "shots_push": cmd_shots_push}[c](set(",".join(args).split(",")) - {""} or None)
-        elif c in ("attach_build", "submit", "iap_submit", "app_avail", "iap_delete_old"):
-            {"attach_build": cmd_attach_build, "submit": cmd_submit, "iap_submit": cmd_iap_submit, "app_avail": cmd_app_avail, "iap_delete_old": cmd_iap_delete_old}[c](args[0] if args else None)
+        elif c in ("attach_build", "sub_send", "submit", "iap_submit", "app_avail", "iap_delete_old"):
+            {"attach_build": cmd_attach_build, "sub_send": cmd_sub_send, "submit": cmd_submit, "iap_submit": cmd_iap_submit, "app_avail": cmd_app_avail, "iap_delete_old": cmd_iap_delete_old}[c](args[0] if args else None)
         else:
             {"review_prep": cmd_review_prep, "iap_status": cmd_iap_status, "iap_shots": cmd_iap_shots, "status": cmd_status, "bundle": cmd_bundle, "testflight": cmd_testflight,
              "iaps": cmd_iaps, "iap_notes": cmd_iap_notes, "builds": cmd_builds, "compliance": cmd_compliance, "subs": cmd_subs, "gamecenter": cmd_gamecenter, "crashes": cmd_crashes, "certs": cmd_certs, "diag": cmd_diag, "certs_snapshot": cmd_certs_snapshot, "certs_revoke_new": cmd_certs_revoke_new, "certs_revoke_api": cmd_certs_revoke_api, "age_show": cmd_age_show, "review_show": cmd_review_show, "age_set": cmd_age_set,
-             "meta_show": cmd_meta_show, "set_version": cmd_set_version, "store_basics": cmd_store_basics, "gc_version": cmd_gc_version, "cancel_review": cmd_cancel_review, "versions": cmd_versions, "sub_items": cmd_sub_items, "resubmit": cmd_resubmit}[c]()
+             "meta_show": cmd_meta_show, "sub_show": cmd_sub_show, "set_version": cmd_set_version, "store_basics": cmd_store_basics, "gc_version": cmd_gc_version, "cancel_review": cmd_cancel_review, "versions": cmd_versions, "sub_items": cmd_sub_items, "resubmit": cmd_resubmit}[c]()
         code = 0
     except Exception as e:
         say(f"- ERROR: {e}"); code = 1
