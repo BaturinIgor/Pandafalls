@@ -451,7 +451,7 @@ def cmd_age_set():
         for k, v in d["attributes"].items():
             if k in AGE_SKIP: continue
             if k in AGE_YES: attrs[k] = True
-            elif isinstance(v, bool) or (v is None and k in ("gambling", "unrestrictedWebAccess", "messagingAndChat",
+            elif isinstance(v, bool) or (v is None and k in ("gambling", "lootBox", "advertising", "unrestrictedWebAccess", "messagingAndChat",
                     "userGeneratedContent", "parentalControls", "ageAssurance", "healthOrWellnessTopics",
                     "datingAndRelationships", "sharedLocation", "socialMedia", "socialMediaAgeRestricted")):
                 attrs[k] = False
