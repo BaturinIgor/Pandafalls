@@ -1,0 +1,212 @@
+Command line invocation:
+    /Applications/Xcode_26.6.app/Contents/Developer/usr/bin/xcodebuild test-without-building -project PandaFalls.xcodeproj -scheme PandaFalls -configuration Release ENABLE_TESTABILITY=YES -destination id=5BE88E82-DDE6-4997-8300-42700B0FD914 -clonedSourcePackagesDirPath /Users/runner/spm "-only-testing:PandaFallsTests/PromoRecordTests" CODE_SIGNING_ALLOWED=NO
+
+Build settings from command line:
+    CODE_SIGNING_ALLOWED = NO
+    ENABLE_TESTABILITY = YES
+
+Resolve Package Graph
+
+
+Resolved source packages:
+  gRPC: https://github.com/google/grpc-binary.git @ 1.69.1
+  GTMSessionFetcher: https://github.com/google/gtm-session-fetcher.git @ 5.3.1
+  GoogleUserMessagingPlatform: https://github.com/googleads/swift-package-manager-google-user-messaging-platform @ 3.1.0
+  nanopb: https://github.com/firebase/nanopb.git @ 2.30910.1
+  AppCheck: https://github.com/google/app-check.git @ 11.3.2
+  GoogleDataTransport: https://github.com/google/GoogleDataTransport.git @ 10.1.1
+  Promises: https://github.com/google/promises.git @ 2.4.1
+  GoogleUtilities: https://github.com/google/GoogleUtilities.git @ 8.1.6
+  GoogleMobileAds: https://github.com/googleads/swift-package-manager-google-mobile-ads @ 12.14.0
+  abseil: https://github.com/google/abseil-cpp-binary.git @ 1.2024072200.0
+  GoogleAppMeasurement: https://github.com/google/GoogleAppMeasurement.git @ 12.19.2
+  leveldb: https://github.com/firebase/leveldb.git @ 1.22.5
+  GoogleAdsOnDeviceConversion: https://github.com/googleads/google-ads-on-device-conversion-ios-sdk @ 3.7.0
+  InteropForGoogle: https://github.com/google/interop-ios-for-google-sdks.git @ 101.0.0
+  Firebase: https://github.com/firebase/firebase-ios-sdk @ 12.19.3
+
+--- xcodebuild: WARNING: Using the first of multiple matching destinations:
+{ platform:iOS Simulator, arch:arm64, id:5BE88E82-DDE6-4997-8300-42700B0FD914, OS:26.5, name:iPhone 17 Pro Max }
+{ platform:iOS Simulator, arch:x86_64, id:5BE88E82-DDE6-4997-8300-42700B0FD914, OS:26.5, name:iPhone 17 Pro Max }
+2026-12-18 10:34:47.600768+0000 PandaFalls[21170:61895] [Decompressor] Error -17102 decompressing image -- possibly corrupt
+2026-12-18 10:34:47.605976+0000 PandaFalls[21170:61895] [Decompressor] Error -17102 decompressing image -- possibly corrupt
+2026-12-18 10:34:47.638889+0000 PandaFalls[21170:61895] [Decompressor] Error -17102 decompressing image -- possibly corrupt
+2026-12-18 10:34:47.700618+0000 PandaFalls[21170:61895] [Decompressor] Error -17102 decompressing image -- possibly corrupt
+2026-12-18 10:34:47.705195+0000 PandaFalls[21170:61895] [Decompressor] Error -17102 decompressing image -- possibly corrupt
+2026-12-18 10:34:47.707024+0000 PandaFalls[21170:61895] [Decompressor] Error -17102 decompressing image -- possibly corrupt
+2026-12-18 10:34:47.753519+0000 PandaFalls[21170:61895] [Decompressor] Error -17102 decompressing image -- possibly corrupt
+2026-12-18 10:34:47.756633+0000 PandaFalls[21170:61895] [Decompressor] Error -17102 decompressing image -- possibly corrupt
+2026-12-18 10:34:47.762137+0000 PandaFalls[21170:61895] [Decompressor] Error -17102 decompressing image -- possibly corrupt
+2026-12-18 10:34:47.765646+0000 PandaFalls[21170:61895] [Decompressor] Error -17102 decompressing image -- possibly corrupt
+2026-12-18 10:34:47.793779+0000 PandaFalls[21170:61895] [Decompressor] Error -17102 decompressing image -- possibly corrupt
+2026-12-18 10:34:47.803787+0000 PandaFalls[21170:61895] [Decompressor] Error -17102 decompressing image -- possibly corrupt
+2026-12-18 10:34:47.807970+0000 PandaFalls[21170:61895] [Decompressor] Error -17102 decompressing image -- possibly corrupt
+2026-12-18 10:34:47.811656+0000 PandaFalls[21170:61895] [Decompressor] Error -17102 decompressing image -- possibly corrupt
+2026-12-18 10:34:47.817627+0000 PandaFalls[21170:61895] [Decompressor] Error -17102 decompressing image -- possibly corrupt
+2026-12-18 10:34:47.830647+0000 PandaFalls[21170:61895] [Decompressor] Error -17102 decompressing image -- possibly corrupt
+2026-12-18 10:34:47.841338+0000 PandaFalls[21170:61895] [Decompressor] Error -17102 decompressing image -- possibly corrupt
+2026-12-18 10:34:47.849427+0000 PandaFalls[21170:61895] [Decompressor] Error -17102 decompressing image -- possibly corrupt
+2026-12-18 10:34:47.857321+0000 PandaFalls[21170:61895] [Decompressor] Error -17102 decompressing image -- possibly corrupt
+2026-12-18 10:34:47.864759+0000 PandaFalls[21170:61895] [Decompressor] Error -17102 decompressing image -- possibly corrupt
+2026-12-18 10:34:47.871614+0000 PandaFalls[21170:61895] [Decompressor] Error -17102 decompressing image -- possibly corrupt
+2026-12-18 10:34:47.874803+0000 PandaFalls[21170:61895] [Decompressor] Error -17102 decompressing image -- possibly corrupt
+2026-12-18 10:34:47.889012+0000 PandaFalls[21170:61895] [Decompressor] Error -17102 decompressing image -- possibly corrupt
+2026-12-18 10:34:47.893739+0000 PandaFalls[21170:61895] [Decompressor] Error -17102 decompressing image -- possibly corrupt
+2026-12-18 10:34:47.899678+0000 PandaFalls[21170:61895] [Decompressor] Error -17102 decompressing image -- possibly corrupt
+2026-12-18 10:34:47.910287+0000 PandaFalls[21170:61895] [Decompressor] Error -17102 decompressing image -- possibly corrupt
+2026-12-18 10:34:47.917679+0000 PandaFalls[21170:61895] [Decompressor] Error -17102 decompressing image -- possibly corrupt
+2026-12-18 10:34:47.925306+0000 PandaFalls[21170:61895] [Decompressor] Error -17102 decompressing image -- possibly corrupt
+2026-12-18 10:34:48.136161+0000 PandaFalls[21170:61895] [plugin] AddInstanceForFactory: No factory registered for id <CFUUID 0x10adb4360> F8BB1C28-BAE8-11D6-9C31-00039315CD46
+2026-12-18 10:34:48.365984+0000 PandaFalls[21170:62704] [Client] Synchronous remote object proxy returned error: Error Domain=NSCocoaErrorDomain Code=4099 "The connection to service named com.apple.commcenter.coretelephony.xpc was invalidated: Connection init failed at lookup with error 3 - No such process." UserInfo={NSDebugDescription=The connection to service named com.apple.commcenter.coretelephony.xpc was invalidated: Connection init failed at lookup with error 3 - No such process.}
+2026-12-18 10:34:48.366124+0000 PandaFalls[21170:62707] [Client] Updating selectors failed with: Error Domain=NSCocoaErrorDomain Code=4099 "The connection to service named com.apple.commcenter.coretelephony.xpc was invalidated: Connection init failed at lookup with error 3 - No such process." UserInfo={NSDebugDescription=The connection to service named com.apple.commcenter.coretelephony.xpc was invalidated: Connection init failed at lookup with error 3 - No such process.}
+2026-12-18 10:34:48.367543+0000 PandaFalls[21170:62704] [Client] Synchronous remote object proxy returned error: Error Domain=NSCocoaErrorDomain Code=4099 "The connection to service named com.apple.commcenter.coretelephony.xpc was invalidated: Connection init failed at lookup with error 3 - No such process." UserInfo={NSDebugDescription=The connection to service named com.apple.commcenter.coretelephony.xpc was invalidated: Connection init failed at lookup with error 3 - No such process.}
+2026-12-18 10:34:48.367628+0000 PandaFalls[21170:62685] [Client] Updating selectors failed with: Error Domain=NSCocoaErrorDomain Code=4099 "The connection to service named com.apple.commcenter.coretelephony.xpc was invalidated: Connection init failed at lookup with error 3 - No such process." UserInfo={NSDebugDescription=The connection to service named com.apple.commcenter.coretelephony.xpc was invalidated: Connection init failed at lookup with error 3 - No such process.}
+2026-12-18 10:34:48.770050+0000 PandaFalls[21170:62706] [Client] Updating selectors failed with: Error Domain=NSCocoaErrorDomain Code=4099 "The connection to service named com.apple.commcenter.coretelephony.xpc was invalidated: Connection init failed at lookup with error 3 - No such process." UserInfo={NSDebugDescription=The connection to service named com.apple.commcenter.coretelephony.xpc was invalidated: Connection init failed at lookup with error 3 - No such process.}
+2026-12-18 10:34:48.773450+0000 PandaFalls[21170:62706] [Client] Updating selectors after delegate addition failed with: Error Domain=NSCocoaErrorDomain Code=4099 "The connection to service named com.apple.commcenter.coretelephony.xpc was invalidated: Connection init failed at lookup with error 3 - No such process." UserInfo={NSDebugDescription=The connection to service named com.apple.commcenter.coretelephony.xpc was invalidated: Connection init failed at lookup with error 3 - No such process.}
+Test Suite 'Selected tests' started at 2026-12-18 10:34:52.251.
+Test Suite 'PandaFallsTests.xctest' started at 2026-12-18 10:34:52.252.
+Test Suite 'PromoRecordTests' started at 2026-12-18 10:34:52.252.
+Test Case '-[PandaFallsTests.PromoRecordTests testRecordPromo]' started.
+2026-12-18 10:34:55.341209+0000 PandaFalls[21170:61895] [Decompressor] Error -17102 decompressing image -- possibly corrupt
+2026-12-18 10:34:55.347620+0000 PandaFalls[21170:61895] [Decompressor] Error -17102 decompressing image -- possibly corrupt
+2026-12-18 10:34:55.376065+0000 PandaFalls[21170:61895] [Decompressor] Error -17102 decompressing image -- possibly corrupt
+2026-12-18 10:34:55.462992+0000 PandaFalls[21170:61895] [Decompressor] Error -17102 decompressing image -- possibly corrupt
+2026-12-18 10:34:55.466544+0000 PandaFalls[21170:61895] [Decompressor] Error -17102 decompressing image -- possibly corrupt
+2026-12-18 10:34:55.471052+0000 PandaFalls[21170:61895] [Decompressor] Error -17102 decompressing image -- possibly corrupt
+2026-12-18 10:34:55.475049+0000 PandaFalls[21170:61895] [Decompressor] Error -17102 decompressing image -- possibly corrupt
+2026-12-18 10:34:55.477997+0000 PandaFalls[21170:61895] [Decompressor] Error -17102 decompressing image -- possibly corrupt
+2026-12-18 10:34:55.487059+0000 PandaFalls[21170:61895] [Decompressor] Error -17102 decompressing image -- possibly corrupt
+2026-12-18 10:34:55.492427+0000 PandaFalls[21170:61895] [Decompressor] Error -17102 decompressing image -- possibly corrupt
+2026-12-18 10:34:55.495144+0000 PandaFalls[21170:61895] [Decompressor] Error -17102 decompressing image -- possibly corrupt
+2026-12-18 10:34:55.498527+0000 PandaFalls[21170:61895] [Decompressor] Error -17102 decompressing image -- possibly corrupt
+2026-12-18 10:34:55.514234+0000 PandaFalls[21170:61895] [Decompressor] Error -17102 decompressing image -- possibly corrupt
+2026-12-18 10:34:55.518692+0000 PandaFalls[21170:61895] [Decompressor] Error -17102 decompressing image -- possibly corrupt
+2026-12-18 10:34:55.523426+0000 PandaFalls[21170:61895] [Decompressor] Error -17102 decompressing image -- possibly corrupt
+2026-12-18 10:34:55.531071+0000 PandaFalls[21170:61895] [Decompressor] Error -17102 decompressing image -- possibly corrupt
+2026-12-18 10:34:55.533869+0000 PandaFalls[21170:61895] [Decompressor] Error -17102 decompressing image -- possibly corrupt
+2026-12-18 10:34:55.536313+0000 PandaFalls[21170:61895] [Decompressor] Error -17102 decompressing image -- possibly corrupt
+2026-12-18 10:34:55.540190+0000 PandaFalls[21170:61895] [Decompressor] Error -17102 decompressing image -- possibly corrupt
+2026-12-18 10:34:55.544836+0000 PandaFalls[21170:61895] [Decompressor] Error -17102 decompressing image -- possibly corrupt
+2026-12-18 10:34:55.563922+0000 PandaFalls[21170:61895] [Decompressor] Error -17102 decompressing image -- possibly corrupt
+2026-12-18 10:34:55.581496+0000 PandaFalls[21170:61895] [Decompressor] Error -17102 decompressing image -- possibly corrupt
+2026-12-18 10:34:55.631381+0000 PandaFalls[21170:61895] [Decompressor] Error -17102 decompressing image -- possibly corrupt
+2026-12-18 10:34:55.634032+0000 PandaFalls[21170:61895] [Decompressor] Error -17102 decompressing image -- possibly corrupt
+2026-12-18 10:34:55.637879+0000 PandaFalls[21170:61895] [Decompressor] Error -17102 decompressing image -- possibly corrupt
+2026-12-18 10:34:55.639706+0000 PandaFalls[21170:61895] [Decompressor] Error -17102 decompressing image -- possibly corrupt
+2026-12-18 10:34:55.642494+0000 PandaFalls[21170:61895] [Decompressor] Error -17102 decompressing image -- possibly corrupt
+2026-12-18 10:34:55.644764+0000 PandaFalls[21170:61895] [Decompressor] Error -17102 decompressing image -- possibly corrupt
+2026-12-18 10:34:55.652059+0000 PandaFalls[21170:61895] [Decompressor] Error -17102 decompressing image -- possibly corrupt
+2026-12-18 10:34:55.656208+0000 PandaFalls[21170:61895] [Decompressor] Error -17102 decompressing image -- possibly corrupt
+2026-12-18 10:34:55.659331+0000 PandaFalls[21170:61895] [Decompressor] Error -17102 decompressing image -- possibly corrupt
+2026-12-18 10:34:55.662740+0000 PandaFalls[21170:61895] [Decompressor] Error -17102 decompressing image -- possibly corrupt
+2026-12-18 10:34:55.665627+0000 PandaFalls[21170:61895] [Decompressor] Error -17102 decompressing image -- possibly corrupt
+2026-12-18 10:34:55.670852+0000 PandaFalls[21170:61895] [Decompressor] Error -17102 decompressing image -- possibly corrupt
+2026-12-18 10:34:55.683170+0000 PandaFalls[21170:61895] [Decompressor] Error -17102 decompressing image -- possibly corrupt
+2026-12-18 10:34:55.692558+0000 PandaFalls[21170:61895] [Decompressor] Error -17102 decompressing image -- possibly corrupt
+2026-12-18 10:34:55.702067+0000 PandaFalls[21170:61895] [Decompressor] Error -17102 decompressing image -- possibly corrupt
+2026-12-18 10:34:55.705676+0000 PandaFalls[21170:61895] [Decompressor] Error -17102 decompressing image -- possibly corrupt
+2026-12-18 10:34:55.713521+0000 PandaFalls[21170:61895] [Decompressor] Error -17102 decompressing image -- possibly corrupt
+2026-12-18 10:34:55.717977+0000 PandaFalls[21170:61895] [Decompressor] Error -17102 decompressing image -- possibly corrupt
+2026-12-18 10:34:57.561107+0000 PandaFalls[21170:61895] [Decompressor] Error -17102 decompressing image -- possibly corrupt
+2026-12-18 10:35:00.032392+0000 PandaFalls[21170:61895] [Decompressor] Error -17102 decompressing image -- possibly corrupt
+2026-12-18 10:35:00.110098+0000 PandaFalls[21170:61895] [Decompressor] Error -17102 decompressing image -- possibly corrupt
+2026-12-18 10:35:00.181841+0000 PandaFalls[21170:61895] [Decompressor] Error -17102 decompressing image -- possibly corrupt
+2026-12-18 10:35:00.335159+0000 PandaFalls[21170:61895] [Decompressor] Error -17102 decompressing image -- possibly corrupt
+2026-12-18 10:35:00.346376+0000 PandaFalls[21170:61895] [Decompressor] Error -17102 decompressing image -- possibly corrupt
+2026-12-18 10:35:02.014628+0000 PandaFalls[21170:61895] [Decompressor] Error -17102 decompressing image -- possibly corrupt
+2026-12-18 10:35:02.036966+0000 PandaFalls[21170:61895] [Decompressor] Error -17102 decompressing image -- possibly corrupt
+2026-12-18 10:35:02.048926+0000 PandaFalls[21170:61895] [Decompressor] Error -17102 decompressing image -- possibly corrupt
+2026-12-18 10:35:02.057474+0000 PandaFalls[21170:61895] [Decompressor] Error -17102 decompressing image -- possibly corrupt
+2026-12-18 10:35:06.010908+0000 PandaFalls[21170:61895] [Decompressor] Error -17102 decompressing image -- possibly corrupt
+2026-12-18 10:35:06.014476+0000 PandaFalls[21170:61895] [Decompressor] Error -17102 decompressing image -- possibly corrupt
+2026-12-18 10:35:06.034282+0000 PandaFalls[21170:61895] [Decompressor] Error -17102 decompressing image -- possibly corrupt
+2026-12-18 10:35:06.042861+0000 PandaFalls[21170:61895] [Decompressor] Error -17102 decompressing image -- possibly corrupt
+2026-12-18 10:35:06.045776+0000 PandaFalls[21170:61895] [Decompressor] Error -17102 decompressing image -- possibly corrupt
+2026-12-18 10:35:06.049092+0000 PandaFalls[21170:61895] [Decompressor] Error -17102 decompressing image -- possibly corrupt
+2026-12-18 10:35:06.152776+0000 PandaFalls[21170:61895] [Decompressor] Error -17102 decompressing image -- possibly corrupt
+2026-12-18 10:35:06.163172+0000 PandaFalls[21170:61895] [Decompressor] Error -17102 decompressing image -- possibly corrupt
+2026-12-18 10:35:06.167654+0000 PandaFalls[21170:61895] [Decompressor] Error -17102 decompressing image -- possibly corrupt
+2026-12-18 10:35:06.172262+0000 PandaFalls[21170:61895] [Decompressor] Error -17102 decompressing image -- possibly corrupt
+2026-12-18 10:35:06.183015+0000 PandaFalls[21170:61895] [Decompressor] Error -17102 decompressing image -- possibly corrupt
+2026-12-18 10:35:06.184978+0000 PandaFalls[21170:61895] [Decompressor] Error -17102 decompressing image -- possibly corrupt
+2026-12-18 10:35:06.187057+0000 PandaFalls[21170:61895] [Decompressor] Error -17102 decompressing image -- possibly corrupt
+2026-12-18 10:35:06.189077+0000 PandaFalls[21170:61895] [Decompressor] Error -17102 decompressing image -- possibly corrupt
+2026-12-18 10:35:06.190879+0000 PandaFalls[21170:61895] [Decompressor] Error -17102 decompressing image -- possibly corrupt
+2026-12-18 10:35:06.364752+0000 PandaFalls[21170:61895] [Decompressor] Error -17102 decompressing image -- possibly corrupt
+2026-12-18 10:35:06.528911+0000 PandaFalls[21170:61895] [Decompressor] Error -17102 decompressing image -- possibly corrupt
+2026-12-18 10:35:06.540241+0000 PandaFalls[21170:61895] [Decompressor] Error -17102 decompressing image -- possibly corrupt
+2026-12-18 10:35:06.697712+0000 PandaFalls[21170:61895] [Decompressor] Error -17102 decompressing image -- possibly corrupt
+2026-12-18 10:35:06.706636+0000 PandaFalls[21170:61895] [Decompressor] Error -17102 decompressing image -- possibly corrupt
+2026-12-18 10:35:06.829045+0000 PandaFalls[21170:61895] [Decompressor] Error -17102 decompressing image -- possibly corrupt
+2026-12-18 10:35:07.162428+0000 PandaFalls[21170:61895] [Decompressor] Error -17102 decompressing image -- possibly corrupt
+2026-12-18 10:35:11.639458+0000 PandaFalls[21170:61895] [Decompressor] Error -17102 decompressing image -- possibly corrupt
+2026-12-18 10:35:11.643221+0000 PandaFalls[21170:61895] [Decompressor] Error -17102 decompressing image -- possibly corrupt
+2026-12-18 10:35:11.645941+0000 PandaFalls[21170:61895] [Decompressor] Error -17102 decompressing image -- possibly corrupt
+2026-12-18 10:35:11.648840+0000 PandaFalls[21170:61895] [Decompressor] Error -17102 decompressing image -- possibly corrupt
+2026-12-18 10:35:11.656677+0000 PandaFalls[21170:61895] [Decompressor] Error -17102 decompressing image -- possibly corrupt
+2026-12-18 10:35:11.664053+0000 PandaFalls[21170:61895] [Decompressor] Error -17102 decompressing image -- possibly corrupt
+2026-12-18 10:35:11.666906+0000 PandaFalls[21170:61895] [Decompressor] Error -17102 decompressing image -- possibly corrupt
+2026-12-18 10:35:11.678812+0000 PandaFalls[21170:61895] [Decompressor] Error -17102 decompressing image -- possibly corrupt
+2026-12-18 10:35:11.684890+0000 PandaFalls[21170:61895] [Decompressor] Error -17102 decompressing image -- possibly corrupt
+2026-12-18 10:35:11.691583+0000 PandaFalls[21170:61895] [Decompressor] Error -17102 decompressing image -- possibly corrupt
+2026-12-18 10:35:11.700924+0000 PandaFalls[21170:61895] [Decompressor] Error -17102 decompressing image -- possibly corrupt
+2026-12-18 10:35:13.806324+0000 PandaFalls[21170:61895] [Decompressor] Error -17102 decompressing image -- possibly corrupt
+2026-12-18 10:35:18.829612+0000 PandaFalls[21170:61895] [Decompressor] Error -17102 decompressing image -- possibly corrupt
+2026-12-18 10:35:21.086275+0000 PandaFalls[21170:61895] [Decompressor] Error -17102 decompressing image -- possibly corrupt
+2026-12-18 10:35:21.093594+0000 PandaFalls[21170:61895] [Decompressor] Error -17102 decompressing image -- possibly corrupt
+2026-12-18 10:35:30.707694+0000 PandaFalls[21170:61895] [Decompressor] Error -17102 decompressing image -- possibly corrupt
+2026-12-18 10:35:30.741153+0000 PandaFalls[21170:61895] [Decompressor] Error -17102 decompressing image -- possibly corrupt
+2026-12-18 10:35:30.754791+0000 PandaFalls[21170:61895] [Decompressor] Error -17102 decompressing image -- possibly corrupt
+2026-12-18 10:35:30.759213+0000 PandaFalls[21170:61895] [Decompressor] Error -17102 decompressing image -- possibly corrupt
+2026-12-18 10:35:36.221191+0000 PandaFalls[21170:61895] [Decompressor] Error -17102 decompressing image -- possibly corrupt
+2026-12-18 10:35:55.935492+0000 PandaFalls[21170:61895] [Decompressor] Error -17102 decompressing image -- possibly corrupt
+2026-12-18 10:36:17.242550+0000 PandaFalls[21170:61895] [Decompressor] Error -17102 decompressing image -- possibly corrupt
+2026-12-18 10:36:17.298323+0000 PandaFalls[21170:61895] [Decompressor] Error -17102 decompressing image -- possibly corrupt
+2026-12-18 10:36:17.302735+0000 PandaFalls[21170:61895] [Decompressor] Error -17102 decompressing image -- possibly corrupt
+2026-12-18 10:36:37.531074+0000 PandaFalls[21170:61895] [Decompressor] Error -17102 decompressing image -- possibly corrupt
+2026-12-18 10:36:37.554893+0000 PandaFalls[21170:61895] [Decompressor] Error -17102 decompressing image -- possibly corrupt
+2026-12-18 10:36:37.558895+0000 PandaFalls[21170:61895] [Decompressor] Error -17102 decompressing image -- possibly corrupt
+2026-12-18 10:37:00.003206+0000 PandaFalls[21170:61895] [Decompressor] Error -17102 decompressing image -- possibly corrupt
+2026-12-18 10:37:00.047012+0000 PandaFalls[21170:61895] [Decompressor] Error -17102 decompressing image -- possibly corrupt
+2026-12-18 10:37:29.752163+0000 PandaFalls[21170:61895] [Decompressor] Error -17102 decompressing image -- possibly corrupt
+2026-12-18 10:37:29.831010+0000 PandaFalls[21170:61895] [Decompressor] Error -17102 decompressing image -- possibly corrupt
+2026-12-18 10:37:29.865435+0000 PandaFalls[21170:61895] [Decompressor] Error -17102 decompressing image -- possibly corrupt
+2026-12-18 10:37:29.884972+0000 PandaFalls[21170:61895] [Decompressor] Error -17102 decompressing image -- possibly corrupt
+2026-12-18 10:37:29.891451+0000 PandaFalls[21170:61895] [Decompressor] Error -17102 decompressing image -- possibly corrupt
+2026-12-18 10:37:29.896090+0000 PandaFalls[21170:61895] [Decompressor] Error -17102 decompressing image -- possibly corrupt
+2026-12-18 10:37:29.901246+0000 PandaFalls[21170:61895] [Decompressor] Error -17102 decompressing image -- possibly corrupt
+2026-12-18 10:37:29.904598+0000 PandaFalls[21170:61895] [Decompressor] Error -17102 decompressing image -- possibly corrupt
+2026-12-18 10:37:29.910868+0000 PandaFalls[21170:61895] [Decompressor] Error -17102 decompressing image -- possibly corrupt
+2026-12-18 10:37:42.588634+0000 PandaFalls[21170:61895] [Decompressor] Error -17102 decompressing image -- possibly corrupt
+2026-12-18 10:37:42.595501+0000 PandaFalls[21170:61895] [Decompressor] Error -17102 decompressing image -- possibly corrupt
+2026-12-18 10:37:42.597577+0000 PandaFalls[21170:61895] [Decompressor] Error -17102 decompressing image -- possibly corrupt
+2026-12-18 10:37:46.490191+0000 PandaFalls[21170:61895] [Decompressor] Error -17102 decompressing image -- possibly corrupt
+2026-12-18 10:37:46.494930+0000 PandaFalls[21170:61895] [Decompressor] Error -17102 decompressing image -- possibly corrupt
+2026-12-18 10:37:46.497939+0000 PandaFalls[21170:61895] [Decompressor] Error -17102 decompressing image -- possibly corrupt
+2026-12-18 10:38:01.647351+0000 PandaFalls[21170:61895] [Decompressor] Error -17102 decompressing image -- possibly corrupt
+2026-12-18 10:38:01.654063+0000 PandaFalls[21170:61895] [Decompressor] Error -17102 decompressing image -- possibly corrupt
+2026-12-18 10:38:01.657363+0000 PandaFalls[21170:61895] [Decompressor] Error -17102 decompressing image -- possibly corrupt
+2026-12-18 10:38:01.659822+0000 PandaFalls[21170:61895] [Decompressor] Error -17102 decompressing image -- possibly corrupt
+2026-12-18 10:38:47.446629+0000 PandaFalls[21170:61895] [Decompressor] Error -17102 decompressing image -- possibly corrupt
+2026-12-18 10:38:49.922014+0000 PandaFalls[21170:61895] [Decompressor] Error -17102 decompressing image -- possibly corrupt
+2026-12-18 10:38:50.796937+0000 PandaFalls[21170:61895] [Decompressor] Error -17102 decompressing image -- possibly corrupt
+2026-12-18 10:38:50.803341+0000 PandaFalls[21170:61895] [Decompressor] Error -17102 decompressing image -- possibly corrupt
+2026-12-18 10:38:50.811242+0000 PandaFalls[21170:61895] [Decompressor] Error -17102 decompressing image -- possibly corrupt
+2026-12-18 10:41:52.835590+0000 PandaFalls[21170:61895] [Decompressor] Error -17102 decompressing image -- possibly corrupt
+Test Case '-[PandaFallsTests.PromoRecordTests testRecordPromo]' passed (527.837 seconds).
+Test Suite 'PromoRecordTests' passed at 2026-12-18 10:43:40.092.
+	 Executed 1 test, with 0 failures (0 unexpected) in 527.837 (527.840) seconds
+Test Suite 'PandaFallsTests.xctest' passed at 2026-12-18 10:43:40.093.
+	 Executed 1 test, with 0 failures (0 unexpected) in 527.837 (527.841) seconds
+Test Suite 'Selected tests' passed at 2026-12-18 10:43:40.093.
+	 Executed 1 test, with 0 failures (0 unexpected) in 527.837 (527.842) seconds
+2026-12-18 10:43:42.795 xcodebuild[19883:58308] [MT] IDETestOperationsObserverDebug: 568.649 elapsed -- Testing started completed.
+2026-12-18 10:43:42.796 xcodebuild[19883:58308] [MT] IDETestOperationsObserverDebug: 0.000 sec, +0.000 sec -- start
+2026-12-18 10:43:42.796 xcodebuild[19883:58308] [MT] IDETestOperationsObserverDebug: 568.649 sec, +568.649 sec -- end
+
+Test session results, code coverage, and logs:
+	/Users/runner/Library/Developer/Xcode/DerivedData/PandaFalls-ayxskdgdgahngibknfgslucdcjoz/Logs/Test/Test-PandaFalls-2026.12.18_10-34-08-+0000.xcresult
+
+** TEST EXECUTE SUCCEEDED **
+
+Testing started
