@@ -52,6 +52,10 @@ final class ScreenshotTests: XCTestCase {
             PrizePopup(prize: Prize(title: L("star_chest"), chest: "star_chest", coins: 250, gems: 10, booster: "hammer"), close: {}) })))
         list.append(("intro", AnyView(IntroView(done: {}))))
         list.append(("expedition", AnyView(ExpeditionView())))
+        if Self.device == "store" {
+            // App Store only: a golden level half solved (gold water on the board)
+            list.append(("level_gold", AnyView(LevelView(level: 28, session: session(level: 28, turns: 14)))))
+        }
         return list
     }
 
@@ -91,9 +95,16 @@ final class ScreenshotTests: XCTestCase {
                     if width > Self.size.width + 0.5 {
                         tooWide.append("\(name) [\(lang) \(device)]: \(Int(width)) > \(Int(Self.size.width))")
                     }
+                    // the App Store set: 1320×2868 PNG (Apple's 6.9" size), no lesson plaques
+                    let store = device == "store"
+                    if store {
+                        Player.shared.update { s in
+                            for i in ["bst_compass", "bst_turn", "bst_hammer"] where !s.introsSeen.contains(i) { s.introsSeen.append(i) }
+                        }
+                    }
                     guard let img = snapshot(view, settle: name == "win" ? 2.5 : 1.2),
-                          let data = img.jpegData(compressionQuality: 0.75) else { continue }
-                    let url = URL(fileURLWithPath: dir).appendingPathComponent("\(name)__\(lang)__\(device).jpg")
+                          let data = store ? img.pngData() : img.jpegData(compressionQuality: 0.75) else { continue }
+                    let url = URL(fileURLWithPath: dir).appendingPathComponent("\(name)__\(lang)__\(device).\(store ? "png" : "jpg")")
                     try data.write(to: url)
                     written += 1
                 }
@@ -130,7 +141,7 @@ final class ScreenshotTests: XCTestCase {
         host.view.layoutIfNeeded()
         RunLoop.main.run(until: Date().addingTimeInterval(settle))
         let fmt = UIGraphicsImageRendererFormat()
-        fmt.scale = 1.5
+        fmt.scale = Self.device == "store" ? 3 : 1.5   // 440×956 pt × 3 = 1320×2868
         let img = UIGraphicsImageRenderer(size: Self.size, format: fmt).image { ctx in
             if !host.view.drawHierarchy(in: frame, afterScreenUpdates: true) { host.view.layer.render(in: ctx.cgContext) }
         }
