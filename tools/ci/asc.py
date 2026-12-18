@@ -426,10 +426,10 @@ def cmd_certs_revoke_api():
     say(f"- revoked {len(ids)} 'Created via API' development certificates")
 
 # Age rating (Igor asked me to fill it himself, Dec 12 01:00 MSK). Cartoon puzzle game:
-# no violence/horror/etc., has ads, paid random card packs (loot boxes), no chat/UGC/web.
+# no violence/horror/etc., has ads, no paid random items, no chat/UGC/web.
 AGE_SKIP = {"kidsAgeBand", "ageRatingOverride", "ageRatingOverrideV2", "koreaAgeRatingOverride",
             "developerAgeRatingInfoUrl", "seventeenPlus", "gracRatingClassificationNumber"}
-AGE_YES = {"advertising", "lootBox"}
+AGE_YES = {"advertising"}   # Panda: chests come only from play, nothing random is sold
 
 def _age_decls():
     out = []
