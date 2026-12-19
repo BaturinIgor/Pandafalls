@@ -253,7 +253,7 @@ struct LevelView: View {
         return ZStack(alignment: .bottom) {
             Stretch("panel_plank", cap: 0.25).frame(width: width, height: 58)
             HStack(alignment: .bottom, spacing: 8 * k) {
-                PandaIdle(state: session.state)
+                PandaIdle(state: session.state, cheer: session.flow.filled.count)
                     .frame(width: 92 * k, height: 92 * k)
                     .offset(y: -26 * k)
                     // one panda at a time: the popup has its own
@@ -677,17 +677,44 @@ struct BoosterButton: View {
     }
 }
 
-/// The panda by the board: blinks now and then, cheers on a win, sad on a loss.
+/// The panda by the board: breathes, blinks now and then, says "wow" when a goal fills,
+/// cheers on a win, sad on a loss. Moods cross-fade (one picture per mood, no flipbook jitter).
 struct PandaIdle: View {
     let state: GameSession.State
+    var cheer = 0
+    @Environment(\.loopsOn) private var loopsOn
     @State private var frame = 0
+    @State private var wow = false
+    @State private var breath = false
+    @State private var hop = false
+    @State private var lastCheer = 0
 
     var body: some View {
-        Group {
+        ZStack {
             switch state {
             case .won: Sprite("panda_wave")
             case .lost: Sprite("panda_lose")
-            case .playing: Sprite(frame == 0 ? "panda_master" : "panda_blink_\(frame)")
+            case .playing:
+                Sprite(frame == 0 ? "panda_master" : "panda_blink_\(frame)").opacity(wow ? 0 : 1)
+                Sprite("panda_wow").opacity(wow ? 1 : 0)
+            }
+        }
+        // breathing: a slow, tiny stretch from the feet (no bounce while the player thinks)
+        .scaleEffect(x: 1, y: breath ? 1.025 : 1, anchor: .bottom)
+        .offset(y: hop ? -8 : 0)
+        .onAppear { lastCheer = cheer; runBreath() }
+        .onChange(of: loopsOn) { _ in runBreath() }
+        .onChange(of: cheer) { n in
+            defer { lastCheer = n }
+            guard n > lastCheer, state == .playing else { return }
+            // a goal just filled: a happy hop and a short "wow", then back to calm
+            withAnimation(.easeInOut(duration: 0.2)) { wow = true }
+            withAnimation(.spring(response: 0.22, dampingFraction: 0.5)) { hop = true }
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.22) {
+                withAnimation(.spring(response: 0.3, dampingFraction: 0.55)) { hop = false }
+            }
+            DispatchQueue.main.asyncAfter(deadline: .now() + 1.1) {
+                withAnimation(.easeInOut(duration: 0.3)) { wow = false }
             }
         }
         .task {
@@ -701,6 +728,9 @@ struct PandaIdle: View {
                 }
             }
         }
+    }
+    private func runBreath() {
+        Motion.drive(loopsOn, .easeInOut(duration: 1.8).repeatForever(autoreverses: true)) { breath = $0 }
     }
 }
 

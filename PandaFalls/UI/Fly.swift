@@ -16,11 +16,15 @@ final class Fly: ObservableObject {
         let from: CGPoint
         let to: CGPoint
         let delay: Double
+        /// sideways swing of the arc (each bit takes its own curve, like a flock)
+        let swing: CGFloat
     }
 
     /// amount already credited but not yet shown in the pills, by pill icon ("cur_coin", "cur_gem")
     @Published private(set) var pending: [String: Int] = [:]
     @Published private(set) var bits: [Bit] = []
+    /// bits landed per pill icon: the pill hops each time one arrives
+    @Published private(set) var landed: [String: Int] = [:]
     /// global centre of each pill's icon; the last pill to appear wins (shop over home)
     private var targets: [String: [(UUID, CGPoint)]] = [:]
 
@@ -51,14 +55,16 @@ final class Fly: ObservableObject {
                 left -= share
                 let jitter = CGPoint(x: from.x + CGFloat.random(in: -40...40), y: from.y + CGFloat.random(in: -30...30))
                 let delay = Double(k) * 0.25 + Double(i) * 0.07
-                let b = Bit(icon: icon, from: jitter, to: to, delay: delay)
+                let b = Bit(icon: icon, from: jitter, to: to, delay: delay, swing: CGFloat.random(in: -90...90))
                 bits.append(b)
                 DispatchQueue.main.asyncAfter(deadline: .now() + delay + Bit.flight) { [weak self] in
                     guard let self else { return }
                     self.pending[icon] = max(0, (self.pending[icon] ?? 0) - share)
                     if self.pending[icon] == 0 { self.pending[icon] = nil }
                     self.bits.removeAll { $0.id == b.id }
-                    Sound.shared.play(.coin, volume: 0.35)
+                    self.landed[icon, default: 0] += 1
+                    // each coin chimes a little higher than the one before
+                    Sound.shared.play(.coin, volume: 0.35, rate: 1 + Float(i) * 0.035)
                     Haptic.tap()
                 }
             }
@@ -93,14 +99,31 @@ private struct FlyBitView: View {
     let origin: CGPoint
     @State private var gone = false
     var body: some View {
-        let p = gone ? bit.to : bit.from
         Sprite(bit.icon)
             .frame(width: 34, height: 34)
             .scaleEffect(gone ? 0.7 : 1.15)
-            .position(x: p.x - origin.x, y: p.y - origin.y)
+            .rotationEffect(.degrees(gone ? Double(bit.swing) * 2 : 0))
+            .modifier(FlyArc(t: gone ? 1 : 0, from: CGPoint(x: bit.from.x - origin.x, y: bit.from.y - origin.y),
+                             to: CGPoint(x: bit.to.x - origin.x, y: bit.to.y - origin.y), swing: bit.swing))
             .onAppear {
                 withAnimation(.easeIn(duration: Fly.Bit.flight).delay(bit.delay)) { gone = true }
             }
+    }
+}
+
+/// A curved flight (quadratic curve bowing up and to the side), evaluated every frame.
+private struct FlyArc: ViewModifier, Animatable {
+    var t: CGFloat
+    let from: CGPoint
+    let to: CGPoint
+    let swing: CGFloat
+    var animatableData: CGFloat { get { t } set { t = newValue } }
+    func body(content: Content) -> some View {
+        let c = CGPoint(x: (from.x + to.x) / 2 + swing, y: min(from.y, to.y) - 60)
+        let u = 1 - t
+        let x = u * u * from.x + 2 * u * t * c.x + t * t * to.x
+        let y = u * u * from.y + 2 * u * t * c.y + t * t * to.y
+        return content.position(x: x, y: y)
     }
 }
 

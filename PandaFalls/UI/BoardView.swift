@@ -22,6 +22,9 @@ struct BoardView: View {
     @ObservedObject var session: GameSession
     let size: CGSize   // space available for the whole island
     @State private var lastWet = 0
+    /// bumps after 8 s without a move: the spring and the unfilled goals breathe once (where to start, where to go)
+    @State private var nudge = 0
+    @Environment(\.loopsOn) private var loopsOn
 
     var body: some View {
         let b = session.board
@@ -67,6 +70,18 @@ struct BoardView: View {
             lastWet = n
         }
         .onAppear { lastWet = session.flow.wet.count }
+        .task {
+            // one short sleep loop, cancelled with the board: no timeline, no redraw while nothing happens
+            TapCombo.reset()
+            var lastNudge = Date()
+            while !Task.isCancelled {
+                try? await Task.sleep(nanoseconds: 2_000_000_000)
+                guard session.state == .playing, loopsOn, !Motion.calm, session.hint == nil else { continue }
+                if TapCombo.idle >= 8, Date().timeIntervalSince(lastNudge) >= 8 {
+                    lastNudge = Date(); nudge += 1
+                }
+            }
+        }
     }
 
     private func grid(tile: CGFloat) -> some View {
@@ -76,7 +91,7 @@ struct BoardView: View {
                 HStack(spacing: 0) {
                     ForEach(0..<b.w, id: \.self) { x in
                         let c = Cell(y: y, x: x)
-                        TileView(session: session, cell: c, size: tile)
+                        TileView(session: session, cell: c, size: tile, nudge: nudge)
                     }
                 }
             }
@@ -88,9 +103,17 @@ struct TileView: View {
     @ObservedObject var session: GameSession
     let cell: Cell
     let size: CGFloat
+    var nudge = 0
     @State private var bump = false
     @State private var shake = false
     @State private var burst: CGFloat = 1
+    @State private var bursting = false
+    /// goal pops when it fills; spring/goal breathe when the player is idle
+    @State private var pop = false
+    @State private var breathe = false
+    /// one sparkle when the water first runs into this channel
+    @State private var spark: CGFloat = 0
+    @State private var sparking = false
 
     var body: some View {
         let t = session.board[cell]
@@ -166,7 +189,8 @@ struct TileView: View {
                 // 1.5 % larger: neighbouring channels overlap by a hair, no light seam across the water
                 .scaleEffect(1.015)
                 .rotationEffect(.degrees(Double(spin) * 90))
-                .animation(.easeInOut(duration: 0.22), value: spin)
+                // a springy quarter turn: it overshoots a hair and settles (a snappy "click" feel)
+                .animation(.spring(response: 0.28, dampingFraction: 0.62), value: spin)
             }
             if t.ice > 0 {
                 // ice sits on top and does not turn; every tap breaks a layer
@@ -194,8 +218,17 @@ struct TileView: View {
             if session.hint == cell {
                 HintMark(size: size)
             }
-            if t.kind.isTarget {
-                // goal filled: a ring and sparkles burst out of it
+            if sparking {
+                // the water has just reached this channel: one sparkle pops and fades
+                Sprite("fx_sparkle_b")
+                    .frame(width: size * 0.42, height: size * 0.5)
+                    .scaleEffect(0.3 + spark * 0.8)
+                    .rotationEffect(.degrees(Double(spark) * 70))
+                    .opacity(Double(1 - spark))
+                    .allowsHitTesting(false)
+            }
+            if t.kind.isTarget && bursting {
+                // goal filled: a ring and sparkles burst out of it, drops splash up and fall back
                 ZStack {
                     Sprite("fx_ring").scaleEffect(0.5 + burst * 1.6)
                     ForEach(0..<6, id: \.self) { i in
@@ -203,12 +236,19 @@ struct TileView: View {
                         Sprite("fx_sparkle_a").frame(width: size * 0.25, height: size * 0.32)
                             .offset(x: CGFloat(cos(a)) * size * burst, y: CGFloat(sin(a)) * size * burst)
                     }
+                    ForEach(0..<5, id: \.self) { i in
+                        let dx = CGFloat(i - 2) * 0.32
+                        Sprite(golden ? "cf_spark" : "cf_drop").frame(width: size * 0.16, height: size * 0.2)
+                            .modifier(SplashArc(t: burst, dx: dx * size, up: (1.0 - CGFloat(abs(i - 2)) * 0.18) * size,
+                                                fall: size * 0.25))
+                    }
                 }
                 .opacity(Double(1 - burst))
                 .allowsHitTesting(false)
             }
         }
         .frame(width: size, height: size)
+        .scaleEffect(pop ? 1.14 : breathe ? 1.07 : 1)
         .animation(.easeOut(duration: 0.35), value: t.ice)
         .animation(.easeOut(duration: 0.6), value: t.fog)
         .offset(x: shake ? 3 : 0)
@@ -226,10 +266,10 @@ struct TileView: View {
                 return
             }
             Haptic.tap()
-            Sound.shared.play(.turn, volume: 0.6)
-            withAnimation(.easeOut(duration: 0.08)) { bump = true }
-            DispatchQueue.main.asyncAfter(deadline: .now() + 0.08) {
-                withAnimation(.easeOut(duration: 0.18)) { bump = false }
+            Sound.shared.play(.turn, volume: 0.6, rate: TapCombo.next())
+            withAnimation(.easeOut(duration: 0.07)) { bump = true }
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.07) {
+                withAnimation(.spring(response: 0.24, dampingFraction: 0.45)) { bump = false }
             }
             session.tap(cell)
         }
@@ -238,8 +278,32 @@ struct TileView: View {
             DispatchQueue.main.asyncAfter(deadline: .now() + delay) {
                 Sound.shared.play(.fill)
                 Haptic.thud()
-                burst = 0
+                burst = 0; bursting = true
                 withAnimation(.easeOut(duration: 0.8)) { burst = 1 }
+                withAnimation(.spring(response: 0.18, dampingFraction: 0.5)) { pop = true }
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.16) {
+                    withAnimation(.spring(response: 0.35, dampingFraction: 0.45)) { pop = false }
+                }
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.85) { bursting = false }
+            }
+        }
+        .onChange(of: wet) { w in
+            // the water runs into this channel during play: one sparkle, in flow order
+            guard w, session.state == .playing || session.state == .won, !t.kind.isTarget, t.kind != .spring,
+                  !Motion.calm else { return }
+            DispatchQueue.main.asyncAfter(deadline: .now() + delay) {
+                spark = 0; sparking = true
+                withAnimation(.easeOut(duration: 0.45)) { spark = 1 }
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { sparking = false }
+            }
+        }
+        .onChange(of: nudge) { _ in
+            // idle reminder: the spring and the goals still waiting for water breathe twice
+            guard t.kind == .spring || (t.kind.isTarget && !filled) else { return }
+            // odd count: the loop ends where the value is, then eases back (no snap)
+            withAnimation(.easeInOut(duration: 0.35).repeatCount(3, autoreverses: true)) { breathe = true }
+            DispatchQueue.main.asyncAfter(deadline: .now() + 1.05) {
+                withAnimation(.easeInOut(duration: 0.35)) { breathe = false }
             }
         }
         .accessibilityLabel(Text("\(t.kind)"))
@@ -269,6 +333,18 @@ struct TileView: View {
             guard b.inside(n) else { return true }
             return !b[n].fog && !b[n].openings().contains(d.opposite)
         }
+    }
+}
+
+/// A drop thrown out of a goal: flies sideways, up and back down (a real arc, animated per frame).
+struct SplashArc: ViewModifier, Animatable {
+    var t: CGFloat
+    let dx: CGFloat
+    let up: CGFloat
+    let fall: CGFloat
+    var animatableData: CGFloat { get { t } set { t = newValue } }
+    func body(content: Content) -> some View {
+        content.offset(x: dx * t, y: -up * sin(t * .pi) + fall * t)
     }
 }
 

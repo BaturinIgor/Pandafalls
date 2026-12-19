@@ -33,6 +33,8 @@ struct MapView: View {
                     let s = max(full.size.width / Self.artSize.width, full.size.height / Self.artSize.height)
                     ZStack {
                         Backdrop("map_world_\(world + 1)")
+                        // a few leaves drift across the sky on the wind (slow, endless, off in Low Power)
+                        DriftingLeaves(size: full.size).allowsHitTesting(false)
                         ForEach(0..<Self.perPage, id: \.self) { i in
                             let p = Self.spots[world][i]
                             node(first + i)
@@ -116,7 +118,7 @@ struct MapView: View {
             }
             .overlay(alignment: .top) {
                 if n == cur {
-                    Sprite("panda_master").frame(width: 58, height: 58).offset(y: -48)
+                    Sprite("panda_master").frame(width: 58, height: 58).bob(4, period: 1.3).offset(y: -48)
                 }
             }
         }
@@ -135,5 +137,38 @@ struct MapView: View {
         guard Player.shared.hasLives else { Router.shared.openLives("map"); return }
         if n < player.save.level { Track.log("replay_start", ["level": n, "best": player.save.best[String(n)] ?? 0]) }
         Router.shared.go(.level(n))
+    }
+}
+
+/// Three Gemini leaves crossing the map on the wind, each on its own slow path and timing.
+/// repeatForever on an offset only: drawn by the render server, no per-frame body work.
+struct DriftingLeaves: View {
+    let size: CGSize
+    @Environment(\.loopsOn) private var loopsOn
+    @State private var go = false
+    private let paths: [(art: String, y0: CGFloat, y1: CGFloat, dur: Double, delay: Double, spin: Double)] = [
+        ("fx_leaf", 0.22, 0.42, 11, 0, 300),
+        ("fx_leaf2", 0.55, 0.68, 14, 4, -260),
+        ("fx_leaf", 0.75, 0.62, 12.5, 8, 220)
+    ]
+    var body: some View {
+        ZStack {
+            ForEach(0..<paths.count, id: \.self) { i in
+                let p = paths[i]
+                Sprite(p.art).frame(width: 30, height: 30)
+                    .rotationEffect(.degrees(go ? p.spin : 0))
+                    .position(x: go ? size.width + 40 : -40, y: size.height * (go ? p.y1 : p.y0))
+                    .animation(go ? .linear(duration: p.dur).delay(p.delay).repeatForever(autoreverses: false) : nil, value: go)
+            }
+        }
+        .frame(width: size.width, height: size.height)
+        .opacity(go ? 0.9 : 0)
+        .onAppear { run() }
+        .onChange(of: loopsOn) { _ in run() }
+    }
+    private func run() {
+        let on = loopsOn && !Motion.calm
+        var t = Transaction(); t.disablesAnimations = !on
+        withTransaction(t) { go = on }
     }
 }

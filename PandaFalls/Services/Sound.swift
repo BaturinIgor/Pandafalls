@@ -30,14 +30,16 @@ final class Sound {
             ?? Bundle.main.url(forResource: name, withExtension: ext)
     }
 
-    func play(_ s: Sfx, volume: Float = 1) {
+    /// `rate` above 1 plays the sound a little higher (a run of quick moves climbs in pitch).
+    func play(_ s: Sfx, volume: Float = 1, rate: Float = 1) {
         guard Player.shared.save.sound, !Services.isTesting else { return }
         var pool = pools[s] ?? []
         if let free = pool.first(where: { !$0.isPlaying }) {
-            free.volume = volume; free.currentTime = 0; free.play(); return
+            free.volume = volume; free.rate = rate; free.currentTime = 0; free.play(); return
         }
         guard pool.count < 4, let u = url(s.rawValue, "caf"), let p = try? AVAudioPlayer(contentsOf: u) else { return }
         p.volume = volume
+        p.enableRate = true; p.rate = rate
         p.prepareToPlay(); p.play()
         pool.append(p); pools[s] = pool
     }

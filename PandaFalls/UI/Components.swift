@@ -13,6 +13,8 @@ struct CurrencyPill: View {
     var width: CGFloat = 112
     /// Number drawn on top of the icon (lives count), so the pill itself only holds the timer.
     var badge: String? = nil
+    @ObservedObject private var fly = Fly.shared
+    @State private var hop = false
 
     var body: some View {
         // the pill art at its own 446:167 shape: icon centred in its round socket (x 0.168),
@@ -28,6 +30,8 @@ struct CurrencyPill: View {
                 }
             }
             .frame(width: width * 0.3, height: h)
+            // a coin or gem lands: the icon hops (squash and spring back)
+            .scaleEffect(hop ? 1.28 : 1)
             .offset(x: width * (0.168 - 0.15))
             GameText(value, size: width * 0.15, color: Theme.ink, outline: Theme.cream.opacity(0.9))
                 .frame(width: width * 0.44)
@@ -38,6 +42,12 @@ struct CurrencyPill: View {
         }
         .frame(width: width, height: h)
         .modifier(FlyTarget(icon: icon))
+        .onChange(of: fly.landed[icon] ?? 0) { _ in
+            withAnimation(.spring(response: 0.14, dampingFraction: 0.5)) { hop = true }
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.1) {
+                withAnimation(.spring(response: 0.3, dampingFraction: 0.45)) { hop = false }
+            }
+        }
     }
 }
 

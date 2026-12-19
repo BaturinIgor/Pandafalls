@@ -23,6 +23,12 @@ struct PrizePopup: View {
     let close: () -> Void
     @State private var open = false
     @State private var shown = 0
+    @State private var wiggle = false
+    @State private var glow = false
+    @State private var burst: CGFloat = 0
+
+    /// a booster or a big pile of gems: a longer, brighter build-up before the lid flies off
+    private var rare: Bool { prize.booster != nil || prize.gems >= 50 || prize.homeAfter }
 
     private var items: [(String, String)] {
         var out: [(String, String)] = []
@@ -40,12 +46,22 @@ struct PrizePopup: View {
             VStack(spacing: 14) {
                 GameText(prize.title, size: 26, title: true)
                 ZStack {
+                    // build-up: a warm glow breathes behind the shaking chest
+                    Sprite("fx_ring").opacity(glow && !open ? 0.55 : 0).scaleEffect(glow ? 1.05 : 0.8)
                     Sprite("fx_ring").opacity(open ? 0.9 : 0).scaleEffect(open ? 1.3 : 0.4)
+                    // the lid flies off: sparkles shoot out and fade
+                    ForEach(0..<8, id: \.self) { i in
+                        let a = Double(i) / 8 * 2 * .pi
+                        Sprite(i % 2 == 0 ? "fx_sparkle_a" : "fx_sparkle_b").frame(width: 30, height: 36)
+                            .offset(x: CGFloat(cos(a)) * 95 * burst, y: CGFloat(sin(a)) * 95 * burst)
+                            .opacity(burst > 0 ? Double(1 - burst) : 0)
+                    }
                     // the star chest swaps to its own open art as it bursts
                     let openArt = prize.chest == "star_chest" ? "star_chest_open" : prize.chest
                     Sprite(prize.chest).scaleEffect(open ? 1 : 0.6).opacity(open && openArt != prize.chest ? 0 : 1)
                     Sprite(openArt).scaleEffect(open ? 1 : 0.6).opacity(open ? 1 : 0)
                 }
+                .rotationEffect(.degrees(wiggle ? 6 : 0), anchor: .bottom)
                 .frame(width: 150, height: 150)
                 HStack(spacing: 14) {
                     ForEach(Array(items.enumerated()), id: \.offset) { i, it in
@@ -70,13 +86,25 @@ struct PrizePopup: View {
         .onDisappear { Fly.shared.launch(["cur_coin", "cur_gem"], from: Fly.screenCentre) }
         .task {
             if Services.isTesting { open = true; shown = items.count; return }
+            // the chest shakes first (longer and with a glow when it holds something rare), then bursts
+            let shakes = Motion.calm ? 0 : (rare ? 5 : 3)
+            withAnimation(.easeInOut(duration: 0.5)) { glow = true }
+            for k in 0..<shakes where !Task.isCancelled {
+                withAnimation(.easeInOut(duration: 0.07).repeatCount(3, autoreverses: true)) { wiggle = true }
+                Haptic.tap(); Sound.shared.play(.tick, volume: 0.5, rate: 1 + Float(k) * 0.08)
+                try? await Task.sleep(nanoseconds: 210_000_000)
+                withAnimation(.easeOut(duration: 0.05)) { wiggle = false }
+                try? await Task.sleep(nanoseconds: UInt64(rare ? 160_000_000 : 90_000_000))
+            }
             Haptic.win(); Sound.shared.play(.win)
             withAnimation(.spring(response: 0.45, dampingFraction: 0.55)) { open = true }
-            try? await Task.sleep(nanoseconds: 350_000_000)
+            withAnimation(.easeOut(duration: 0.7)) { burst = 1 }
+            if rare { Sound.shared.play(.sparkle, volume: 0.8) }
+            try? await Task.sleep(nanoseconds: rare ? 600_000_000 : 350_000_000)
             for i in 1...max(1, items.count) where !Task.isCancelled {
                 withAnimation(.spring(response: 0.35, dampingFraction: 0.5)) { shown = i }
-                Sound.shared.play(.coin, volume: 0.6); Haptic.tap()
-                try? await Task.sleep(nanoseconds: 250_000_000)
+                Sound.shared.play(.coin, volume: 0.6, rate: 1 + Float(i - 1) * 0.08); Haptic.tap()
+                try? await Task.sleep(nanoseconds: UInt64(rare ? 380_000_000 : 250_000_000))
             }
         }
     }

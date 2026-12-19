@@ -87,6 +87,21 @@ enum Motion {
     }
 }
 
+/// A run of quick turns: each turn within 1.2 s of the last plays its click a little higher
+/// (up to +30 %), the way a combo climbs. `last` also tells the board how long the player has been idle.
+enum TapCombo {
+    static private(set) var last = Date()
+    static private(set) var run = 0
+    static func next() -> Float {
+        let now = Date()
+        run = now.timeIntervalSince(last) < 1.2 ? min(run + 1, 6) : 0
+        last = now
+        return 1 + Float(run) * 0.05
+    }
+    static func reset() { last = Date(); run = 0 }
+    static var idle: TimeInterval { Date().timeIntervalSince(last) }
+}
+
 private struct LoopsOnKey: EnvironmentKey { static let defaultValue = true }
 extension EnvironmentValues {
     var loopsOn: Bool {
