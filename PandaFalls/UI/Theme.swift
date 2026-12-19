@@ -110,7 +110,27 @@ extension EnvironmentValues {
     }
 }
 
-/// Gentle repeating pulse (for the main call to action). repeatForever, not a redraw loop.
+/// Idle life in short bursts: a few beats, then a rest. An endless SwiftUI loop is computed in the
+/// app every frame (CPU, heat); a burst costs the same look for about a third of the time.
+/// Stops in Low Power / Reduce Motion and under `.loops(false)`.
+enum IdleBurst {
+    /// runs `beats` half-cycles (odd: ends away from rest), eases back, rests `rest` s, repeats
+    static func run(loopsOn: Bool, half: Double, beats: Int = 3, rest: Double, set: @escaping (Bool) -> Void) async {
+        while !Task.isCancelled {
+            if loopsOn && !Motion.calm {
+                await MainActor.run { withAnimation(.easeInOut(duration: half).repeatCount(beats, autoreverses: true)) { set(true) } }
+                try? await Task.sleep(nanoseconds: UInt64(Double(beats) * half * 1e9))
+                await MainActor.run { withAnimation(.easeInOut(duration: half)) { set(false) } }
+                try? await Task.sleep(nanoseconds: UInt64((half + rest) * 1e9))
+            } else {
+                await MainActor.run { var t = Transaction(); t.disablesAnimations = true; withTransaction(t) { set(false) } }
+                return
+            }
+        }
+    }
+}
+
+/// Gentle pulse (for the main call to action), in bursts.
 struct Pulse: ViewModifier {
     var amount: CGFloat = 0.05
     var active = true
@@ -120,16 +140,14 @@ struct Pulse: ViewModifier {
     func body(content: Content) -> some View {
         content
             .scaleEffect(on ? 1 + amount : 1)
-            .onAppear { run() }
-            .onChange(of: loopsOn) { _ in run() }
-            .onChange(of: active) { _ in run() }
-    }
-    private func run() {
-        Motion.drive(active && loopsOn, .easeInOut(duration: 0.9).repeatForever(autoreverses: true)) { on = $0 }
+            .task(id: active && loopsOn) {
+                guard active else { on = false; return }
+                await IdleBurst.run(loopsOn: loopsOn, half: 0.45, beats: 3, rest: 2.6) { on = $0 }
+            }
     }
 }
 
-/// Bob up and down (idle life for characters and bubbles).
+/// Bob up and down (idle life for characters and bubbles), in bursts.
 struct Bob: ViewModifier {
     var height: CGFloat = 6
     var period: Double = 1.6
@@ -139,11 +157,9 @@ struct Bob: ViewModifier {
     func body(content: Content) -> some View {
         content
             .offset(y: up ? -height : 0)
-            .onAppear { run() }
-            .onChange(of: loopsOn) { _ in run() }
-    }
-    private func run() {
-        Motion.drive(loopsOn, .easeInOut(duration: period).repeatForever(autoreverses: true)) { up = $0 }
+            .task(id: loopsOn) {
+                await IdleBurst.run(loopsOn: loopsOn, half: period / 2, beats: 3, rest: period * 1.6) { up = $0 }
+            }
     }
 }
 

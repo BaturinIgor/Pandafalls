@@ -677,15 +677,13 @@ struct BoosterButton: View {
     }
 }
 
-/// The panda by the board: breathes, blinks now and then, says "wow" when a goal fills,
+/// The panda by the board: blinks now and then, says "wow" when a goal fills,
 /// cheers on a win, sad on a loss. Moods cross-fade (one picture per mood, no flipbook jitter).
 struct PandaIdle: View {
     let state: GameSession.State
     var cheer = 0
-    @Environment(\.loopsOn) private var loopsOn
     @State private var frame = 0
     @State private var wow = false
-    @State private var breath = false
     @State private var hop = false
     @State private var lastCheer = 0
 
@@ -699,11 +697,8 @@ struct PandaIdle: View {
                 Sprite("panda_wow").opacity(wow ? 1 : 0)
             }
         }
-        // breathing: a slow, tiny stretch from the feet (no bounce while the player thinks)
-        .scaleEffect(x: 1, y: breath ? 1.025 : 1, anchor: .bottom)
         .offset(y: hop ? -8 : 0)
-        .onAppear { lastCheer = cheer; runBreath() }
-        .onChange(of: loopsOn) { _ in runBreath() }
+        .onAppear { lastCheer = cheer }
         .onChange(of: cheer) { n in
             defer { lastCheer = n }
             guard n > lastCheer, state == .playing else { return }
@@ -728,9 +723,6 @@ struct PandaIdle: View {
                 }
             }
         }
-    }
-    private func runBreath() {
-        Motion.drive(loopsOn, .easeInOut(duration: 1.8).repeatForever(autoreverses: true)) { breath = $0 }
     }
 }
 

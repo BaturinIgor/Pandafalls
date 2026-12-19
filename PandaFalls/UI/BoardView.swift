@@ -359,11 +359,7 @@ struct SourceSprite: View {
             // the pool shimmers, breathing slowly
             Sprite(gold ? "source_round_gold" : "source_round").brightness(0.08).opacity(a ? 0.35 : 0)
         }
-        .onAppear { run() }
-        .onChange(of: loopsOn) { _ in run() }
-    }
-    private func run() {
-        Motion.drive(loopsOn, .easeInOut(duration: 0.9).repeatForever(autoreverses: true)) { a = $0 }
+        .task(id: loopsOn) { await IdleBurst.run(loopsOn: loopsOn, half: 0.9, beats: 3, rest: 3) { a = $0 } }
     }
 }
 
