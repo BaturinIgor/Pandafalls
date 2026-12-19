@@ -9,7 +9,7 @@ final class AppDelegate: NSObject, UIApplicationDelegate {
     func application(_ application: UIApplication,
                      didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]? = nil) -> Bool {
         Services.configure()
-        Cloud.shared.pull(); Remote.fetch()
+        Cloud.shared.pull(); Remote.fetch(); Perf.shared.start()
         return true
     }
 }

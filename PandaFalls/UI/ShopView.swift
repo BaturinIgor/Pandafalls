@@ -225,30 +225,54 @@ struct StarterOffer: View {
     }
 }
 
-/// After a purchase: what arrived, with a burst of sparkles.
+/// After a purchase: the same show as a chest. The pack bursts in with a ring and sparkles,
+/// then every reward pops in one by one with a rising chime.
 struct RewardPopup: View {
     let item: ShopItem
     let close: () -> Void
     @State private var pop = false
+    @State private var shown = 0
+    @State private var burst: CGFloat = 0
+
+    private var rows: [[(String, String)]] {
+        var out: [[(String, String)]] = []
+        var cur: [(String, String)] = []
+        if item.gems > 0 { cur.append(("cur_gem", "+" + fmtFull(item.gems))) }
+        if item.coins > 0 { cur.append(("cur_coin", "+" + fmtFull(item.coins))) }
+        if item.shells > 0 { cur.append(("shell_m", "+" + fmtFull(item.shells))) }
+        if !cur.isEmpty { out.append(cur) }
+        if let nb = item.boosters.values.max(), nb > 0 {
+            out.append([("bst_compass", "×\(nb)"), ("bst_free_turn", "×\(nb)"), ("bst_hammer", "×\(nb)")])
+        }
+        return out
+    }
 
     var body: some View {
+        let all = rows
         ZStack {
             Stretch("panel_parchment", cap: 0.3)
             VStack(spacing: 12) {
                 GameText(L("thanks"), size: 26, title: true)
-                Sprite(item.art).frame(width: 150, height: 130)
-                    .scaleEffect(pop ? 1 : 0.4)
-                    .animation(.spring(response: 0.45, dampingFraction: 0.55), value: pop)
-                HStack(spacing: 14) {
-                    if item.gems > 0 { row("cur_gem", "+" + fmtFull(item.gems)) }
-                    if item.coins > 0 { row("cur_coin", "+" + fmtFull(item.coins)) }
-                    if item.shells > 0 { row("shell_m", "+" + fmtFull(item.shells)) }
+                ZStack {
+                    Sprite("fx_ring").opacity(pop ? 0.85 : 0).scaleEffect(pop ? 1.25 : 0.4)
+                    ForEach(0..<8, id: \.self) { i in
+                        let a = Double(i) / 8 * 2 * .pi
+                        Sprite(i % 2 == 0 ? "fx_sparkle_a" : "fx_sparkle_b").frame(width: 28, height: 34)
+                            .offset(x: CGFloat(cos(a)) * 90 * burst, y: CGFloat(sin(a)) * 80 * burst)
+                            .opacity(burst > 0 ? Double(1 - burst) : 0)
+                    }
+                    Sprite(item.art).frame(width: 150, height: 130)
+                        .scaleEffect(pop ? 1 : 0.4)
                 }
-                if let nb = item.boosters.values.max(), nb > 0 {
-                    HStack(spacing: 10) {
-                        row("bst_compass", "×\(nb)")
-                        row("bst_free_turn", "×\(nb)")
-                        row("bst_hammer", "×\(nb)")
+                .frame(height: 130)
+                ForEach(0..<all.count, id: \.self) { r in
+                    HStack(spacing: r == 0 ? 14 : 10) {
+                        ForEach(0..<all[r].count, id: \.self) { k in
+                            let idx = all[..<r].reduce(0) { $0 + $1.count } + k
+                            row(all[r][k].0, all[r][k].1)
+                                .scaleEffect(shown > idx ? 1 : 0.3)
+                                .opacity(shown > idx ? 1 : 0)
+                        }
                     }
                 }
                 if item.unlimitedHours > 0 {
@@ -264,10 +288,22 @@ struct RewardPopup: View {
         }
         .frame(width: 320, height: item.boosters.isEmpty ? 360 : 450)
         .onAppear {
-            pop = true
             Fly.shared.hold("cur_gem", item.gems); Fly.shared.hold("cur_coin", item.coins)
         }
         .onDisappear { Fly.shared.launch(["cur_gem", "cur_coin"], from: Fly.screenCentre) }
+        .task {
+            let n = all.reduce(0) { $0 + $1.count }
+            if Services.isTesting { pop = true; shown = n; return }
+            Haptic.win(); Sound.shared.play(.win)
+            withAnimation(.spring(response: 0.45, dampingFraction: 0.55)) { pop = true }
+            withAnimation(.easeOut(duration: 0.7)) { burst = 1 }
+            try? await Task.sleep(nanoseconds: 380_000_000)
+            for i in 0..<n where !Task.isCancelled {
+                withAnimation(.spring(response: 0.35, dampingFraction: 0.5)) { shown = i + 1 }
+                Sound.shared.play(.coin, volume: 0.6, rate: 1 + Float(i) * 0.07); Haptic.tap()
+                try? await Task.sleep(nanoseconds: 200_000_000)
+            }
+        }
     }
 
     private func row(_ icon: String, _ text: String) -> some View {

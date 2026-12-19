@@ -135,6 +135,9 @@ final class GameplayTests: XCTestCase {
     }
 
     /// Shows a screen live (no frame grabs) and reports the app's CPU use while it sits there or plays.
+    /// longest main-thread stall seen in the last `cpu` run, ms (a lag the player would feel)
+    private var lastGap = 0.0
+
     private func cpu<V: View>(_ name: String, _ view: V, length: TimeInterval, beats: [Beat] = []) -> Double {
         let frame = CGRect(origin: .zero, size: size)
         let w = window ?? UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first.map { UIWindow(windowScene: $0) }
@@ -146,11 +149,15 @@ final class GameplayTests: XCTestCase {
         RunLoop.main.run(until: Date().addingTimeInterval(1.5))   // settle: appear animations end
         var pending = beats.sorted { $0.at < $1.at }
         let c0 = cpuTime(), t0 = Date()
+        var gap = 0.0
         while Date().timeIntervalSince(t0) < length {
             let t = Date().timeIntervalSince(t0)
+            let a = Date()
             while let b = pending.first, b.at <= t { b.act(); pending.removeFirst() }
-            RunLoop.main.run(until: Date().addingTimeInterval(0.05))
+            RunLoop.main.run(until: Date().addingTimeInterval(0.016))
+            gap = max(gap, Date().timeIntervalSince(a) * 1000 - 16)
         }
+        lastGap = gap
         let pct = (cpuTime() - c0) / Date().timeIntervalSince(t0) * 100
         print(String(format: "CPU: %@ %.1f%%", name, pct))
         w.rootViewController = nil
@@ -174,6 +181,9 @@ final class GameplayTests: XCTestCase {
         let s2 = GameSession(def: LevelStore.shared.level(14)!)
         out["level_play"] = cpu("level_play", LevelView(level: 14, session: s2), length: 10,
                                 beats: botBeats(s2, start: 0.5, gap: 0.5, mistakes: 2))
+        out["level_play_max_stall_ms"] = lastGap
+        // the shop with its sheets and the purchase "thank you" show
+        out["shop_idle"] = cpu("shop_idle", ShopPopup(close: {}), length: 8)
         if let d = ProcessInfo.processInfo.environment["GAMEPLAY_DIR"],
            let j = try? JSONSerialization.data(withJSONObject: out, options: [.prettyPrinted, .sortedKeys]) {
             try? FileManager.default.createDirectory(atPath: d, withIntermediateDirectories: true)
