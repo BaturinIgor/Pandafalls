@@ -137,6 +137,8 @@ final class GameplayTests: XCTestCase {
     /// Shows a screen live (no frame grabs) and reports the app's CPU use while it sits there or plays.
     /// longest main-thread stall seen in the last `cpu` run, ms (a lag the player would feel)
     private var lastGap = 0.0
+    /// the three longest stalls of the last run: "t=…s after beat n: … ms"
+    private var lastStalls: [String] = []
 
     private func cpu<V: View>(_ name: String, _ view: V, length: TimeInterval, beats: [Beat] = []) -> Double {
         let frame = CGRect(origin: .zero, size: size)
@@ -150,14 +152,19 @@ final class GameplayTests: XCTestCase {
         var pending = beats.sorted { $0.at < $1.at }
         let c0 = cpuTime(), t0 = Date()
         var gap = 0.0
+        var stalls: [(Double, String)] = []
+        var done = 0
         while Date().timeIntervalSince(t0) < length {
             let t = Date().timeIntervalSince(t0)
             let a = Date()
-            while let b = pending.first, b.at <= t { b.act(); pending.removeFirst() }
-            RunLoop.main.run(until: Date().addingTimeInterval(0.016))
-            gap = max(gap, Date().timeIntervalSince(a) * 1000 - 16)
+            while let b = pending.first, b.at <= t { b.act(); pending.removeFirst(); done += 1 }
+            RunLoop.main.run(until: Date().addingTimeInterval(0.05))
+            let g = Date().timeIntervalSince(a) * 1000 - 50
+            gap = max(gap, g)
+            if g > 30 { stalls.append((g, String(format: "t=%.2fs beat %d/%d: %.0f ms", t, done, beats.count, g))) }
         }
         lastGap = gap
+        lastStalls = stalls.sorted { $0.0 > $1.0 }.prefix(5).map { $0.1 }
         let pct = (cpuTime() - c0) / Date().timeIntervalSince(t0) * 100
         print(String(format: "CPU: %@ %.1f%%", name, pct))
         w.rootViewController = nil
@@ -182,10 +189,12 @@ final class GameplayTests: XCTestCase {
         out["level_play"] = cpu("level_play", LevelView(level: 14, session: s2), length: 10,
                                 beats: botBeats(s2, start: 0.5, gap: 0.5, mistakes: 2))
         out["level_play_max_stall_ms"] = lastGap
+        let stallNotes = lastStalls
         // the shop with its sheets and the purchase "thank you" show
         out["shop_idle"] = cpu("shop_idle", ShopPopup(close: {}), length: 8)
         if let d = ProcessInfo.processInfo.environment["GAMEPLAY_DIR"],
-           let j = try? JSONSerialization.data(withJSONObject: out, options: [.prettyPrinted, .sortedKeys]) {
+           let j = try? JSONSerialization.data(withJSONObject: ["cpu": out, "play_stalls": stallNotes] as [String: Any],
+                                               options: [.prettyPrinted, .sortedKeys]) {
             try? FileManager.default.createDirectory(atPath: d, withIntermediateDirectories: true)
             try? j.write(to: URL(fileURLWithPath: d).appendingPathComponent("cpu.json"))
         }
