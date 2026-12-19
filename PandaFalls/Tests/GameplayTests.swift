@@ -124,4 +124,60 @@ final class GameplayTests: XCTestCase {
         Player.shared.replace(rich)
         try record("05_home_stars", HomeView(), length: 5, beats: [])
     }
+
+    // MARK: heat check
+
+    /// CPU time this process used (user + system), in seconds.
+    private func cpuTime() -> Double {
+        var u = rusage(); getrusage(RUSAGE_SELF, &u)
+        return Double(u.ru_utime.tv_sec) + Double(u.ru_utime.tv_usec) / 1e6
+             + Double(u.ru_stime.tv_sec) + Double(u.ru_stime.tv_usec) / 1e6
+    }
+
+    /// Shows a screen live (no frame grabs) and reports the app's CPU use while it sits there or plays.
+    private func cpu<V: View>(_ name: String, _ view: V, length: TimeInterval, beats: [Beat] = []) -> Double {
+        let frame = CGRect(origin: .zero, size: size)
+        let w = window ?? UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first.map { UIWindow(windowScene: $0) }
+            ?? UIWindow(frame: frame)
+        window = w; w.frame = frame
+        let host = UIHostingController(rootView: view.frame(width: size.width, height: size.height))
+        host.view.frame = frame
+        w.rootViewController = host; w.isHidden = false; w.makeKeyAndVisible()
+        RunLoop.main.run(until: Date().addingTimeInterval(1.5))   // settle: appear animations end
+        var pending = beats.sorted { $0.at < $1.at }
+        let c0 = cpuTime(), t0 = Date()
+        while Date().timeIntervalSince(t0) < length {
+            let t = Date().timeIntervalSince(t0)
+            while let b = pending.first, b.at <= t { b.act(); pending.removeFirst() }
+            RunLoop.main.run(until: Date().addingTimeInterval(0.05))
+        }
+        let pct = (cpuTime() - c0) / Date().timeIntervalSince(t0) * 100
+        print(String(format: "CPU: %@ %.1f%%", name, pct))
+        w.rootViewController = nil
+        return pct
+    }
+
+    /// The idle screens must cost almost nothing (no endless redraw), play stays moderate.
+    /// Numbers are simulator CPU on the CI Mac: compared run to run, not against a phone.
+    func testCPUUse() throws {
+        guard ProcessInfo.processInfo.environment["GAMEPLAY_DIR"] != nil else { throw XCTSkip("GAMEPLAY_DIR not set") }
+        let saved = Player.shared.save
+        defer { Player.shared.replace(saved) }
+        var mid = PlayerSave(); mid.level = 14; mid.stars = 2; mid.coins = 1240; mid.gems = 35; mid.lives = 4
+        Player.shared.replace(mid)
+        var out: [String: Double] = [:]
+        out["home_idle"] = cpu("home_idle", HomeView(), length: 10)
+        out["map_idle"] = cpu("map_idle", MapView(), length: 10)
+        let s = GameSession(def: LevelStore.shared.level(14)!)
+        // 12 s idle on a level: includes the 8 s nudge of the spring and goals
+        out["level_idle"] = cpu("level_idle", LevelView(level: 14, session: s), length: 12)
+        let s2 = GameSession(def: LevelStore.shared.level(14)!)
+        out["level_play"] = cpu("level_play", LevelView(level: 14, session: s2), length: 10,
+                                beats: botBeats(s2, start: 0.5, gap: 0.5, mistakes: 2))
+        if let d = ProcessInfo.processInfo.environment["GAMEPLAY_DIR"],
+           let j = try? JSONSerialization.data(withJSONObject: out, options: [.prettyPrinted, .sortedKeys]) {
+            try? FileManager.default.createDirectory(atPath: d, withIntermediateDirectories: true)
+            try? j.write(to: URL(fileURLWithPath: d).appendingPathComponent("cpu.json"))
+        }
+    }
 }
