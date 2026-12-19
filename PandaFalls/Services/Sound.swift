@@ -16,6 +16,9 @@ enum Sfx: String {
 final class Sound {
     static let shared = Sound()
     private var pools: [String: [AVAudioPlayer]] = [:]
+    /// effects are loaded and started off the main thread: creating a player can take a few ms,
+    /// which showed up as a dropped frame when a burst of coins or a new pitch played for the first time
+    private let q = DispatchQueue(label: "sfx", qos: .userInitiated)
     /// pentatonic steps (semitones) of the pitched copies sfx_<name>_p<n>.caf
     static let steps = [0, 2, 4, 7, 9, 12]
     private static let pitched: Set<Sfx> = [.turn, .coin, .tick]
@@ -40,6 +43,10 @@ final class Sound {
         guard Player.shared.save.sound, !Services.isTesting else { return }
         let st = Self.pitched.contains(s) ? Self.steps[max(0, min(step, Self.steps.count - 1))] : 0
         let name = st == 0 ? s.rawValue : "\(s.rawValue)_p\(st)"
+        q.async { self.start(name, volume) }
+    }
+
+    private func start(_ name: String, _ volume: Float) {
         var pool = pools[name] ?? []
         if let free = pool.first(where: { !$0.isPlaying }) {
             free.volume = volume; free.currentTime = 0; free.play(); return

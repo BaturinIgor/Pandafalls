@@ -24,6 +24,7 @@ struct BoardView: View {
     @State private var lastWet = 0
     /// bumps after 8 s without a move: the spring and the unfilled goals breathe once (where to start, where to go)
     @State private var nudge = 0
+    @State private var nudgeAtMove = 0
     @Environment(\.loopsOn) private var loopsOn
 
     var body: some View {
@@ -82,7 +83,10 @@ struct BoardView: View {
             while !Task.isCancelled {
                 try? await Task.sleep(nanoseconds: 2_000_000_000)
                 guard session.state == .playing, loopsOn, !Motion.calm, session.hint == nil else { continue }
-                if TapCombo.idle >= 8, Date().timeIntervalSince(lastNudge) >= 8 {
+                // at most 3 reminders per pause (8 s, then 16 s, then 32 s): an idle board must go quiet
+                if TapCombo.idle < 8 { nudgeAtMove = nudge }    // a move started a new pause
+                let since = nudge - nudgeAtMove
+                if since < 3, TapCombo.idle >= 8, Date().timeIntervalSince(lastNudge) >= 8 * pow(2, Double(since)) {
                     lastNudge = Date(); nudge += 1
                 }
             }
