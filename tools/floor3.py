@@ -62,8 +62,16 @@ def warp(img, opens, B):
     xi = np.clip(np.round(gx).astype(int), 0, N - 1); yi = np.clip(np.round(gy).astype(int), 0, N - 1)
     return img[yi][:, xi]
 
+def water_mask(rgb):
+    # blue water -> 1; also the grey-teal shadow pixels at the water's edge (G>R, B a bit over R),
+    # which the old B-R>10 mask left behind as cyan specks in gold/honey water
+    r, g, b = rgb[..., 0], rgb[..., 1], rgb[..., 2]
+    blue = np.clip(((b - r) - 4) / 14, 0, 1)
+    teal = np.clip((b - r + 3) / 6, 0, 1) * (g >= r)
+    return np.maximum(blue, teal)
+
 def gold(w):
-    rgb = w[..., :3]; m = np.clip(((rgb[..., 2] - rgb[..., 0]) - 10) / 40, 0, 1)
+    rgb = w[..., :3]; m = water_mask(rgb)
     lum = (0.3 * rgb[..., 0] + 0.59 * rgb[..., 1] + 0.11 * rgb[..., 2]) / 255
     g = np.clip(np.stack([255 * (0.55 + 0.5 * lum), 200 * (0.35 + 0.75 * lum), 60 * (0.2 + 1.2 * lum)], 2), 0, 255)
     o = w.copy(); o[..., :3] = rgb * (1 - m[..., None]) + g * m[..., None]
@@ -71,7 +79,7 @@ def gold(w):
 
 def honey(w):
     # deeper amber than the golden-level water: honey must not read as gold water
-    rgb = w[..., :3]; m = np.clip(((rgb[..., 2] - rgb[..., 0]) - 10) / 40, 0, 1)
+    rgb = w[..., :3]; m = water_mask(rgb)
     lum = (0.3 * rgb[..., 0] + 0.59 * rgb[..., 1] + 0.11 * rgb[..., 2]) / 255
     g = np.clip(np.stack([255 * (0.62 + 0.42 * lum), 150 * (0.32 + 0.85 * lum), 30 * (0.2 + 1.0 * lum)], 2), 0, 255)
     o = w.copy(); o[..., :3] = rgb * (1 - m[..., None]) + g * m[..., None]

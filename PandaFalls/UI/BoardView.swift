@@ -52,6 +52,11 @@ struct BoardView: View {
                 .allowsHitTesting(false)
             grid(tile: tile)
                 .frame(width: gridW, height: gridH)
+            // goal bursts and first-water sparkles live in one layer above every tile, so a burst
+            // is never hidden under the neighbours to its right and below
+            BoardFX(session: session, tile: tile)
+                .frame(width: gridW, height: gridH)
+                .allowsHitTesting(false)
             // win: the plaza overflows and a waterfall pours over its lower edge, in view
             // (the stretched island's own underside is hidden under the booster shelf)
             if session.state == .won {
@@ -70,8 +75,8 @@ struct BoardView: View {
             lastWet = n
         }
         .onAppear { lastWet = session.flow.wet.count }
-        .task {
-            // one short sleep loop, cancelled with the board: no timeline, no redraw while nothing happens
+        .task(id: loopsOn) {
+            // one short sleep loop, cancelled with the board (and restarted when popups come and go)
             TapCombo.reset()
             var lastNudge = Date()
             while !Task.isCancelled {
@@ -91,7 +96,9 @@ struct BoardView: View {
                 HStack(spacing: 0) {
                     ForEach(0..<b.w, id: \.self) { x in
                         let c = Cell(y: y, x: x)
-                        TileView(session: session, cell: c, size: tile, nudge: nudge)
+                        let k = b[c].kind
+                        TileView(session: session, cell: c, size: tile,
+                                 nudge: k == .spring || k.isTarget ? nudge : 0)
                     }
                 }
             }
@@ -106,14 +113,10 @@ struct TileView: View {
     var nudge = 0
     @State private var bump = false
     @State private var shake = false
-    @State private var burst: CGFloat = 1
-    @State private var bursting = false
-    /// goal pops when it fills; spring/goal breathe when the player is idle
+    /// goal art pops when it fills; spring glows / goal art breathes when the player is idle.
+    /// Only the goal's own picture scales: its inlets stay put, so no joint ever opens.
     @State private var pop = false
     @State private var breathe = false
-    /// one sparkle when the water first runs into this channel
-    @State private var spark: CGFloat = 0
-    @State private var sparking = false
 
     var body: some View {
         let t = session.board[cell]
@@ -132,18 +135,25 @@ struct TileView: View {
                 // round spring seen from above (art outlet points right): any turn looks right
                 SourceSprite(gold: golden)
                     .rotationEffect(.degrees(Double(t.rotation + 2) * 90))
+                    .brightness(breathe ? 0.12 : 0)
             case .pond:
                 GoalInlets(session: session, cell: cell)
-                Sprite("ov_pond_dry").opacity(golden && filled ? 0 : 1)
-                Sprite(golden ? "ov_pond_gold" : "ov_pond_wet").opacity(filled ? 1 : 0)
-                    .scaleEffect(filled ? 1 : 0.6)
-                    .animation(.easeOut(duration: 0.5).delay(delay), value: filled)
+                ZStack {
+                    Sprite("ov_pond_dry").opacity(golden && filled ? 0 : 1)
+                    Sprite(golden ? "ov_pond_gold" : "ov_pond_wet").opacity(filled ? 1 : 0)
+                        .scaleEffect(filled ? 1 : 0.6)
+                        .animation(.easeOut(duration: 0.5).delay(delay), value: filled)
+                }
+                .scaleEffect(goalScale)
             case .garden:
                 GoalInlets(session: session, cell: cell)
-                Sprite("ov_garden")
-                Sprite("ov_flowers").opacity(filled ? 1 : 0)
-                    .scaleEffect(filled ? 1 : 0.5)
-                    .animation(.easeOut(duration: 0.55).delay(delay), value: filled)
+                ZStack {
+                    Sprite("ov_garden")
+                    Sprite("ov_flowers").opacity(filled ? 1 : 0)
+                        .scaleEffect(filled ? 1 : 0.5)
+                        .animation(.easeOut(duration: 0.55).delay(delay), value: filled)
+                }
+                .scaleEffect(goalScale)
             case .rock:
                 // a boulder on the bare plaza: nothing flows through it
                 Sprite("goal_rock").padding(6)
@@ -154,10 +164,13 @@ struct TileView: View {
             case .honeyPot:
                 // own honey-pot art: empty honeycomb bowl, then the same bowl full of honey (cross-fade)
                 GoalInlets(session: session, cell: cell)
-                Sprite("ov_honeypot_dry")
-                Sprite("ov_honeypot_full").opacity(filled ? 1 : 0)
-                    .scaleEffect(filled ? 1 : 0.92)
-                    .animation(.easeOut(duration: 0.5).delay(delay), value: filled)
+                ZStack {
+                    Sprite("ov_honeypot_dry")
+                    Sprite("ov_honeypot_full").opacity(filled ? 1 : 0)
+                        .scaleEffect(filled ? 1 : 0.92)
+                        .animation(.easeOut(duration: 0.5).delay(delay), value: filled)
+                }
+                .scaleEffect(goalScale)
             default:
                 ZStack {
                     ZStack {
@@ -189,8 +202,9 @@ struct TileView: View {
                 // 1.5 % larger: neighbouring channels overlap by a hair, no light seam across the water
                 .scaleEffect(1.015)
                 .rotationEffect(.degrees(Double(spin) * 90))
-                // a springy quarter turn: it overshoots a hair and settles (a snappy "click" feel)
-                .animation(.spring(response: 0.28, dampingFraction: 0.62), value: spin)
+                // a springy quarter turn: it overshoots a hair and settles (a snappy "click" feel);
+                // with Reduce Motion a plain turn
+                .animation(Motion.still ? .easeInOut(duration: 0.22) : .spring(response: 0.28, dampingFraction: 0.62), value: spin)
             }
             if t.ice > 0 {
                 // ice sits on top and does not turn; every tap breaks a layer
@@ -218,37 +232,8 @@ struct TileView: View {
             if session.hint == cell {
                 HintMark(size: size)
             }
-            if sparking {
-                // the water has just reached this channel: one sparkle pops and fades
-                Sprite("fx_sparkle_b")
-                    .frame(width: size * 0.42, height: size * 0.5)
-                    .scaleEffect(0.3 + spark * 0.8)
-                    .rotationEffect(.degrees(Double(spark) * 70))
-                    .opacity(Double(1 - spark))
-                    .allowsHitTesting(false)
-            }
-            if t.kind.isTarget && bursting {
-                // goal filled: a ring and sparkles burst out of it, drops splash up and fall back
-                ZStack {
-                    Sprite("fx_ring").scaleEffect(0.5 + burst * 1.6)
-                    ForEach(0..<6, id: \.self) { i in
-                        let a = Double(i) / 6 * 2 * .pi
-                        Sprite("fx_sparkle_a").frame(width: size * 0.25, height: size * 0.32)
-                            .offset(x: CGFloat(cos(a)) * size * burst, y: CGFloat(sin(a)) * size * burst)
-                    }
-                    ForEach(0..<5, id: \.self) { i in
-                        let dx = CGFloat(i - 2) * 0.32
-                        Sprite(golden ? "cf_spark" : "cf_drop").frame(width: size * 0.16, height: size * 0.2)
-                            .modifier(SplashArc(t: burst, dx: dx * size, up: (1.0 - CGFloat(abs(i - 2)) * 0.18) * size,
-                                                fall: size * 0.25))
-                    }
-                }
-                .opacity(Double(1 - burst))
-                .allowsHitTesting(false)
-            }
         }
         .frame(width: size, height: size)
-        .scaleEffect(pop ? 1.14 : breathe ? 1.07 : 1)
         .animation(.easeOut(duration: 0.35), value: t.ice)
         .animation(.easeOut(duration: 0.6), value: t.fog)
         .offset(x: shake ? 3 : 0)
@@ -266,39 +251,34 @@ struct TileView: View {
                 return
             }
             Haptic.tap()
-            Sound.shared.play(.turn, volume: 0.6, rate: TapCombo.next())
-            withAnimation(.easeOut(duration: 0.07)) { bump = true }
-            DispatchQueue.main.asyncAfter(deadline: .now() + 0.07) {
-                withAnimation(.spring(response: 0.24, dampingFraction: 0.45)) { bump = false }
+            TapCombo.touch()
+            if !Motion.still {
+                withAnimation(.easeOut(duration: 0.07)) { bump = true }
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.07) {
+                    withAnimation(.spring(response: 0.24, dampingFraction: 0.45)) { bump = false }
+                }
             }
+            let before = session.flow.wet.count
             session.tap(cell)
+            // the click climbs a note only when this turn sent the water further
+            Sound.shared.play(.turn, volume: 0.6, step: TapCombo.next(gained: session.flow.wet.count > before))
         }
         .onChange(of: filled) { f in
             guard f else { return }
             DispatchQueue.main.asyncAfter(deadline: .now() + delay) {
+                // the water may have been turned away again in the meantime: celebrate only a goal still full
+                guard session.flow.filled.contains(cell) else { return }
                 Sound.shared.play(.fill)
                 Haptic.thud()
-                burst = 0; bursting = true
-                withAnimation(.easeOut(duration: 0.8)) { burst = 1 }
+                guard !Motion.still else { return }
                 withAnimation(.spring(response: 0.18, dampingFraction: 0.5)) { pop = true }
                 DispatchQueue.main.asyncAfter(deadline: .now() + 0.16) {
                     withAnimation(.spring(response: 0.35, dampingFraction: 0.45)) { pop = false }
                 }
-                DispatchQueue.main.asyncAfter(deadline: .now() + 0.85) { bursting = false }
-            }
-        }
-        .onChange(of: wet) { w in
-            // the water runs into this channel during play: one sparkle, in flow order
-            guard w, session.state == .playing || session.state == .won, !t.kind.isTarget, t.kind != .spring,
-                  !Motion.calm else { return }
-            DispatchQueue.main.asyncAfter(deadline: .now() + delay) {
-                spark = 0; sparking = true
-                withAnimation(.easeOut(duration: 0.45)) { spark = 1 }
-                DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { sparking = false }
             }
         }
         .onChange(of: nudge) { _ in
-            // idle reminder: the spring and the goals still waiting for water breathe twice
+            // idle reminder: the spring glows and the goals still waiting for water breathe
             guard t.kind == .spring || (t.kind.isTarget && !filled) else { return }
             // odd count: the loop ends where the value is, then eases back (no snap)
             withAnimation(.easeInOut(duration: 0.35).repeatCount(3, autoreverses: true)) { breathe = true }
@@ -308,6 +288,9 @@ struct TileView: View {
         }
         .accessibilityLabel(Text("\(t.kind)"))
     }
+
+    /// only the goal's own picture pops / breathes (its inlets stay joined to the channels)
+    private var goalScale: CGFloat { pop ? 1.14 : breathe ? 1.07 : 1 }
 
     private func art(_ k: TileKind) -> String {
         switch k {
@@ -332,6 +315,101 @@ struct TileView: View {
             let n = Cell(y: c.y + d.dy, x: c.x + d.dx)
             guard b.inside(n) else { return true }
             return !b[n].fog && !b[n].openings().contains(d.opposite)
+        }
+    }
+}
+
+/// One layer above the whole grid for the short celebrations: a sparkle the FIRST time water
+/// reaches a channel this level (never on a leak), and the ring / sparkles / drops of a goal
+/// that fills. Each effect re-checks at its start that the water is still there.
+struct BoardFX: View {
+    @ObservedObject var session: GameSession
+    let tile: CGFloat
+    struct Item: Identifiable { let id = UUID(); let cell: Cell; let delay: Double; let goal: Bool }
+    @State private var items: [Item] = []
+    @State private var lastWet: Set<Cell> = []
+    @State private var lastFilled: Set<Cell> = []
+    @State private var seen: Set<Cell> = []
+
+    var body: some View {
+        let golden = LevelKind.of(session.def.id) == .golden
+        ZStack {
+            ForEach(items) { it in
+                FXBurst(goal: it.goal,
+                        drop: golden || session.board[it.cell].kind == .honeyPot ? "cf_spark" : "cf_drop",
+                        size: tile, delay: it.delay,
+                        valid: { it.goal ? session.flow.filled.contains(it.cell) : session.flow.wet.contains(it.cell) },
+                        done: { items.removeAll { $0.id == it.id } })
+                    .position(x: (CGFloat(it.cell.x) + 0.5) * tile, y: (CGFloat(it.cell.y) + 0.5) * tile)
+            }
+        }
+        .onAppear { lastWet = session.flow.wet; lastFilled = session.flow.filled; seen = session.flow.wet }
+        .onChange(of: session.flow.wet) { w in
+            defer { lastWet = w }
+            guard session.state == .playing || session.state == .won, !Motion.still else { return }
+            let b = session.board
+            let fresh = w.subtracting(lastWet).subtracting(seen).filter {
+                !b[$0].kind.isTarget && b[$0].kind != .spring && !session.flow.leaking.contains($0)
+            }
+            seen.formUnion(fresh)
+            for c in fresh { items.append(Item(cell: c, delay: Double(session.flow.order[c] ?? 0) * 0.05, goal: false)) }
+        }
+        .onChange(of: session.flow.filled) { f in
+            defer { lastFilled = f }
+            guard session.state == .playing || session.state == .won else { return }
+            for c in f.subtracting(lastFilled) {
+                items.append(Item(cell: c, delay: Double(session.flow.order[c] ?? 0) * 0.05, goal: true))
+            }
+        }
+    }
+}
+
+/// One celebration: a sparkle (channel) or ring + sparkles + drops (goal). Waits its turn in the
+/// flow order, skips itself if the water is gone by then, removes itself when finished.
+struct FXBurst: View {
+    let goal: Bool
+    let drop: String
+    let size: CGFloat
+    let delay: Double
+    let valid: () -> Bool
+    let done: () -> Void
+    @State private var t: CGFloat = 0
+    @State private var on = false
+
+    var body: some View {
+        ZStack {
+            if goal {
+                Sprite("fx_ring").frame(width: size, height: size).scaleEffect(0.5 + t * 1.6)
+                if !Motion.still {
+                    ForEach(0..<6, id: \.self) { i in
+                        let a = Double(i) / 6 * 2 * .pi
+                        Sprite("fx_sparkle_a").frame(width: size * 0.25, height: size * 0.32)
+                            .offset(x: CGFloat(cos(a)) * size * t, y: CGFloat(sin(a)) * size * t)
+                    }
+                    ForEach(0..<5, id: \.self) { i in
+                        let dx = CGFloat(i - 2) * 0.32
+                        Sprite(drop).frame(width: size * 0.16, height: size * 0.2)
+                            .modifier(SplashArc(t: t, dx: dx * size, up: (1.0 - CGFloat(abs(i - 2)) * 0.18) * size,
+                                                fall: size * 0.25))
+                    }
+                }
+            } else {
+                Sprite("fx_sparkle_b")
+                    .frame(width: size * 0.42, height: size * 0.5)
+                    .scaleEffect(0.3 + t * 0.8)
+                    .rotationEffect(.degrees(Double(t) * 70))
+            }
+        }
+        .opacity(Double(1 - t))
+        .opacity(on ? 1 : 0)
+        .onAppear {
+            let length = goal ? 0.8 : 0.45
+            DispatchQueue.main.asyncAfter(deadline: .now() + delay) {
+                guard valid() else { done(); return }
+                on = true
+                withAnimation(.easeOut(duration: length)) { t = 1 }
+                DispatchQueue.main.asyncAfter(deadline: .now() + length + 0.05) { done() }
+            }
         }
     }
 }

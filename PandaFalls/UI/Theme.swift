@@ -75,6 +75,8 @@ struct PressStyle: ButtonStyle {
 /// `.loops(false)` (the board under a win/lose popup), so a still screen costs no CPU or GPU.
 enum Motion {
     static var calm: Bool { UIAccessibility.isReduceMotionEnabled || ProcessInfo.processInfo.isLowPowerModeEnabled }
+    /// Reduce Motion only: one-shot effects become plain fades (no springs, bounces, flights, spins)
+    static var still: Bool { UIAccessibility.isReduceMotionEnabled }
 
     /// Starts `set(true)` on a repeating animation, or puts the value back at rest without animation.
     static func drive(_ run: Bool, _ animation: Animation, _ set: @escaping (Bool) -> Void) {
@@ -87,16 +89,17 @@ enum Motion {
     }
 }
 
-/// A run of quick turns: each turn within 1.2 s of the last plays its click a little higher
-/// (up to +30 %), the way a combo climbs. `last` also tells the board how long the player has been idle.
+/// A run of GOOD turns: every turn that sends the water further climbs one note higher; a turn
+/// that gains nothing drops back to the first note (fast tapping alone is never rewarded,
+/// every tap costs a move). `last` also tells the board how long the player has been idle.
 enum TapCombo {
     static private(set) var last = Date()
     static private(set) var run = 0
-    static func next() -> Float {
-        let now = Date()
-        run = now.timeIntervalSince(last) < 1.2 ? min(run + 1, 6) : 0
-        last = now
-        return 1 + Float(run) * 0.05
+    static func touch() { last = Date() }
+    /// after the move: did the water reach more cells? returns the note step for the click
+    static func next(gained: Bool) -> Int {
+        run = gained ? min(run + 1, 5) : 0
+        return run
     }
     static func reset() { last = Date(); run = 0 }
     static var idle: TimeInterval { Date().timeIntervalSince(last) }
@@ -111,7 +114,7 @@ extension EnvironmentValues {
 }
 
 /// Idle life in short bursts: a few beats, then a rest. An endless SwiftUI loop is computed in the
-/// app every frame (CPU, heat); a burst costs the same look for about a third of the time.
+/// app every frame (CPU, heat); a burst of ~1.5 s then 5 s of rest costs about a quarter.
 /// Stops in Low Power / Reduce Motion and under `.loops(false)`.
 enum IdleBurst {
     /// runs `beats` half-cycles (odd: ends away from rest), eases back, rests `rest` s, repeats
@@ -142,7 +145,7 @@ struct Pulse: ViewModifier {
             .scaleEffect(on ? 1 + amount : 1)
             .task(id: active && loopsOn) {
                 guard active else { on = false; return }
-                await IdleBurst.run(loopsOn: loopsOn, half: 0.45, beats: 3, rest: 2.6) { on = $0 }
+                await IdleBurst.run(loopsOn: loopsOn, half: 0.45, beats: 3, rest: 5) { on = $0 }
             }
     }
 }
@@ -158,7 +161,7 @@ struct Bob: ViewModifier {
         content
             .offset(y: up ? -height : 0)
             .task(id: loopsOn) {
-                await IdleBurst.run(loopsOn: loopsOn, half: period / 2, beats: 3, rest: period * 1.6) { up = $0 }
+                await IdleBurst.run(loopsOn: loopsOn, half: period / 2, beats: 3, rest: max(5, period * 3)) { up = $0 }
             }
     }
 }

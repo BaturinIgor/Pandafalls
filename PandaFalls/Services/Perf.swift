@@ -14,6 +14,14 @@ final class Perf: NSObject, MXMetricManagerSubscriber {
     func start() {
         guard !Services.isTesting else { return }
         MXMetricManager.shared.add(self)
+        // a hot phone shows up as soon as it happens, not only in the next daily payload
+        NotificationCenter.default.addObserver(forName: ProcessInfo.thermalStateDidChangeNotification,
+                                               object: nil, queue: .main) { _ in
+            let st = ProcessInfo.processInfo.thermalState
+            if st == .serious || st == .critical {
+                Track.log("perf_thermal", ["state": st == .critical ? "critical" : "serious"])
+            }
+        }
     }
 
     func didReceive(_ payloads: [MXMetricPayload]) {
@@ -37,6 +45,7 @@ final class Perf: NSObject, MXMetricManagerSubscriber {
             }
             if let g = p.gpuMetrics { e["gpu_s"] = Int(g.cumulativeGPUTime.converted(to: .seconds).value) }
             if let fg = p.applicationTimeMetrics { e["fg_min"] = Int(fg.cumulativeForegroundTime.converted(to: .minutes).value) }
+            e["thermal"] = ProcessInfo.processInfo.thermalState.rawValue
             Track.log("perf_daily", e)
         }
     }

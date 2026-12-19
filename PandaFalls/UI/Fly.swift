@@ -63,9 +63,9 @@ final class Fly: ObservableObject {
                     if self.pending[icon] == 0 { self.pending[icon] = nil }
                     self.bits.removeAll { $0.id == b.id }
                     self.landed[icon, default: 0] += 1
-                    // each coin chimes a little higher than the one before
-                    Sound.shared.play(.coin, volume: 0.35, rate: 1 + Float(i) * 0.035)
-                    Haptic.tap()
+                    // each coin chimes a note higher than the one before (pentatonic, then stays on top)
+                    Sound.shared.play(.coin, volume: 0.35, step: i)
+                    if i % 3 == 0 || i == n - 1 { Haptic.tap() }   // a few taps, not one per coin
                 }
             }
         }
@@ -102,7 +102,7 @@ private struct FlyBitView: View {
         Sprite(bit.icon)
             .frame(width: 34, height: 34)
             .scaleEffect(gone ? 0.7 : 1.15)
-            .rotationEffect(.degrees(gone ? Double(bit.swing) * 2 : 0))
+            .rotationEffect(.degrees(gone && !Motion.still ? Double(bit.swing) * 2 : 0))
             .modifier(FlyArc(t: gone ? 1 : 0, from: CGPoint(x: bit.from.x - origin.x, y: bit.from.y - origin.y),
                              to: CGPoint(x: bit.to.x - origin.x, y: bit.to.y - origin.y), swing: bit.swing))
             .onAppear {

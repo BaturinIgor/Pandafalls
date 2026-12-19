@@ -40,3 +40,5 @@ FONTS
 Nunito-Black.ttf        Nunito by The Nunito Project Authors
                         Copyright 2014 The Nunito Project Authors (https://github.com/googlefonts/nunito)
                         SIL Open Font License, Version 1.1 (full text below)
+
+sfx_click_p*, sfx_coin_p*, sfx_tick_p*: the same sounds pitched up 2/4/7/9/12 semitones (ffmpeg asetrate), same licences.

@@ -230,9 +230,11 @@ struct StarterOffer: View {
 struct RewardPopup: View {
     let item: ShopItem
     let close: () -> Void
-    @State private var pop = false
-    @State private var shown = 0
+    // CI screenshots show the finished popup (its animation never runs there)
+    @State private var pop = Services.isTesting
+    @State private var shown = Services.isTesting ? 99 : 0
     @State private var burst: CGFloat = 0
+    @State private var ringGone = false
 
     private var rows: [[(String, String)]] {
         var out: [[(String, String)]] = []
@@ -254,7 +256,7 @@ struct RewardPopup: View {
             VStack(spacing: 12) {
                 GameText(L("thanks"), size: 26, title: true)
                 ZStack {
-                    Sprite("fx_ring").opacity(pop ? 0.85 : 0).scaleEffect(pop ? 1.25 : 0.4)
+                    Sprite("fx_ring").opacity(pop && !ringGone ? 0.85 : 0).scaleEffect(pop ? (ringGone ? 1.55 : 1.25) : 0.4)
                     ForEach(0..<8, id: \.self) { i in
                         let a = Double(i) / 8 * 2 * .pi
                         Sprite(i % 2 == 0 ? "fx_sparkle_a" : "fx_sparkle_b").frame(width: 28, height: 34)
@@ -281,7 +283,14 @@ struct RewardPopup: View {
                         GameText(L("unlimited_1h"), size: 15, color: Theme.ink, outline: Theme.cream)
                     }
                 }
-                ArtButton(art: "btn_green", title: L("great"), width: 200, height: 60, action: close)
+                ArtButton(art: "btn_green", title: L("great"), width: 200, height: 60) {
+                    // still revealing: show everything now, close on the next tap
+                    if shown < all.reduce(0, { $0 + $1.count }) {
+                        withAnimation(.easeOut(duration: 0.2)) { pop = true; shown = 99 }
+                        return
+                    }
+                    close()
+                }
             }
             .padding(.vertical, 22)
             BuildBurst(trigger: pop ? 1 : 0).allowsHitTesting(false)
@@ -293,14 +302,15 @@ struct RewardPopup: View {
         .onDisappear { Fly.shared.launch(["cur_gem", "cur_coin"], from: Fly.screenCentre) }
         .task {
             let n = all.reduce(0) { $0 + $1.count }
-            if Services.isTesting { pop = true; shown = n; return }
+            if Services.isTesting { return }
             Haptic.win(); Sound.shared.play(.win)
             withAnimation(.spring(response: 0.45, dampingFraction: 0.55)) { pop = true }
             withAnimation(.easeOut(duration: 0.7)) { burst = 1 }
+            withAnimation(.easeOut(duration: 0.8).delay(0.5)) { ringGone = true }
             try? await Task.sleep(nanoseconds: 380_000_000)
-            for i in 0..<n where !Task.isCancelled {
+            for i in 0..<n where !Task.isCancelled && shown < n {
                 withAnimation(.spring(response: 0.35, dampingFraction: 0.5)) { shown = i + 1 }
-                Sound.shared.play(.coin, volume: 0.6, rate: 1 + Float(i) * 0.07); Haptic.tap()
+                Sound.shared.play(.coin, volume: 0.6, step: i); Haptic.tap()
                 try? await Task.sleep(nanoseconds: 200_000_000)
             }
         }

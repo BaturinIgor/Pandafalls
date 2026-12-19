@@ -15,7 +15,10 @@ enum Sfx: String {
 
 final class Sound {
     static let shared = Sound()
-    private var pools: [Sfx: [AVAudioPlayer]] = [:]
+    private var pools: [String: [AVAudioPlayer]] = [:]
+    /// pentatonic steps (semitones) of the pitched copies sfx_<name>_p<n>.caf
+    static let steps = [0, 2, 4, 7, 9, 12]
+    private static let pitched: Set<Sfx> = [.turn, .coin, .tick]
     private var music: AVAudioPlayer?
     private var musicName: String?
     private var ambience: AVAudioPlayer?
@@ -30,18 +33,21 @@ final class Sound {
             ?? Bundle.main.url(forResource: name, withExtension: ext)
     }
 
-    /// `rate` above 1 plays the sound a little higher (a run of quick moves climbs in pitch).
-    func play(_ s: Sfx, volume: Float = 1, rate: Float = 1) {
+    /// `step` 0…5 plays a copy pitched up the pentatonic scale (0, 2, 4, 7, 9, 12 semitones):
+    /// a run of good moves or a stream of coins really climbs in pitch (AVAudioPlayer.rate would
+    /// only change the speed). Only click, coin and tick have pitched copies.
+    func play(_ s: Sfx, volume: Float = 1, step: Int = 0) {
         guard Player.shared.save.sound, !Services.isTesting else { return }
-        var pool = pools[s] ?? []
+        let st = Self.pitched.contains(s) ? Self.steps[max(0, min(step, Self.steps.count - 1))] : 0
+        let name = st == 0 ? s.rawValue : "\(s.rawValue)_p\(st)"
+        var pool = pools[name] ?? []
         if let free = pool.first(where: { !$0.isPlaying }) {
-            free.volume = volume; free.rate = rate; free.currentTime = 0; free.play(); return
+            free.volume = volume; free.currentTime = 0; free.play(); return
         }
-        guard pool.count < 4, let u = url(s.rawValue, "caf"), let p = try? AVAudioPlayer(contentsOf: u) else { return }
+        guard pool.count < 6, let u = url(name, "caf"), let p = try? AVAudioPlayer(contentsOf: u) else { return }
         p.volume = volume
-        p.enableRate = true; p.rate = rate
         p.prepareToPlay(); p.play()
-        pool.append(p); pools[s] = pool
+        pool.append(p); pools[name] = pool
     }
 
     /// "home" or "level". Crossfades when the track changes.

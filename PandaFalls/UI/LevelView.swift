@@ -811,7 +811,7 @@ struct WinPopup: View {
                     }
                     if movesLeft > 0 {
                         HStack(spacing: 6) {
-                            CascadeSprite().frame(width: 34, height: 44)
+                            Sprite("cur_coin").frame(width: 34, height: 34)
                             GameText(L("moves_to_coins", movesWord(movesLeft), movesLeft * 2 / (replay ? 3 : 1))
                                      + (LevelKind.of(level).coinFactor > 1 ? "  ×\(LevelKind.of(level).coinFactor)" : ""), size: 15)
                         }
@@ -1130,20 +1130,6 @@ struct BoosterShopPopup: View {
 
     private var art: String {
         ["compass": "bst_compass", "turn": "bst_free_turn", "hammer": "bst_hammer"][booster] ?? "bst_compass"
-    }
-}
-
-/// Leftover moves turning into coins: the 4 Gemini frames played in a loop.
-struct CascadeSprite: View {
-    @State private var f = 0
-    var body: some View {
-        Sprite("cascade_\(f)")
-            .task {
-                while !Task.isCancelled {
-                    try? await Task.sleep(nanoseconds: 160_000_000)
-                    f = (f + 1) % 4
-                }
-            }
     }
 }
 

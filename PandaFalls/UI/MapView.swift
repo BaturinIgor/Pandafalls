@@ -116,7 +116,7 @@ struct MapView: View {
             }
             .overlay(alignment: .top) {
                 if n == cur {
-                    Sprite("panda_master").frame(width: 58, height: 58).bob(4, period: 1.3).offset(y: -48)
+                    Sprite("panda_master").frame(width: 58, height: 58).offset(y: -48)
                 }
             }
         }
