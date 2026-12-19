@@ -32,6 +32,7 @@ enum Services {
            let opts = FirebaseOptions(contentsOfFile: p) {
             FirebaseApp.configure(options: opts)
             firebaseOn = true
+            BuildTypeLabel.apply()
         }
         #endif
     }
