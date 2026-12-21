@@ -288,6 +288,9 @@ enum Loc {
         "ax_turns": ("осталось поворотов: %d", "turns left: %d"),
         "ax_back": ("Назад", "Back"),
         "ax_lives": ("Жизни", "Lives"),
+        "soon_title": ("Все уровни пройдены!", "All levels done!"),
+        "soon_text": ("Панда уже строит мост к новым островам. Новые уровни скоро, а пока поиграй ещё на лучших.", "The panda is building a bridge to new islands. New levels are coming soon; meanwhile, play the best ones again."),
+        "soon_play": ("Играть дальше", "Keep playing"),
     ]
 }
 

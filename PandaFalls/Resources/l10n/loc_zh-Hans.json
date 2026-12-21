@@ -242,5 +242,8 @@
 "ax_locked": "不能转动",
 "ax_turns": "剩余转动：%d",
 "ax_back": "返回",
-"ax_lives": "生命"
+"ax_lives": "生命",
+"soon_title": "全部关卡已通过！",
+"soon_text": "熊猫正在搭建通往新岛的桥。新关卡即将到来，先再玩一玩最精彩的关卡吧。",
+"soon_play": "继续玩"
 }

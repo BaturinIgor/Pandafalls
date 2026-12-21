@@ -67,6 +67,9 @@ final class ScreenshotTests: XCTestCase {
         list.append(("level_300", AnyView(LevelView(level: 300, session: session(level: 300, turns: 6)))))
         list.append(("jam", AnyView(ZStack { LevelView(level: 125, session: session(level: 125, turns: 1)); Scrim()
             JamPopup(free: true, turns: 2, restart: {}, turn: {}, stay: {}) })))
+        list.append(("levels_soon", AnyView(ZStack { HomeView(); Scrim(); LevelsSoonPopup(close: {}) })))
+        let leaky = GameSession(def: LevelStore.shared.level(26)!)
+        list.append(("level_leak", AnyView(LevelView(level: 26, session: leaky))))
         let lost2 = GameSession(def: LevelStore.shared.level(9)!)
         let c2 = lost2.board.allCells.first { lost2.board[$0].turnable && !lost2.def.isRight(lost2.board, $0) }
         while lost2.state == .playing, let cell = c2 { lost2.tap(cell) }

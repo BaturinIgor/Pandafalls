@@ -242,5 +242,8 @@
 "ax_locked": "dönmez",
 "ax_turns": "kalan çevirme: %d",
 "ax_back": "Geri",
-"ax_lives": "Canlar"
+"ax_lives": "Canlar",
+"soon_title": "Tüm seviyeler bitti!",
+"soon_text": "Panda yeni adalara köprü kuruyor. Yeni seviyeler yakında; o zamana kadar en iyileri yeniden oyna.",
+"soon_play": "Devam et"
 }

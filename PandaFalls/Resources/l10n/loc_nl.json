@@ -242,5 +242,8 @@
 "ax_locked": "draait niet",
 "ax_turns": "draaien over: %d",
 "ax_back": "Terug",
-"ax_lives": "Levens"
+"ax_lives": "Levens",
+"soon_title": "Alle levels gehaald!",
+"soon_text": "De panda bouwt al een brug naar nieuwe eilanden. Nieuwe levels komen eraan; speel intussen de beste opnieuw.",
+"soon_play": "Verder spelen"
 }

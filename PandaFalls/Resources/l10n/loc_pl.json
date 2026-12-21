@@ -242,5 +242,8 @@
 "ax_locked": "nie obraca się",
 "ax_turns": "pozostałe obroty: %d",
 "ax_back": "Wstecz",
-"ax_lives": "Życia"
+"ax_lives": "Życia",
+"soon_title": "Wszystkie poziomy za tobą!",
+"soon_text": "Panda buduje już most do nowych wysp. Nowe poziomy wkrótce, a na razie zagraj jeszcze raz w najlepsze.",
+"soon_play": "Graj dalej"
 }

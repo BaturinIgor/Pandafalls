@@ -242,5 +242,8 @@
 "ax_locked": "går inte att vrida",
 "ax_turns": "vridningar kvar: %d",
 "ax_back": "Tillbaka",
-"ax_lives": "Liv"
+"ax_lives": "Liv",
+"soon_title": "Alla nivåer klara!",
+"soon_text": "Pandan bygger redan en bro till nya öar. Nya nivåer kommer snart; spela de bästa igen så länge.",
+"soon_play": "Spela vidare"
 }

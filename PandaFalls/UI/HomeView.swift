@@ -17,6 +17,7 @@ struct HomeView: View {
     @State private var showNotify = false
     @State private var showCredits = false
     @State private var showAtt = false
+    @State private var showSoon = false
     @State private var showGallery: Bool
     /// `gallery: true` opens with the island gallery up (screenshot tests see what players see)
     init(gallery: Bool = false) { _showGallery = State(initialValue: gallery) }
@@ -94,6 +95,10 @@ struct HomeView: View {
                     Scrim().transition(.opacity)
                     CreditsPopup(close: { showCredits = false }).transition(.opacity)
                 }
+                if showSoon {
+                    Scrim().transition(.opacity)
+                    LevelsSoonPopup(close: { showSoon = false }).transition(.opacity)
+                }
                 if showAtt {
                     Scrim().transition(.opacity)
                     AttPopup(next: {
@@ -123,6 +128,7 @@ struct HomeView: View {
             .animation(.easeInOut(duration: 0.25), value: showNotify)
             .animation(.easeInOut(duration: 0.25), value: showCredits)
             .animation(.easeInOut(duration: 0.25), value: showAtt)
+            .animation(.easeInOut(duration: 0.25), value: showSoon)
             .animation(.easeInOut(duration: 0.25), value: showGallery)
             .animation(.easeInOut(duration: 0.35), value: cinema)
         }
@@ -152,6 +158,14 @@ struct HomeView: View {
                !Services.isTesting {
                 UserDefaults.standard.set(true, forKey: "starterAuto")
                 DispatchQueue.main.asyncAfter(deadline: .now() + 0.8 + hold) { Router.shared.openOffer() }
+                return
+            }
+            // every level is passed: say once that new ones are being built (the late levels go on meanwhile)
+            let made = LevelStore.shared.levels.count
+            if player.save.level > made, UserDefaults.standard.integer(forKey: "soonShown") < made, !Services.isTesting {
+                UserDefaults.standard.set(made, forKey: "soonShown")
+                Track.log("content_end", ["levels": made])
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.8 + hold) { showSoon = true }
                 return
             }
             // the ad-tracking question: our own popup first, here at home and never over a level;
@@ -637,6 +651,27 @@ struct AttPopup: View {
             .padding(.vertical, 22)
         }
         .frame(width: 310, height: 420)
+    }
+}
+
+/// All levels passed: new ones are on the way, and the game goes on with the late levels meanwhile.
+struct LevelsSoonPopup: View {
+    let close: () -> Void
+    var body: some View {
+        ZStack {
+            Stretch("panel_parchment", cap: 0.3)
+            VStack(spacing: 10) {
+                GameText(L("soon_title"), size: 24, title: true, lines: 2).frame(width: 270)
+                Sprite("levels_soon").frame(width: 152, height: 270)
+                Text(L("soon_text"))
+                    .font(Theme.font(15)).foregroundColor(Theme.ink)
+                    .multilineTextAlignment(.center)
+                    .frame(width: 262).fixedSize(horizontal: false, vertical: true)
+                ArtButton(art: "btn_green", title: L("soon_play"), width: 230, height: 60, action: close)
+            }
+            .padding(.vertical, 20)
+        }
+        .frame(width: 320, height: 520)
     }
 }
 

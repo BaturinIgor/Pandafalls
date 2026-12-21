@@ -242,5 +242,8 @@
 "ax_locked": "tidak bisa diputar",
 "ax_turns": "sisa putaran: %d",
 "ax_back": "Kembali",
-"ax_lives": "Nyawa"
+"ax_lives": "Nyawa",
+"soon_title": "Semua level selesai!",
+"soon_text": "Panda sedang membangun jembatan ke pulau baru. Level baru segera hadir; sementara itu, mainkan lagi yang terbaik.",
+"soon_play": "Lanjut main"
 }

@@ -375,7 +375,9 @@ struct CountMark: View {
         if count <= 0 {
             Sprite("ov_bolted_v2")
         } else if Art.image("ov_count_\(min(3, count))") != nil {
-            Sprite("ov_count_\(min(3, count))")
+            // the brass corner with one gem per turn left; drawn larger from its own corner,
+            // so the gems can be counted on a small tile
+            Sprite("ov_count_\(min(3, count))").scaleEffect(1.35, anchor: .topTrailing)
         } else {
             ZStack { Sprite("count_badge"); GameText("\(count)", size: max(12, size * 0.2)) }
                 .frame(width: size * 0.36, height: size * 0.36)
@@ -565,7 +567,38 @@ struct LeakDrip: View {
     @Environment(\.loopsOn) private var loopsOn
     @ObservedObject private var motion = MotionWatch.shared
     @State private var t = [false, false, false]
+    /// the spray out of the crack (three Gemini moments, cross-faded): 0 none, 1…3
+    @State private var spray = 0
+    private var hasSpray: Bool { Art.image("fx_leak_spray_1") != nil }
     var body: some View {
+        if hasSpray { sprayBody } else { drops }
+    }
+
+    private var sprayBody: some View {
+        ZStack {
+            ForEach(1...3, id: \.self) { n in
+                Sprite("fx_leak_spray_\(n)").opacity(spray == n ? 1 : 0)
+            }
+        }
+        // the crack sits at (0.5, 0.81) of the picture: put it on the middle of the tile
+        .frame(width: size * 0.95, height: size * 0.95)
+        .offset(y: -size * 0.95 * 0.31)
+        .allowsHitTesting(false)
+        // a squirt, a splash, a puddle, then rest; with Reduce Motion / Low Power the puddle just lies there
+        .task(id: loopsOn && !motion.calm) {
+            guard loopsOn, !motion.calm else { spray = 3; return }
+            while !Task.isCancelled {
+                for (n, hold) in [(1, 0.28), (2, 0.36), (3, 0.9)] {
+                    withAnimation(.easeInOut(duration: 0.18)) { spray = n }
+                    try? await Task.sleep(nanoseconds: UInt64(hold * 1_000_000_000))
+                    if Task.isCancelled { return }
+                }
+                try? await Task.sleep(nanoseconds: 1_200_000_000)
+            }
+        }
+    }
+
+    private var drops: some View {
         ZStack {
             ForEach(0..<3, id: \.self) { i in
                 Sprite(["fx_tear_a", "fx_tear_b", "fx_tear_c"][i])
