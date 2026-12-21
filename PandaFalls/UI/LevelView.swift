@@ -309,19 +309,21 @@ struct LevelView: View {
         // boosters given beyond the starting stock (bought or gifted) are usable at once; the lesson still comes
         let locked = level < lessonAt && !player.save.introsSeen.contains("bst_" + id)
             && !player.save.introsSeen.contains("own_" + id)
-        return BoosterButton(art: art, count: player.save.boosters[id] ?? 0,
+        // weekend event "free_compass": the first compass on every level costs nothing (shown as one more)
+        let free = id == "compass" && !freeCompassUsed && Weekend.freeCompass
+        return BoosterButton(art: art, count: (player.save.boosters[id] ?? 0) + (free ? 1 : 0),
                       enabled: session.state == .playing && !closed && !(tutorial && level == 1) && !locked,
                       why: closed ? L("attempt_closed") : (locked || (tutorial && level == 1)
                                                            ? L("booster_opens", max(2, lessonAt)) : nil),
                       size: 66 * min(1, (UIScreen.main.bounds.width - 32 - 28) / 372)) {
-            guard (Player.shared.save.boosters[id] ?? 0) > 0 else {
+            guard free || (Player.shared.save.boosters[id] ?? 0) > 0 else {
                 Sound.shared.play(.tick)
                 shop = id
                 return
             }
             if use() {
                 if teach == id { teach = nil }
-                _ = Player.shared.useBooster(id)
+                if free { freeCompassUsed = true } else { _ = Player.shared.useBooster(id) }
                 boostersUsed += 1
                 Sound.shared.play(id == "hammer" ? .thud : .sparkle)
                 Haptic.thud()
@@ -372,6 +374,8 @@ struct LevelView: View {
     @State private var leakHold = false
     @State private var leakHoldTask: Task<Void, Never>?
     @State private var shellsWon = 0
+    /// the weekend's free compass was used on this level (one per level)
+    @State private var freeCompassUsed = false
     /// gems this win put into the honey jug (shown on the win popup)
     @State private var piggyWon = 0
     /// the attempt is over (life taken) but no lives are left: the board can no longer be continued
@@ -821,10 +825,10 @@ struct WinPopup: View {
                         if shells > 0 {
                             VStack(spacing: 0) {
                                 HStack(spacing: 4) {
-                                    Sprite("shell_s").frame(width: 40, height: 40)
+                                    Sprite(Expedition.theme(Player.shared.save).currencyS).frame(width: 40, height: 40)
                                     GameText("+\(shells)", size: 24)
                                 }
-                                GameText(L("rw_shells"), size: 12)
+                                GameText(L(Expedition.theme(Player.shared.save).currencyKey), size: 12)
                             }
                             .scaleEffect(appear ? 1 : 0.3)
                         }
@@ -832,7 +836,7 @@ struct WinPopup: View {
                     if movesLeft > 0 {
                         HStack(spacing: 6) {
                             Sprite("cur_coin").frame(width: 34, height: 34)
-                            GameText(L("moves_to_coins", movesWord(movesLeft), movesLeft * 2 / (replay ? 3 : 1))
+                            GameText(L("moves_to_coins", movesWord(movesLeft), movesLeft * 2 * Weekend.coinFactor / (replay ? 3 : 1))
                                      + (LevelKind.of(level).coinFactor > 1 ? "  ×\(LevelKind.of(level).coinFactor)" : ""), size: 15)
                         }
                         .opacity(appear ? 1 : 0)

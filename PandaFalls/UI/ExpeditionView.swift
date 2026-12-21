@@ -12,6 +12,10 @@ struct ExpeditionView: View {
     @State private var now = Date()
     @State private var popped = false
     @State private var lastClaim = Date.distantPast
+    @ObservedObject private var router = Router.shared
+    /// the second "remind you?" popup: offered once, when the first claimed chapter's prize popup closes
+    @State private var askPushAfterPrize = false
+    @State private var showPush = false
     private let timer = Timer.publish(every: 30, on: .main, in: .common).autoconnect()
 
     private static let boosterArt = ["compass": "bst_compass", "turn": "bst_free_turn", "hammer": "bst_hammer"]
@@ -24,6 +28,8 @@ struct ExpeditionView: View {
             let shown = sel ?? next
             let reached = s.expShells >= Expedition.goals(s)[shown]
             let small = g.size.height < 700
+            // every chapter claimed and the season still runs: the currency now fills bonus chests
+            let bonus = s.expClaimed >= Expedition.goals(s).count && Expedition.active(s)
             ZStack {
                 Backdrop("bg_menu")
                 VStack(spacing: small ? 8 : 12) {
@@ -33,7 +39,7 @@ struct ExpeditionView: View {
                     medals(width: w, s: s, shown: shown)
                     if true {
                         // outlined like every other game text: readable over the light clouds in every language
-                        GameText(L("exp_how"), size: small ? 12 : 14, lines: 3)
+                        GameText(bonus ? L(theme.bonusKey, Expedition.bonusEvery) : L(theme.howKey), size: small ? 12 : 14, lines: 3)
                             .frame(width: w - 20)
                     }
                     Spacer(minLength: 0)
@@ -43,11 +49,33 @@ struct ExpeditionView: View {
                 .padding(.top, 4)
                 .frame(width: w)
                 .frame(maxWidth: .infinity)
+
+                if showPush {
+                    Scrim().transition(.opacity)
+                    PushAskPopup(answer: { yes in
+                        showPush = false
+                        Player.shared.update { $0.notifyAsked2 = true }
+                        Track.log("push_preprompt", ["yes": yes ? 1 : 0, "ask": 2])
+                        if yes { Notify.request() }
+                    })
+                    .transition(.opacity)
+                }
             }
+            .animation(.easeInOut(duration: 0.25), value: showPush)
         }
         .onReceive(timer) { now = $0; Player.shared.startExpeditionIfNeeded(now: $0) }
-        .onAppear { Track.log("event_open", ["event": "expedition_1", "shells": player.save.expShells]) }
+        .onAppear {
+            Track.log("event_open", ["event": "expedition_\(Expedition.themeNumber(player.save))", "shells": player.save.expShells])
+        }
+        .onChange(of: router.prize) { p in
+            // the chapter's prize popup has closed: the moment to offer reminders once more
+            guard p == nil, askPushAfterPrize else { return }
+            askPushAfterPrize = false
+            Notify.secondAsk { ask in if ask { showPush = true } }
+        }
     }
+
+    private var theme: ExpTheme { Expedition.theme(player.save) }
 
     // MARK: parts
 
@@ -59,7 +87,7 @@ struct ExpeditionView: View {
             .buttonStyle(PressStyle())
             ZStack {
                 Stretch("plaque", cap: 0.3)
-                GameText(L("exp_title"), size: 18)
+                GameText(L(theme.titleKey), size: 18).frame(width: 140)
             }
             .frame(width: 160, height: 50)
             Spacer(minLength: 0)
@@ -82,7 +110,7 @@ struct ExpeditionView: View {
     }
 
     private func title(_ i: Int) -> String {
-        i < 4 ? L("exp_chapter_title", i + 1, L("exp_ch\(i + 1)")) : L("exp_prize")
+        i < 4 ? L("exp_chapter_title", i + 1, L(theme.chapterKeys[i])) : L("exp_prize")
     }
 
     private func card(_ i: Int, width: CGFloat, open: Bool, small: Bool) -> some View {
@@ -92,7 +120,7 @@ struct ExpeditionView: View {
                 Stretch("panel_board", cap: 0.2)
                 Group {
                     if i < 4 {
-                        Backdrop("exp_chapter_\(i + 1)")
+                        Backdrop(theme.chapters[i])
                             .clipShape(RoundedRectangle(cornerRadius: 14))
                     } else {
                         ZStack {
@@ -112,7 +140,7 @@ struct ExpeditionView: View {
             .frame(width: width, height: h)
             .id(i)
             .transition(.opacity)
-            GameText(i < 4 ? title(i) : L(player.save.fountain ? "exp_ch5_again" : "exp_ch5"), size: 16)
+            GameText(i < 4 ? title(i) : L(player.save.ownsPrize(theme) ? "exp_ch5_again" : theme.prizeKey), size: 16)
                 .frame(width: width)
                 .lineLimit(1).minimumScaleFactor(0.8)
         }
@@ -120,23 +148,30 @@ struct ExpeditionView: View {
     }
 
     private func bar(width: CGFloat, s: PlayerSave, next: Int) -> some View {
-        let goal = Expedition.goals(s)[next]
-        let prev = next == 0 ? 0 : Expedition.goals(s)[next - 1]
-        let p = s.expClaimed >= Expedition.goals(s).count ? 1
-            : min(1, max(0, CGFloat(s.expShells - prev) / CGFloat(goal - prev)))
-        let bw = width - 60
+        // all chapters claimed: the bar counts towards the next bonus chest, which stands at its end
+        let all = s.expClaimed >= Expedition.goals(s).count
+        let goal = all ? Expedition.bonusEvery : Expedition.goals(s)[next]
+        let prev = all || next == 0 ? 0 : Expedition.goals(s)[next - 1]
+        let have = all ? min(Expedition.bonusProgress(s), goal) : min(s.expShells, goal)
+        let p = all ? CGFloat(have) / CGFloat(max(1, goal))
+            : min(1, max(0, CGFloat(s.expShells - prev) / CGFloat(max(1, goal - prev))))
+        let bw = width - 60 - (all ? 52 : 0)
         return HStack(spacing: 6) {
-            Sprite("shell_m").frame(width: 52, height: 52)
+            Sprite(theme.currencyM).frame(width: 52, height: 52)
             ZStack(alignment: .leading) {
                 Stretch("bar_track", cap: 0.4)
                 Stretch("bar_yellow", cap: 0.4)
                     .frame(width: max(30, (bw - 8) * p))
                     .padding(.leading, 4)
                     .animation(.easeOut(duration: 0.6), value: p)
-                GameText("\(min(s.expShells, goal)) / \(goal)", size: 16)
+                GameText("\(have) / \(goal)", size: 16)
                     .frame(width: bw)
             }
             .frame(width: bw, height: 36)
+            if all {
+                Sprite("goal_chest").frame(width: 46, height: 46)
+                    .pulse(0.08, active: Expedition.bonusReady(s))
+            }
         }
         .frame(width: width)
     }
@@ -151,7 +186,7 @@ struct ExpeditionView: View {
                         ZStack {
                             Group {
                                 if i < 4 {
-                                    Backdrop("exp_chapter_\(i + 1)")
+                                    Backdrop(theme.chapters[i])
                                 } else {
                                     ZStack { Color(red: 0.98, green: 0.92, blue: 0.78); Sprite(prizeArt).padding(4) }
                                 }
@@ -180,7 +215,7 @@ struct ExpeditionView: View {
     @ViewBuilder
     private func button(width: CGFloat, s: PlayerSave) -> some View {
         if Expedition.claimable(s) {
-            let r = Expedition.rewards[s.expClaimed]
+            let r = Expedition.reward(s.expClaimed, for: s)
             VStack(spacing: 6) {
                 HStack(spacing: 14) {
                     if r.coins > 0 { reward("cur_coins", r.coins) }
@@ -196,6 +231,7 @@ struct ExpeditionView: View {
                     let mainPrize = prizeArt          // read before the claim marks the fountain as owned
                     if let r = player.claimChapter() {
                         sel = max(0, player.save.expClaimed - 1)
+                        if !final { askPushAfterPrize = true }
                         Track.earn("coins", r.coins, from: "expedition"); Track.earn("gems", r.gems, from: "expedition")
                         withAnimation(.easeInOut(duration: 0.25)) {
                             // the last chapter gives the main prize itself, not another chest
@@ -206,7 +242,28 @@ struct ExpeditionView: View {
                 }
                 .pulse(0.05)
             }
-        } else if s.expClaimed >= Expedition.goals(s).count {
+        } else if Expedition.bonusReady(s) {
+            let r = Expedition.bonusReward(s.expBonus)
+            VStack(spacing: 6) {
+                HStack(spacing: 14) {
+                    if r.coins > 0 { reward("cur_coins", r.coins) }
+                    if r.gems > 0 { reward("cur_gems", r.gems) }
+                }
+                ArtButton(art: "btn_gold", title: L("exp_claim"), width: min(260, width), height: 76) {
+                    // one tap = one chest, as with the chapters
+                    guard Date().timeIntervalSince(lastClaim) > 1 else { return }
+                    lastClaim = Date()
+                    if let r = player.claimBonus() {
+                        Track.earn("coins", r.coins, from: "expedition_bonus"); Track.earn("gems", r.gems, from: "expedition_bonus")
+                        withAnimation(.easeInOut(duration: 0.25)) {
+                            Router.shared.prize = Prize(title: L("exp_bonus_title"), chest: "goal_chest",
+                                                        coins: r.coins, gems: r.gems, booster: nil)
+                        }
+                    }
+                }
+                .pulse(0.05)
+            }
+        } else if s.expClaimed >= Expedition.goals(s).count && !Expedition.active(s) {
             GameText(L("exp_done"), size: 22, title: true)
         } else if !Expedition.active(s) {
             // switched off in Remote Config: no fake countdown to a season that will not start
@@ -237,8 +294,8 @@ struct ExpeditionView: View {
         }
     }
 
-    /// the fountain is the grand prize once; later seasons give a chest of gems instead
-    private var prizeArt: String { player.save.fountain ? "goal_chest" : "prize_fountain" }
+    /// a theme's prize is the grand prize once; later seasons of that theme give a chest of gems instead
+    private var prizeArt: String { player.save.ownsPrize(theme) ? "goal_chest" : theme.prize }
 
     private func reward(_ icon: String, _ n: Int) -> some View {
         HStack(spacing: 3) {
@@ -267,12 +324,12 @@ struct ExpeditionCard: View {
                 if open {
                     ZStack {
                         Stretch("label_timer", cap: 0.3)
-                        if Expedition.claimable(s) {
-                            // a chapter waits: say so instead of a bare shell count
+                        if Expedition.waiting(s) {
+                            // a chapter (or a bonus chest) waits: say so instead of a bare shell count
                             GameText(L("exp_claim"), size: 13)
                         } else {
                             HStack(spacing: 2) {
-                                Sprite("shell_s").frame(width: 20, height: 20)
+                                Sprite(Expedition.theme(s).currencyS).frame(width: 20, height: 20)
                                 GameText("\(s.expShells)", size: 13)
                             }
                         }
@@ -280,25 +337,36 @@ struct ExpeditionCard: View {
                     .frame(width: 76, height: 28)
                     .offset(y: 10)
                 }
-                if Expedition.claimable(s) {
+                if Expedition.waiting(s) {
                     Sprite("badge_dot").frame(width: 22, height: 22).offset(x: 30, y: -76)
                 }
             }
             .saturation(open && running ? 1 : 0.25).opacity(open ? 1 : 0.85)
         }
         .buttonStyle(PressStyle())
-        .pulse(0.05, active: Expedition.claimable(s))
+        .pulse(0.05, active: Expedition.waiting(s))
     }
 }
 
-/// The grand prize stands on the home island once it is won.
+/// The grand prizes stand on the home island once they are won: the fountain (theme 1), the festive
+/// tree (theme 2). One alone stands in the fountain's place; both stand side by side there, a little
+/// smaller, the tree in front and to the right (towards the middle, never off the screen's edge).
 struct FountainDecor: View {
     @ObservedObject private var player = Player.shared
     var body: some View {
-        if player.save.fountain {
-            Sprite("prize_fountain")
-                .frame(width: 96, height: 128)
-                .allowsHitTesting(false)
+        let owned = Expedition.themes.filter { player.save.ownsPrize($0) }.map(\.prize)
+        ZStack {
+            if owned.count == 1 {
+                Sprite(owned[0]).frame(width: 96, height: 128)
+            } else if owned.count > 1 {
+                ForEach(Array(owned.prefix(2).enumerated()), id: \.offset) { i, art in
+                    Sprite(art)
+                        .frame(width: 84, height: 112)
+                        .offset(x: i == 0 ? -8 : 62, y: i == 0 ? 0 : 20)
+                }
+            }
         }
+        .frame(width: 96, height: 128)
+        .allowsHitTesting(false)
     }
 }

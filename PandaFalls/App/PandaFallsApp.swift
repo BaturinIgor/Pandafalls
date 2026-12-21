@@ -9,6 +9,7 @@ final class AppDelegate: NSObject, UIApplicationDelegate {
     func application(_ application: UIApplication,
                      didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]? = nil) -> Bool {
         Services.configure()
+        Notify.start()   // before launch ends: a tap on a notification that opened the app arrives right after
         Cloud.shared.pull(); Remote.fetch(); Perf.shared.start()
         return true
     }
@@ -69,6 +70,8 @@ final class Router: ObservableObject {
     @Published var special: ShopItem?
     /// a chest's contents (star chest, expedition chapter)
     @Published var prize: Prize?
+    /// the weekend event's popup (opened from its home card)
+    @Published var weekend: WeekendEvent?
     private var toastTask: Task<Void, Never>?
 
     /// The only way into a level from a menu: no lives -> the lives popup instead.
@@ -136,7 +139,8 @@ final class Router: ObservableObject {
 struct RootView: View {
     @StateObject private var router = Router.shared
     @State private var intro = !Player.shared.save.introSeen
-    private var globalPopup: Bool { router.shop || router.lives || router.offer || router.reward != nil || router.prize != nil || router.special != nil }
+    private var globalPopup: Bool { router.shop || router.lives || router.offer || router.reward != nil || router.prize != nil || router.special != nil
+        || router.weekend != nil }
 
     var body: some View {
         ZStack {
@@ -203,6 +207,11 @@ struct RootView: View {
                         if p.openExpedition { router.go(.expedition) } else if p.homeAfter { router.go(.home) }
                     }
                 })
+                    .transition(.opacity)
+            }
+            if let e = router.weekend {
+                Scrim().transition(.opacity)
+                WeekendPopup(event: e, close: { withAnimation(.easeInOut(duration: 0.25)) { router.weekend = nil } })
                     .transition(.opacity)
             }
             if let t = router.toast {
