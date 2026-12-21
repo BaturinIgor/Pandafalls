@@ -40,8 +40,10 @@ struct HomeView: View {
                 if let shot = cinema {
                     BuildCinema(shot: shot) {
                         withAnimation(.easeInOut(duration: 0.4)) { cinema = nil }
+                        // the interface is back: now the building's gems fly into their counter
+                        DispatchQueue.main.asyncAfter(deadline: .now() + 0.45) { Fly.shared.launch(["cur_gem"], from: Fly.screenCentre) }
                         if !Player.shared.save.notifyAsked {
-                            DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) { showNotify = true }
+                            DispatchQueue.main.asyncAfter(deadline: .now() + 1.9) { showNotify = true }
                         } else {
                             Rating.askAfterBuild()
                         }
@@ -77,7 +79,11 @@ struct HomeView: View {
 
                 if showGift {
                     Scrim().transition(.opacity)
-                    DailyGiftPopup(close: { showGift = false }).transition(.opacity)
+                    DailyGiftPopup(close: {
+                        showGift = false
+                        // what the gift gave flies from the popup into the counters
+                        Fly.shared.launch(["cur_coin", "cur_gem"], from: Fly.screenCentre)
+                    }).transition(.opacity)
                 }
                 if showSettings {
                     Scrim().transition(.opacity)
@@ -123,10 +129,16 @@ struct HomeView: View {
         .onAppear {
             LevelView.streak = 0
             Sound.shared.music("home")
+            // what the levels paid flies from the Play button into the counters; popups wait until it has landed
+            let flying = Fly.shared.waiting(["cur_coin", "cur_star"])
+            let hold = flying ? 1.5 : 0
+            if flying {
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.45) { Fly.shared.launch(["cur_coin", "cur_star"], from: Fly.playButton) }
+            }
             // a new expedition run starts here, with its own popup (and then nothing else pops up this time)
             if !Services.isTesting && (Player.shared.startExpeditionIfNeeded() || Expedition.introPending) {
                 Expedition.introPending = false
-                DispatchQueue.main.asyncAfter(deadline: .now() + 0.8) {
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.8 + hold) {
                     Router.shared.prize = Prize(title: L("exp_new"), chest: "exp_chapter_1", coins: 0, gems: 0, booster: nil,
                                                 openExpedition: true)
                 }
@@ -137,13 +149,13 @@ struct HomeView: View {
             if !player.save.starterBought, player.save.level > 10 || !Player.shared.hasLives, !UserDefaults.standard.bool(forKey: "starterAuto"),
                !Services.isTesting {
                 UserDefaults.standard.set(true, forKey: "starterAuto")
-                DispatchQueue.main.asyncAfter(deadline: .now() + 0.8) { Router.shared.openOffer() }
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.8 + hold) { Router.shared.openOffer() }
                 return
             }
             // the ad-tracking question: our own popup first, here at home and never over a level;
             // the system one opens from its "Continue"
             if Ads.shared.trackingUndecided && player.save.level >= Ads.trackingFromLevel {
-                DispatchQueue.main.asyncAfter(deadline: .now() + 0.8) { showAtt = true }
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.8 + hold) { showAtt = true }
                 return
             }
             // the gift opens by itself once a day, after the first two (tutorial) levels
@@ -152,7 +164,7 @@ struct HomeView: View {
                 && Player.shared.save.giftShown != today
                 && (Player.shared.nextStepCost.map { Player.shared.save.stars < $0 } ?? true) {
                 Player.shared.update { $0.giftShown = today }
-                DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) { showGift = true }
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.6 + hold) { showGift = true }
             }
         }
         .onReceive(Timer.publish(every: 1, on: .main, in: .common).autoconnect()) { d in
@@ -229,7 +241,9 @@ struct HomeView: View {
         let step = player.save.islandStep
         let cost = Player.shared.nextStepCost
         let lastDone = cost == nil && player.save.island >= Island.count
-        let affordable = cost.map { player.save.stars >= $0 } ?? (lastDone ? player.save.stars >= Player.starChestCost : true)
+        // stars a level just paid are still in the air: the ribbon counts them as they land
+        let stars = fly.shown("cur_star", player.save.stars)
+        let affordable = cost.map { stars >= $0 } ?? (lastDone ? stars >= Player.starChestCost : true)
         return Button {
             if cost == nil {
                 if player.save.island < Island.count {
@@ -250,8 +264,13 @@ struct HomeView: View {
                 return
             }
             let before = player.islandImage
+            let gemsBefore = player.save.gems
             if Player.shared.build() {
                 Track.build(island: player.save.island, step: player.save.islandStep, stars: cost ?? 0)
+                // the gems a building pays are shown, not slipped into the counter
+                let gemsWon = player.save.gems - gemsBefore
+                Track.earn("gems", gemsWon, from: player.save.islandStep >= Island.steps ? "island" : "build")
+                Fly.shared.hold("cur_gem", gemsWon)
                 Cloud.shared.push(force: true)
                 let after = player.islandImage
                 if before != after, !Services.isTesting {
@@ -259,6 +278,7 @@ struct HomeView: View {
                     cinema = BuildShot(old: before, new: after, rect: ChangeFinder.rect(before, after))
                 } else {
                     Haptic.win(); Sound.shared.play(.sparkle); sparkle += 1
+                    DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) { Fly.shared.launch(["cur_gem"], from: Fly.screenCentre) }
                     if !Player.shared.save.notifyAsked {
                         DispatchQueue.main.asyncAfter(deadline: .now() + 1.6) { showNotify = true }
                     }
@@ -290,12 +310,12 @@ struct HomeView: View {
                     HStack(spacing: 4) {
                         if let c = cost {
                             Sprite("cur_star").frame(width: 26, height: 26)
-                            GameText(player.save.stars >= c ? L("build") + " \(c)" : "\(player.save.stars)/\(c)", size: 17)
+                            GameText(stars >= c ? L("build") + " \(c)" : "\(stars)/\(c)", size: 17)
                         } else {
                             if lastDone {
                                 Sprite("cur_star").frame(width: 26, height: 26)
-                                GameText(player.save.stars >= Player.starChestCost ? L("open_chest") + " \(Player.starChestCost)"
-                                                                                    : "\(player.save.stars)/\(Player.starChestCost)", size: 17)
+                                GameText(stars >= Player.starChestCost ? L("open_chest") + " \(Player.starChestCost)"
+                                                                       : "\(stars)/\(Player.starChestCost)", size: 17)
                             } else {
                                 GameText(L("next_island"), size: 15)
                             }
@@ -303,8 +323,16 @@ struct HomeView: View {
                     }
                 }
                 .frame(width: 150, height: 44)
+                .modifier(FlyTarget(icon: "cur_star", anchor: 0.5))
             }
             .scaleEffect(buildPop ? 1.15 : 1)
+            // a star lands: the bubble hops, like the pills do
+            .onChange(of: fly.landed["cur_star"] ?? 0) { _ in
+                withAnimation(.spring(response: 0.14, dampingFraction: 0.5)) { buildPop = true }
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.1) {
+                    withAnimation(.spring(response: 0.3, dampingFraction: 0.45)) { buildPop = false }
+                }
+            }
             .saturation(affordable ? 1 : 0.75)
             .id("bubble\(step)\(affordable)")
             .modifier(Pulse(amount: 0.06, active: affordable))
@@ -435,6 +463,7 @@ struct DailyGiftPopup: View {
                         ArtButton(art: "btn_green", title: L("take"), width: 220, height: 64) {
                             if let r = Player.shared.claimGift() {
                                 claimed = r
+                                Fly.shared.hold("cur_coin", r.coins); Fly.shared.hold("cur_gem", r.gems)
                                 Sound.shared.play(.reveal)
                                 Haptic.win()
                                 Track.log("daily_gift", ["day": Player.shared.save.giftStreak])

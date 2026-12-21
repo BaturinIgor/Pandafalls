@@ -101,16 +101,19 @@ final class Router: ObservableObject {
 
     func openShop(_ from: String) {
         Track.log("shop_from", ["from": from])
+        Fly.shared.settle()
         withAnimation(.easeInOut(duration: 0.25)) { offer = false; shop = true }
     }
 
     func openLives(_ from: String) {
         Track.log("lives_popup", ["from": from])
+        Fly.shared.settle()
         withAnimation(.easeInOut(duration: 0.25)) { lives = true }
     }
 
     func openOffer() {
         if Player.shared.save.starterBought { openShop("offer"); return }
+        Fly.shared.settle()
         withAnimation(.easeInOut(duration: 0.25)) { shop = false; offer = true }
     }
 

@@ -398,6 +398,8 @@ struct LevelView: View {
             if level <= 2 { Player.shared.update { $0.tutorialDone = true } }
             Track.earn("coins", coins, from: "level_win")
             Track.earn("stars", stars, from: "level_win")
+            // home shows them flying into the counters (a replay goes back to the map, which has none)
+            if !replay { Fly.shared.hold("cur_coin", coins); Fly.shared.hold("cur_star", stars) }
             Cloud.shared.push()
         }
         track("win")
