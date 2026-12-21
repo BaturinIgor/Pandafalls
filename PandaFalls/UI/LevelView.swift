@@ -28,6 +28,10 @@ struct LevelScreen: View {
 }
 
 struct LevelView: View {
+    /// bosses and golden levels have their own music
+    static func track(_ level: Int) -> String {
+        switch LevelKind.of(level) { case .boss: return "boss"; case .golden: return "golden"; default: return "level" }
+    }
     /// levels won in a row via "Continue" without visiting home (home every 5th at the latest)
     static var streak = 0
     /// expedition chapters claimed when the game last sent the player home for a waiting chapter
@@ -223,7 +227,7 @@ struct LevelView: View {
             if player.save.lossLevel == level && player.save.lossCount == 3 {
                 DispatchQueue.main.asyncAfter(deadline: .now() + 3.2) { Router.shared.say(L("free_compass")) }
             }
-            Sound.shared.music("level")
+            Sound.shared.music(Self.track(level))
             if tutorial { session.tutorialHint() }
             if !instantWin, let m = LevelStore.shared.introMechanic(level), !player.save.introsSeen.contains(m) {
                 intro = m
@@ -237,6 +241,8 @@ struct LevelView: View {
             // level 1 leads every move; level 2 only shows the first tile, then the player leads
             if level == 1 { session.tutorialHint() }
             if m < session.movesGranted { Player.shared.beginAttempt(level) }
+            // the last three moves tick lower and quieter: time to think, not an alarm
+            if (1...3).contains(m), session.state == .playing, level > 2 { Sound.shared.play(.tickLow, volume: 0.5) }
             if intro != nil { intro = nil }
         }
         // early levels: after 7 s without a move the next pipe to turn glows

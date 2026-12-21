@@ -10,7 +10,9 @@ import AVFoundation
 enum Sfx: String {
     case turn = "sfx_click", tick = "sfx_tick", fill = "sfx_water_splash", water = "sfx_water_bubble", win = "sfx_win",
          fanfare = "sfx_fanfare", coin = "sfx_coin", fail = "sfx_fail", sparkle = "sfx_sparkle",
-         thud = "sfx_thud", flip = "sfx_card_flip", reveal = "sfx_dig_reveal"
+         thud = "sfx_thud", flip = "sfx_card_flip", reveal = "sfx_dig_reveal",
+         // 1.1: each mechanic answers in its own voice
+         ice = "sfx_ice", gate = "sfx_gate", poof = "sfx_poof", honey = "sfx_honey", tickLow = "sfx_tick_low"
 }
 
 final class Sound {
@@ -69,10 +71,11 @@ final class Sound {
         pool.append(p); pools[name] = pool
     }
 
-    /// "home" or "level". Crossfades when the track changes.
+    /// "home", "level", "boss", "golden" or "winter". Crossfades when the track changes.
     func music(_ track: String) {
-        let name = track == "home" ? "music_main" : "music_event_merge"
-        waterAmbience(track == "level")
+        let name = ["home": "music_main", "boss": "music_hard", "golden": "music_golden",
+                    "winter": "music_event_winter"][track] ?? "music_event_merge"
+        waterAmbience(["level", "boss", "golden"].contains(track))
         guard Player.shared.save.music, !Services.isTesting else { stopMusic(); return }
         if musicName == name, music?.isPlaying == true { return }
         let old = music

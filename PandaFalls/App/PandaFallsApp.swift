@@ -85,8 +85,11 @@ final class Router: ObservableObject {
         switch s {
         case .home: Track.screen("home"); Sound.shared.music("home")
         case .map: Track.screen("map"); Sound.shared.music("home")
-        case .expedition: Track.screen("expedition"); Sound.shared.music("home")
-        case .level: Track.screen("level"); Sound.shared.music("level")
+        case .expedition:
+            Track.screen("expedition")
+            // the Winter Festival has its own tune
+            Sound.shared.music(Expedition.theme(Player.shared.save).id == "winter" ? "winter" : "home")
+        case .level(let n): Track.screen("level"); Sound.shared.music(LevelView.track(n))
         }
         withAnimation(.easeInOut(duration: 0.3)) { screen = s }
     }

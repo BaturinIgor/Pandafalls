@@ -279,9 +279,25 @@ struct TileView: View {
                 }
             }
             let before = session.flow.wet.count
+            let (fogged, iced, gate) = (t.fog, t.ice > 0, t.kind.isGate)
             session.tap(cell)
-            // the click climbs a note only when this turn sent the water further
-            Sound.shared.play(.turn, volume: 0.6, step: TapCombo.next(gained: session.flow.wet.count > before))
+            // each mechanic answers in its own voice: fog puffs away, ice cracks, a gate knocks
+            if fogged {
+                Sound.shared.play(.poof, volume: 0.7)
+            } else if iced {
+                Sound.shared.play(.ice, volume: 0.55)
+                if !Motion.still {
+                    withAnimation(.easeInOut(duration: 0.04).repeatCount(3, autoreverses: true)) { shake = true }
+                    DispatchQueue.main.asyncAfter(deadline: .now() + 0.12) {
+                        withAnimation(.easeOut(duration: 0.05)) { shake = false }
+                    }
+                }
+            } else if gate {
+                Sound.shared.play(.gate, volume: 0.6)
+            } else {
+                // the click climbs a note only when this turn sent the water further
+                Sound.shared.play(.turn, volume: 0.6, step: TapCombo.next(gained: session.flow.wet.count > before))
+            }
         }
         .onChange(of: filled) { f in
             guard f else { return }
@@ -292,7 +308,7 @@ struct TileView: View {
                 let mine = session.flow.order[cell] ?? 0
                 let k = min(3, session.flow.filled.filter { (session.flow.order[$0] ?? 0) < mine }.count)
                 popBoost = CGFloat(k) * 0.04
-                Sound.shared.play(.fill, step: k)
+                if t.kind == .honeyPot { Sound.shared.play(.honey, volume: 0.8) } else { Sound.shared.play(.fill, step: k) }
                 Haptic.thud()
                 guard !Motion.still else { return }
                 withAnimation(.spring(response: 0.18, dampingFraction: 0.5)) { pop = true }
