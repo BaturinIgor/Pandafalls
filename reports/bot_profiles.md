@@ -124,3 +124,61 @@ A level is a wall for a player when more than 24 hours pass between the first at
 | 241-260 | 1.43 / 0.16 / 0.27 / 0.13 | 1.34 / 0.10 / 0.23 / 0.10 | 1.06 / 0.00 / 0.06 / 0.00 |
 | 261-280 | 1.40 / 0.14 / 0.26 / 0.11 | 1.34 / 0.11 / 0.23 / 0.10 | 1.04 / 0.00 / 0.04 / 0.00 |
 | 281-300 | 1.36 / 0.13 / 0.23 / 0.12 | 1.35 / 0.11 / 0.24 / 0.10 | 1.06 / 0.00 / 0.06 / 0.00 |
+
+## Findings
+
+Hand-written; `bot_journey.py` keeps this section when it rewrites the tables above. A model, not a forecast: nobody quits here, and how people spend is an assumption (the `SPEND` table of the script).
+
+### What the tables say
+
+1. **300 levels last an hour-a-day player 12 days.** Average skill, three sessions of 20 minutes: everything is done on day 12; a strong player on day 8-9. With two sessions of 10 minutes the average player is on level 291 after 30 days, a learning novice on 180.
+2. **Lives only bind for novices.** Average players never run out with 10-minute sessions (0 of 100); with 20-minute sessions 27 of 100 run out at least once (1% of sessions). A free novice with 20-minute sessions loses 44% of the sessions to 0 lives, from day 1, level 12; with 10-minute sessions first on day 3, level 23. Three video lives a day take the problem away almost completely (10 of 100 novices run out once). So refills for gems have one buyer: the novice who plays long and watches no videos.
+3. **Gems are the real shop.** The 100 starting gems are two "+5 moves". An average free player first loses "1-2 tiles from winning" at level 10 (day 1) and first cannot pay at level 30 (day 2, or the evening of day 1 with long sessions). After that the game gives gems for one +5 about every two days against 1-2 pay moments a day. A novice is at 0 gems by level 9, on day 1.
+4. **The video continue (+3 moves) halves the pay moments** (average, 2x10: 2.1 a day without videos, 1.0 with) and cuts the unaffordable ones from 24 to 7 a month.
+5. **Coins have no use for anyone who plays well.** Average free players earn 19 000 in 30 days and spend 4%; video watchers spend 0-1% and hold 22 000-24 000; strong players hold 28 000-41 000 and spend nothing. Only the free novice spends them (38-62%, on boosters).
+6. **Strong players meet no pay moment at all** (0.0-0.1 a day) and never lose a life. Nothing in the game asks them for anything.
+7. **The late game is softer than the middle.** Pay moments per level passed (average, free): 0.18-0.21 on levels 21-120, 0.17 falling to 0.10 on 121-300. Lives lost per level: 0.19-0.30, then 0.20 falling to 0.10. The win rate is the same 70-72%, but on 201-300 more than half of the failed attempts end on a jammed counting tile (18-19 points of the 30), which costs no life and offers nothing to buy, and the budgets were raised to make up for those losses.
+8. **No wall for the free average player**: nobody needed more than a day for any of the 300 levels (the longest wait is 12 hours: a level begun at the end of the evening session). Free novices with short sessions do hit walls: 71 of 100 at least once, first around level 35, most often on 43, 30 and 80.
+9. **More moves do not help a novice.** Level 30 with +2 moves: novice 10% -> 13%, average 66% -> 73%. What helps is the safety net (see the what-ifs).
+10. **Money in 30 days** under these spending rules: small spender $3.40-6.00 (starter pack and one to four $0.99 packs), regular spender of average skill $6.70-7.40, novice regular $21-25, strong $1.99.
+
+### What-if runs (100 players per profile; each line changes one thing)
+
+| what changes | result |
+|---|---|
+| **A jam counts as half a loss when budgets are set** (`JAM_WEIGHT=0.5`): 3 moves fewer on 121-200, 4.5 fewer on 201-300 | average-bot win rate 61-63% instead of 70-72% (67% on 121-140); lives lost per level 0.24-0.28 and pay moments 0.18-0.20 per level, the same as on levels 41-120; attempts per level 1.5 instead of 1.34; free average player on day 30: level 277 instead of 291; +5 bought by the regular spender 33.5 -> 41.6, $6.67 -> $7.92; small spender $3.44 -> $4.09 |
+| **+5 for 900 coins**, the first of an attempt (round 17, A6) | soaks up 85-89% of a free average player's coins, but gives 16-19 free +5 a month, more than a free player buys for gems now (12-17); unaffordable moments of a video watcher 7.4 -> 1.1; small spender $3.44 -> $2.05, regular $6.67 -> $4.00 |
+| +5 for 1500 coins, once a day | 9-12 a month; 61-90% of coins spent; small $2.29, regular $5.04 |
+| +5 for 2500 coins | 5-8 a month; 81-91% of coins spent; small $2.62, regular $5.54 |
+| **A life for 300 coins**, twice a day | no effect (run without the coin +5): average players have lives, the novices who lack lives have no coins (130-150 on day 7; in this model they buy boosters first); the free novice with long sessions loses 28% of all sessions of the month to 0 lives, before and after |
+| **Jug** 10 gems a win up to 500 (now 25 up to 750) | the regular spender needs gem packs again: average $6.67 -> $9.41, novice $25.02 -> $32.60; gems left on day 30: 604 -> 438 |
+| **Safety net grows**: +3 moves at the 2nd loss in a row, +6 at the 3rd, +9 from the 4th (now +3 flat) | free novices with a wall: 71 -> 32 of 100; their level on day 30: 180 -> 189; nothing changes for average players (same pay moments, same money) |
+| A novice who never learns (`LEARN_HALF=0`) | free, 2x10: level 31 / 40 / 59 on day 7 / 14 / 30; with long sessions every session ends at 0 lives; spends 100% of the coins; as a regular spender $45-75 a month |
+
+### Proposals
+
+**Level data, done in this branch**
+
+- Budgets of 121-300 follow the average bot's target with a jam counted as a loss (the brief of round 17). No level of 121-300 is more than 8 points off (400 runs).
+- Level 20: 29 -> 26 moves; level 107: 54 -> 51 moves. Level 50 and the 6x6 boards stay (see the notes in `bot_playtest.md`).
+- Counting tiles never sit where another way through the board would make the engine call a winnable board stuck (9 levels).
+
+**Level data, waiting for a decision**
+
+- `JAM_WEIGHT=0.5` budgets for 121-300 (first row of the what-ifs). It keeps the late game as demanding on lives and wallet as levels 41-120, at the price of a 61-63% win rate for the average bot, which is under the 65-72% the brief names. One command, repeatable (the seeds are fixed): `JAM_WEIGHT=0.5 FROM=121 CALIBRATE=1 CRUNS=1500 python3 tools/bot_playtest.py`, then `python3 tools/check_levels.py`.
+- Level 20 at 25 moves (67.6%) and level 107 at 50 moves (70.2%) would sit on their targets; -3 was what the reviewers asked for.
+
+**Swift / Remote Config, for the main engineer**
+
+1. **Coin price of +5 moves: 2500, not 900** (the A6 sink). At 900 it replaces every second gem purchase of a regular spender (33.5 -> 16.3 a month); at 2500 it still takes 81-91% of the coins and costs the least gem revenue of the three prices tried. Make it a Remote Config key (`price_plus5_coins`, default 2500).
+2. **Drop "a life for 300 coins"**, or do not expect anything from it: nobody who needs a life has the coins.
+3. **Safety net** (`Player.bonusMoves`): +3 at the 2nd loss in a row on a level, +6 at the 3rd, +9 from the 4th. The compass at the 3rd loss stays.
+4. **Jug**: `piggy_per_win` 25 -> 10, `piggy_cap` 750 -> 500, `piggy_open` stays 300. Now a full jug is 750 gems for $1.99 against 550 gems for $4.99 in the shop, and it fills in 30 wins (one to three days); nobody who sees the jug buys a pack. At 500 it is still the best price in the game (2.3x the $4.99 pack) and fills in 50 wins.
+5. **Starter pack at the first unaffordable +5.** The pack opens by itself after level 10, when an average player still holds the 100 starting gems. The first moment they lack gems is level 30. In `LevelView.buyMoves`, when gems are short and the pack is not bought, open the starter offer (`Router.shared.openOffer()`) instead of the shop. For novices the timing is already right (0 gems at level 9, offer at 11).
+6. **Something for coins that good players want.** Levels cannot do it: a strong player never loses. Island decorations or panda outfits for 2 000-5 000 coins would meet the 28 000-41 000 coins they hold on day 30; without it the x3 coins of golden levels and the x2 video are rewards in a currency with no use.
+7. **The "stuck" popup must stay an offer**, never a forced restart: the engine's verdict compares with the stored solution and other solutions exist (about half the levels have a cheaper one). The level data avoids the 9 cases the bots found; it cannot prove there are no others.
+8. **Content pace.** 100 new levels are 3-4 days for an hour-a-day player. If round 18 has to choose, more levels (the generator and the calibration make 100 in minutes) are worth more to that player than any price change above.
+
+### Left out of the model
+
+The expedition backpack ($2.99), coin packs (off in Remote Config), the unlimited-lives hour for gems, replays of old levels, cloud saves, pushes and churn. The expedition's shells and rewards, the jug, the daily gift, islands and star chests, the starter pack and the stuck offer are in. A jam restart does not count as a loss in a row (no safety-net moves from it). The novice's learning speed (halfway to the average bot every 60 levels) is a guess; the last what-if row shows the other extreme.
