@@ -1,0 +1,24 @@
+{
+ "plus5_coins_once": {
+  "ru": "За монеты ходы даются один раз за попытку",
+  "en": "Moves for coins: once per attempt",
+  "de": "Züge für Münzen: einmal pro Versuch",
+  "fr": "Coups contre pièces : une fois par essai",
+  "es": "Movimientos por monedas: una vez por intento",
+  "it": "Mosse con monete: una volta per tentativo",
+  "pt-BR": "Jogadas por moedas: uma vez por tentativa",
+  "nl": "Zetten voor munten: één keer per poging",
+  "sv": "Drag för mynt: en gång per försök",
+  "pl": "Ruchy za monety: raz na próbę",
+  "tr": "Altınla hamle: her denemede bir kez",
+  "uk": "За монети ходи даються раз за спробу",
+  "ar": "حركات مقابل العملات: مرة لكل محاولة",
+  "id": "Langkah dengan koin: sekali tiap percobaan",
+  "th": "ใช้เหรียญแลกตาได้ครั้งเดียวต่อรอบ",
+  "vi": "Đổi xu lấy lượt: một lần mỗi lần chơi",
+  "ja": "コインでの追加は1挑戦に1回",
+  "ko": "코인으로 이동 추가: 도전당 한 번",
+  "zh-Hans": "金币换步数：每次挑战一次",
+  "zh-Hant": "金幣換步數：每次挑戰一次"
+ }
+}

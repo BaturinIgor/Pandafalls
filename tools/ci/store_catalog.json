@@ -169,7 +169,7 @@
      "description": "Открой кувшин и забери накопленные кристаллы"
     }
    },
-   "note": "Shop > Coins tab, 'Honey jug' banner. Every new level win from level 8 puts 25 gems in the jug; it can be bought once it holds 300 gems and gives all gems saved in it."
+   "note": "Shop > Coins tab, 'Honey jug' banner. Every new level win from level 8 puts 10 gems in the jug; it can be bought once it holds 300 gems and gives all gems saved in it."
   },
   {
    "productId": "com.dawnwell.pandafalls.coins_s",

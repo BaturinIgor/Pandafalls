@@ -135,15 +135,18 @@ final class GameSession: ObservableObject {
 
     private(set) var adContinues = 0
     var canContinueForAd: Bool { adContinues < 1 }
+    /// +5 moves for coins: once per attempt, and only as the first bought continue
+    private(set) var coinContinues = 0
+    var canContinueForCoins: Bool { coinContinues < 1 && extraMovesBought == 0 }
     /// Moves left out of the level's own budget (bought and video moves don't earn stars or coins).
     var ownMovesLeft: Int { max(0, movesLeft - (movesGranted - def.moves)) }
 
-    func buyMoves(_ n: Int = 5, paid: Bool = true) {
+    func buyMoves(_ n: Int = 5, paid: Bool = true, coins: Bool = false) {
         guard state == .lost else { return }
-        if !paid { adContinues += 1 }
+        if coins { coinContinues += 1 } else if !paid { adContinues += 1 }
         movesLeft += n
         movesGranted += n
-        if paid { extraMovesBought += 1 }
+        if paid && !coins { extraMovesBought += 1 }
         state = .playing
     }
 }

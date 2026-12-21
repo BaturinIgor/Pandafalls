@@ -169,6 +169,8 @@ enum Prices {
         min(Remote.int("price_plus5_max", 150),
             Remote.ints("price_plus5", [50, 90, 150])[min(bought, 2)] + max(0, bought - 2) * Remote.int("price_plus5_step", 60))
     }
+    /// the same +5 for coins, once an attempt: what an average player saves in about 8 wins
+    static var plus5Coins: Int { Remote.int("price_plus5_coins", 2500) }
     /// Out of lives: all 5 back for gems, or unlimited lives for a while.
     static let refillLives = 60
     /// 12 gems per missing life (60 for all five)
@@ -382,7 +384,8 @@ final class Player: ObservableObject {
             s.stars += gain
             s.best[String(level)] = max(s.best[String(level)] ?? 0, stars)
             s.coins += Self.winCoins(movesLeft: movesLeft, level: level, event: event) / (replay ? 3 : 1)
-            if Piggy.on && level >= Piggy.fromLevel && !replay { s.piggy = min(Piggy.cap, s.piggy + Piggy.perWin) }
+            // a jug already fuller than today's cap (an older build, a changed Remote Config) is never emptied
+            if Piggy.on && level >= Piggy.fromLevel && !replay { s.piggy = max(s.piggy, min(Piggy.cap, s.piggy + Piggy.perWin)) }
         }
     }
 
@@ -409,6 +412,12 @@ final class Player: ObservableObject {
     func buyBooster(_ id: String) -> Bool {
         guard let p = Prices.booster[id], save.coins >= p else { return false }
         update { $0.coins -= p; $0.grantBooster(id) }
+        return true
+    }
+
+    func spendCoins(_ n: Int) -> Bool {
+        guard n > 0, save.coins >= n else { return false }
+        update { $0.coins -= n }
         return true
     }
 
@@ -497,9 +506,10 @@ enum Piggy {
     static var on: Bool { Remote.bool("offer_piggy", true) }
     static let fromLevel = 8
     /// tuned from Remote Config; the full jug is worth about 2.5x the best gem pack per dollar (was 5x at 1500)
-    static var perWin: Int { Remote.int("piggy_per_win", 25) }
+    /// 1.1: 10 a win up to 500 (was 25 up to 750, which made the $1.99 jug worth more than the $4.99 pack)
+    static var perWin: Int { Remote.int("piggy_per_win", 10) }
     static var open: Int { Remote.int("piggy_open", 300) }
-    static var cap: Int { max(open, Remote.int("piggy_cap", 750)) }
+    static var cap: Int { max(open, Remote.int("piggy_cap", 500)) }
     static func art(_ n: Int) -> String { n >= cap ? "jug_full" : (n >= open ? "jug_half" : "jug_empty") }
 }
 
@@ -508,4 +518,6 @@ enum Offers {
     static var stuck: Bool { Remote.bool("offer_stuck", true) }
     static var backpack: Bool { Remote.bool("offer_backpack", true) }
     static var coins: Bool { Remote.bool("offer_coins", true) }
+    /// "+5 moves" for coins on the lose popup (the first continue of an attempt): a use for coins
+    static var plus5Coins: Bool { Remote.bool("offer_plus5_coins", true) }
 }

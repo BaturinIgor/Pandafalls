@@ -227,6 +227,51 @@ final class PlayerTests: XCTestCase {
         XCTAssertEqual(LevelKind.of(28), .golden)
     }
 
+    /// 1.1: the safety net after losses in a row, and what coins can buy.
+    func testSafetyNetGrowsAndStops() {
+        // levels up to 40: from the first loss; later: from the second
+        XCTAssertEqual((0...5).map { Player.safetyMoves(level: 10, losses: $0) }, [0, 3, 6, 9, 9, 9])
+        XCTAssertEqual((0...5).map { Player.safetyMoves(level: 90, losses: $0) }, [0, 0, 3, 6, 9, 9])
+    }
+
+    func testCoinContinueIsOnceAndOnlyFirst() {
+        let def = LevelDef(id: 50, w: 3, h: 1, moves: 1, need: 1, tiles: ["S2 c0 P0"], sol: ["2 0 0"])
+        let a = GameSession(def: def)
+        a.tap(Cell(y: 0, x: 1))
+        XCTAssertEqual(a.state, .lost)
+        XCTAssertTrue(a.canContinueForCoins)
+        a.buyMoves(5, coins: true)
+        XCTAssertEqual(a.state, .playing)
+        XCTAssertEqual(a.movesLeft, 5)
+        XCTAssertFalse(a.canContinueForCoins)
+        XCTAssertEqual(a.extraMovesBought, 0)   // the gem price ladder does not move
+        XCTAssertEqual(a.ownMovesLeft, 0)       // bought moves earn no stars or coins
+        // gems first: the coin way is gone for this attempt
+        let b = GameSession(def: def)
+        b.tap(Cell(y: 0, x: 1))
+        b.buyMoves(5)
+        XCTAssertFalse(b.canContinueForCoins)
+    }
+
+    func testSpendCoinsNeverGoesNegative() {
+        let p = fresh()
+        XCTAssertFalse(p.spendCoins(Prices.plus5Coins))
+        XCTAssertEqual(p.save.coins, 200)
+        p.update { $0.coins = 3000 }
+        XCTAssertTrue(p.spendCoins(Prices.plus5Coins))
+        XCTAssertEqual(p.save.coins, 3000 - 2500)
+    }
+
+    func testJugFillsSlowlyAndNeverShrinks() {
+        let p = fresh()
+        p.update { $0.level = 20 }
+        p.win(level: 20, movesLeft: 3, total: 10)
+        XCTAssertEqual(p.save.piggy, 10)
+        p.update { $0.piggy = 700; $0.level = 21 }   // filled under the older, larger cap
+        p.win(level: 21, movesLeft: 3, total: 10)
+        XCTAssertEqual(p.save.piggy, 700)
+    }
+
     func testPlus5PriceIsCapped() {
         for n in 0..<12 { XCTAssertLessThanOrEqual(Prices.plus5(n), 150) }
         XCTAssertEqual(Prices.plus5(0), 50)

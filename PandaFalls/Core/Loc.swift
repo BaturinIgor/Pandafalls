@@ -272,6 +272,7 @@ enum Loc {
         "praise_1": ("Отлично!", "Great!"),
         "praise_2": ("Супер!", "Super!"),
         "praise_3": ("Великолепно!", "Brilliant!"),
+        "plus5_coins_once": ("За монеты ходы даются один раз за попытку", "Moves for coins: once per attempt"),
     ]
 }
 

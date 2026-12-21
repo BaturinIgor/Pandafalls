@@ -138,7 +138,8 @@ struct LevelView: View {
                 if session.state == .lost && showLose {
                     Scrim().transition(.opacity)
                     LosePopup(session: session, gems: player.save.gems, adReady: ads.rewardedReady && session.canContinueForAd,
-                              closed: closed, jammed: session.jammed != nil, buy: buyMoves, watchAd: movesForAd, retry: retry, giveUp: giveUp)
+                              closed: closed, jammed: session.jammed != nil, coins: player.save.coins,
+                              buy: buyMoves, buyCoins: buyMovesCoins, watchAd: movesForAd, retry: retry, giveUp: giveUp)
                         .transition(.opacity)
                 }
                 // the last life went on "Restart": the board is closed, say so instead of a silent board
@@ -518,10 +519,25 @@ struct LevelView: View {
     private func buyMoves() {
         guard session.state == .lost, !busy, !closed else { return }
         let price = Prices.plus5(session.extraMovesBought)
-        guard Player.shared.spendGems(price) else { Router.shared.openShop("plus5_short"); return }
+        guard Player.shared.spendGems(price) else {
+            // short of gems: the starter pack covers it (once), after that the shop
+            Track.log("plus5_short", ["level": level, "price": price, "gems": Player.shared.save.gems])
+            if Player.shared.save.starterBought { Router.shared.openShop("plus5_short") } else { Router.shared.openOffer() }
+            return
+        }
         Track.spend("gems", price, on: "plus5_moves")
         Sound.shared.play(.coin)
         withAnimation(.easeInOut(duration: 0.25)) { session.buyMoves(5) }
+    }
+
+    /// the same +5 for coins: once an attempt and only as its first continue
+    private func buyMovesCoins() {
+        guard session.state == .lost, session.canContinueForCoins, !busy, !closed else { return }
+        let price = Prices.plus5Coins
+        guard Player.shared.spendCoins(price) else { return }
+        Track.spend("coins", price, on: "plus5_moves")
+        Sound.shared.play(.coin)
+        withAnimation(.easeInOut(duration: 0.25)) { session.buyMoves(5, coins: true) }
     }
 
     private func movesForAd() {
@@ -1013,6 +1029,38 @@ struct WinPopup: View {
 }
 
 /// Lose: what is still missing, +5 moves for gems (price grows), +3 for a video, try again, give up.
+/// Half-width "+5 moves" button: what it gives on top, what it costs under it.
+struct PayButton: View {
+    let art: String
+    let title: String
+    let icon: String
+    let price: String
+    var enabled = true
+    var whyDisabled: String? = nil
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: {
+            if enabled { action() } else if let w = whyDisabled { Router.shared.say(w); Haptic.tap() }
+        }) {
+            ZStack {
+                Stretch(enabled ? art : "btn_grey", cap: 0.3)
+                VStack(spacing: 0) {
+                    GameText(title, size: 16).lineLimit(1).minimumScaleFactor(0.75)
+                    HStack(spacing: 4) {
+                        Sprite(icon).frame(width: 22, height: 22).saturation(enabled ? 1 : 0)
+                        GameText(price, size: 15).lineLimit(1)
+                    }
+                }
+                .padding(.horizontal, 8)
+                .offset(y: -2)
+            }
+            .frame(width: 121, height: 64)
+        }
+        .buttonStyle(PressStyle())
+    }
+}
+
 struct LosePopup: View {
     @ObservedObject var session: GameSession
     let gems: Int
@@ -1020,7 +1068,9 @@ struct LosePopup: View {
     var closed = false
     /// a counting tile is stuck the wrong way: more moves would not help, so they are not sold
     var jammed = false
+    var coins = 0
     let buy: () -> Void
+    var buyCoins: () -> Void = {}
     let watchAd: () -> Void
     let retry: () -> Void
     let giveUp: () -> Void
@@ -1099,9 +1149,23 @@ struct LosePopup: View {
                               width: 250, height: 62, enabled: adReady && !closed && !jammed,
                               whyDisabled: closed ? why : jammed ? L("jam_title") : L("ad_not_ready"), action: watchAd)
                     // honest price: short of gems, the button says so (and leads to the shop)
-                    ArtButton(art: "btn_orange", title: L("plus5"),
-                              subtitle: gems >= price ? "\(price)" : L("gems_short", price, gems), icon: "cur_gem",
-                              width: 250, height: 64, enabled: !closed && !jammed, whyDisabled: jammed ? L("jam_title") : why, action: buy)
+                    if Offers.plus5Coins {
+                        // two ways to pay for the same +5: gems, or (once an attempt, as the first continue) coins
+                        let coinPrice = Prices.plus5Coins
+                        let coinWhy = closed ? why : jammed ? L("jam_title")
+                            : !session.canContinueForCoins ? L("plus5_coins_once") : L("coins_short", coinPrice - coins)
+                        HStack(spacing: 8) {
+                            PayButton(art: "btn_orange", title: L("plus5"), icon: "cur_gem", price: "\(price)",
+                                      enabled: !closed && !jammed, whyDisabled: jammed ? L("jam_title") : why, action: buy)
+                            PayButton(art: "btn_blue", title: L("plus5"), icon: "cur_coin", price: "\(coinPrice)",
+                                      enabled: !closed && !jammed && session.canContinueForCoins && coins >= coinPrice,
+                                      whyDisabled: coinWhy, action: buyCoins)
+                        }
+                    } else {
+                        ArtButton(art: "btn_orange", title: L("plus5"),
+                                  subtitle: gems >= price ? "\(price)" : L("gems_short", price, gems), icon: "cur_gem",
+                                  width: 250, height: 64, enabled: !closed && !jammed, whyDisabled: jammed ? L("jam_title") : why, action: buy)
+                    }
                     if stuckOffer {
                         Button { Router.shared.openSpecial(.stuck, from: "lose") } label: {
                             ZStack {

@@ -16,7 +16,7 @@ enum Remote {
 
     /// keys in the Firebase console (all optional; missing ones keep the default)
     static let keys = ["exp_enabled", "exp_unlock_level", "exp_days", "exp_pause_days", "exp_goals",
-                       "price_compass", "price_turn", "price_hammer", "price_plus5", "price_plus5_step", "price_plus5_max",
+                       "price_compass", "price_turn", "price_hammer", "price_plus5", "price_plus5_step", "price_plus5_max", "price_plus5_coins", "offer_plus5_coins",
                        "price_life", "price_unlimited_1h", "ad_boosters_per_day",
                        "offer_stuck", "offer_backpack", "offer_piggy", "offer_coins",
                        "piggy_per_win", "piggy_open", "piggy_cap",
@@ -30,7 +30,7 @@ enum Remote {
     static let ranges: [String: ClosedRange<Int>] = [
         "exp_unlock_level": 3...60, "exp_days": 3...28, "exp_pause_days": 0...14,
         "price_compass": 50...2000, "price_turn": 50...2000, "price_hammer": 50...3000,
-        "price_plus5_step": 0...200, "price_plus5_max": 100...2000, "price_life": 5...40, "price_unlimited_1h": 30...300,
+        "price_plus5_step": 0...200, "price_plus5_coins": 500...10000, "price_plus5_max": 100...2000, "price_life": 5...40, "price_unlimited_1h": 30...300,
         "ad_boosters_per_day": 0...20,
         "piggy_per_win": 5...100, "piggy_open": 100...1000, "piggy_cap": 300...3000,
         "juice": 0...2, "nudge_after_s": 3...120, "nudge_max": 0...10,
