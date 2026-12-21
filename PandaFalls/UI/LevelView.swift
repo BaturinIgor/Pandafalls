@@ -32,6 +32,8 @@ struct LevelView: View {
     static var streak = 0
     /// expedition chapters claimed when the game last sent the player home for a waiting chapter
     static var expPulledAt = -1
+    /// the level whose jammed counting tile already got its free restart (the next one costs a life as usual)
+    static var jamFreeUsed = 0
     let level: Int
     @ObservedObject var session: GameSession
     @ObservedObject private var player = Player.shared
@@ -47,6 +49,8 @@ struct LevelView: View {
     @State private var showLose = false
     @State private var showQuit = false
     @State private var showRestart = false
+    /// a counting tile ran out of turns in the wrong position: restart or use the turn booster
+    @State private var showJam = false
     /// captured when the level opens (the save changes as soon as the level is won)
     @State private var prevBest = Player.shared.save.best
     @State private var replay = false
@@ -119,7 +123,7 @@ struct LevelView: View {
                 if session.state == .lost && showLose {
                     Scrim().transition(.opacity)
                     LosePopup(session: session, gems: player.save.gems, adReady: ads.rewardedReady && session.canContinueForAd,
-                              closed: closed, buy: buyMoves, watchAd: movesForAd, retry: retry, giveUp: giveUp)
+                              closed: closed, jammed: session.jammed != nil, buy: buyMoves, watchAd: movesForAd, retry: retry, giveUp: giveUp)
                         .transition(.opacity)
                 }
                 // the last life went on "Restart": the board is closed, say so instead of a silent board
@@ -144,6 +148,25 @@ struct LevelView: View {
                     QuitPopup(restart: true, stay: { showRestart = false }, leave: { restartNow() })
                         .transition(.opacity)
                 }
+                if showJam && session.state == .playing {
+                    Scrim().transition(.opacity)
+                    JamPopup(free: LevelView.jamFreeUsed != level, turns: player.save.boosters["turn"] ?? 0,
+                             restart: jamRestart,
+                             turn: {
+                                 showJam = false
+                                 if (player.save.boosters["turn"] ?? 0) > 0 {
+                                     if session.fixOne() {
+                                         _ = Player.shared.useBooster("turn"); boostersUsed += 1
+                                         Track.booster("turn", level: level)
+                                         Sound.shared.play(.sparkle); Haptic.thud()
+                                     }
+                                 } else {
+                                     shop = "turn"
+                                 }
+                             },
+                             stay: { showJam = false })
+                        .transition(.opacity)
+                }
                 if let m = intro {
                     Scrim().transition(.opacity)
                     MechanicIntro(mech: m) { intro = nil }.transition(.opacity)
@@ -159,6 +182,7 @@ struct LevelView: View {
             .animation(.easeInOut(duration: 0.3), value: showWin)
             .animation(.easeInOut(duration: 0.25), value: showQuit)
             .animation(.easeInOut(duration: 0.25), value: showRestart)
+            .animation(.easeInOut(duration: 0.25), value: showJam)
             .animation(.easeInOut(duration: 0.25), value: shop)
             .animation(.easeInOut(duration: 0.25), value: intro)
         }
@@ -196,6 +220,14 @@ struct LevelView: View {
             if !Task.isCancelled && session.state == .playing && intro == nil {
                 session.tutorialHint()
                 Track.log("idle_hint", ["level": level])
+            }
+        }
+        .onChange(of: session.jammed) { c in
+            guard c != nil else { showJam = false; return }
+            Track.log("tile_jammed", ["level": level, "moves_left": session.movesLeft])
+            // after the turn has settled, so the player sees which tile it is
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) {
+                if session.jammed != nil && session.state == .playing { showJam = true }
             }
         }
         .onChange(of: router.lives) { open in
@@ -340,6 +372,7 @@ struct LevelView: View {
     }
 
     private var plaqueText: String {
+        if session.jammed != nil && session.state == .playing { return L("jam_title") }
         if mixShown { return L("honey_mixed") }
         if leakShown { return L("leak_plaque") }
         if let t = teach, session.state == .playing { return L("teach_" + t) }
@@ -360,7 +393,7 @@ struct LevelView: View {
         !session.flow.leaking.isEmpty && session.state == .playing && session.movesLeft < session.movesGranted
     }
     private var plaqueIcon: String? {
-        if leakShown || mixShown { return nil }
+        if leakShown || mixShown || session.jammed != nil { return nil }
         switch LevelKind.of(level) {
         case .boss: return tutorial ? nil : "node_boss"
         case .golden: return tutorial ? nil : "cur_coins"
@@ -470,6 +503,22 @@ struct LevelView: View {
         if closed { Player.shared.refillLives(); if Player.shared.hasLives { Router.shared.restart(level) } else { Router.shared.openLives("restart") }; return }
         guard session.state == .playing else { return }
         if session.movesLeft < session.movesGranted { showRestart = true } else { Router.shared.restart(level) }
+    }
+
+    /// Restart after a jam: the first one on a level is free (no life, no loss counted).
+    private func jamRestart() {
+        guard !busy else { return }
+        if LevelView.jamFreeUsed != level {
+            busy = true
+            LevelView.jamFreeUsed = level
+            Track.log("jam_restart", ["level": level, "free": 1])
+            Player.shared.cancelAttempt()
+            Router.shared.restart(level)
+        } else {
+            showJam = false
+            Track.log("jam_restart", ["level": level, "free": 0])
+            restartNow()
+        }
     }
 
     private func restartNow() {
@@ -911,6 +960,8 @@ struct LosePopup: View {
     let gems: Int
     let adReady: Bool
     var closed = false
+    /// a counting tile is stuck the wrong way: more moves would not help, so they are not sold
+    var jammed = false
     let buy: () -> Void
     let watchAd: () -> Void
     let retry: () -> Void
@@ -986,11 +1037,12 @@ struct LosePopup: View {
                     }
                     // the free video comes first; the paid +5 moves second
                     ArtButton(art: "btn_green", title: L("moves_for_ad"), subtitle: closed || adReady ? nil : L("ad_loading"), icon: "ic_play",
-                              width: 250, height: 62, enabled: adReady && !closed, whyDisabled: closed ? why : L("ad_not_ready"), action: watchAd)
+                              width: 250, height: 62, enabled: adReady && !closed && !jammed,
+                              whyDisabled: closed ? why : jammed ? L("jam_title") : L("ad_not_ready"), action: watchAd)
                     // honest price: short of gems, the button says so (and leads to the shop)
                     ArtButton(art: "btn_orange", title: L("plus5"),
                               subtitle: gems >= price ? "\(price)" : L("gems_short", price, gems), icon: "cur_gem",
-                              width: 250, height: 64, enabled: !closed, whyDisabled: why, action: buy)
+                              width: 250, height: 64, enabled: !closed && !jammed, whyDisabled: jammed ? L("jam_title") : why, action: buy)
                     if stuckOffer {
                         Button { Router.shared.openSpecial(.stuck, from: "lose") } label: {
                             ZStack {
@@ -1052,7 +1104,7 @@ struct ClosedAttemptPopup: View {
 struct MechanicIntro: View {
     let mech: String
     let close: () -> Void
-    private var art: String { ["ice": "ov_ice_slab_1", "leak": "ch_wet_leak", "fog": "ov_fog", "gate": "ch_dry_gate", "mill": "windmill_body", "honey": "ov_honeypot_full"][mech] ?? "ov_ice" }
+    private var art: String { ["ice": "ov_ice_slab_1", "leak": "ch_wet_leak", "fog": "ov_fog", "gate": "ch_dry_gate", "mill": "windmill_body", "honey": "ov_honeypot_full"][mech] ?? "ov_ice_slab_1" }
     var body: some View {
         ZStack {
             Stretch("panel_parchment", cap: 0.3)
@@ -1061,7 +1113,7 @@ struct MechanicIntro: View {
                 ZStack {
                     Sprite("floor_paving")
                     Sprite("ch_dry_straight")
-                    Sprite(art)
+                    if mech == "count" { CountMark(count: 3, size: 110) } else { Sprite(art) }
                 }
                 .frame(width: 110, height: 110)
                 .pulse(0.04, active: true)
@@ -1076,6 +1128,47 @@ struct MechanicIntro: View {
             .padding(.vertical, 26)
         }
         .frame(width: 320, height: 440)   // the honey text is the longest: room for it
+    }
+}
+
+/// A counting tile is out of turns and faces the wrong way. An offer, never a forced restart:
+/// the cross keeps the board (another route may still work).
+struct JamPopup: View {
+    let free: Bool
+    let turns: Int
+    let restart: () -> Void
+    let turn: () -> Void
+    let stay: () -> Void
+    var body: some View {
+        ZStack(alignment: .topTrailing) {
+            ZStack {
+                Stretch("panel_parchment", cap: 0.3)
+                VStack(spacing: 12) {
+                    GameText(L("jam_title"), size: 24, title: true)
+                    ZStack {
+                        Sprite("floor_paving")
+                        Sprite("ch_dry_corner")
+                        Sprite("ov_bolted_v2")
+                    }
+                    .frame(width: 96, height: 96)
+                    Text(L("jam_text"))
+                        .font(Theme.font(15)).foregroundColor(Theme.ink)
+                        .multilineTextAlignment(.center).frame(width: 250)
+                        .fixedSize(horizontal: false, vertical: true)
+                    if free {
+                        ArtButton(art: "btn_green", title: L("retry"), subtitle: L("jam_free"), width: 240, height: 64, action: restart)
+                    } else {
+                        ArtButton(art: "btn_green", title: L("retry"), subtitle: "-1", icon: "cur_heart", width: 240, height: 64, action: restart)
+                    }
+                    ArtButton(art: "btn_blue", title: L("turn"), subtitle: "\(turns)", icon: "bst_free_turn", width: 240, height: 58, action: turn)
+                }
+                .padding(.vertical, 24)
+            }
+            .frame(width: 320, height: 460)
+            Button { Sound.shared.play(.tick); stay() } label: { Sprite("btn_close").frame(width: 48, height: 48) }
+                .buttonStyle(PressStyle())
+                .offset(x: 10, y: -10)
+        }
     }
 }
 

@@ -233,12 +233,20 @@ struct TileView: View {
                 // brass corner brackets and a padlock: this tile cannot be turned
                 Sprite("ov_bolted_v2")
             }
+            if t.counted {
+                // counting tile: the turns it has left sit on top and do not turn with the channel;
+                // out of turns it wears the same lock as a fixed tile
+                CountMark(count: t.count, size: size)
+                    .id(t.count)
+                    .transition(.opacity)
+            }
             if session.hint == cell {
                 HintMark(size: size)
             }
         }
         .frame(width: size, height: size)
         .animation(.easeOut(duration: 0.35), value: t.ice)
+        .animation(.easeOut(duration: 0.2), value: t.count)
         .animation(.easeOut(duration: 0.6), value: t.fog)
         .offset(x: shake ? 3 : 0)
         .scaleEffect(bump ? 0.96 : 1)   // a soft press, the board never jumps
@@ -246,7 +254,8 @@ struct TileView: View {
         .onTapGesture {
             guard session.state == .playing else { return }
             guard t.turnable || t.fog else {
-                guard t.fixed else { return }   // springs, goals, rocks: nothing to say
+                guard t.fixed || t.stuck else { return }   // springs, goals, rocks: nothing to say
+                if t.stuck { Router.shared.say(L("no_turns")) }
                 // a locked tile answers: a small shake and a soft tick, never silence
                 Haptic.tap()
                 Sound.shared.play(.tick, volume: 0.5)
@@ -319,6 +328,24 @@ struct TileView: View {
             let n = Cell(y: c.y + d.dy, x: c.x + d.dx)
             guard b.inside(n) else { return true }
             return !b[n].fog && !b[n].openings().contains(d.opposite)
+        }
+    }
+}
+
+/// The turns a counting tile has left. Art `ov_count_1…3` (a brass bracket with gems) when it is in
+/// the bundle; until then the number on the game's own round badge. At zero: the lock of a fixed tile.
+struct CountMark: View {
+    let count: Int
+    let size: CGFloat
+    var body: some View {
+        if count <= 0 {
+            Sprite("ov_bolted_v2")
+        } else if Art.image("ov_count_\(min(3, count))") != nil {
+            Sprite("ov_count_\(min(3, count))")
+        } else {
+            ZStack { Sprite("count_badge"); GameText("\(count)", size: max(12, size * 0.2)) }
+                .frame(width: size * 0.36, height: size * 0.36)
+                .offset(x: size * 0.3, y: -size * 0.3)
         }
     }
 }

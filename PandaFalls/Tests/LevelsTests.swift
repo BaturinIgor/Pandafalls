@@ -34,7 +34,7 @@ final class LevelsTests: XCTestCase {
 
     /// Playing the hint + free turn over and over always ends in a win (the boosters never dead-end).
     func testFixOneAlwaysWins() {
-        for n in [1, 2, 5, 20, 60, 61, 91, 120, 121, 141, 150, 171, 200] {
+        for n in [1, 2, 5, 20, 60, 61, 91, 120, 121, 122, 141, 150, 171, 200, 201, 250, 290, 300] {
             guard let def = LevelStore.shared.level(n) else { continue }
             let s = GameSession(def: def)
             var steps = 0

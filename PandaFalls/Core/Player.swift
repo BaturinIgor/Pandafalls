@@ -288,6 +288,12 @@ final class Player: ObservableObject {
         if !won { loseLife() }
     }
 
+    /// Drops the attempt without a loss (a jammed counting tile's free restart): no life, no loss count.
+    func cancelAttempt() {
+        guard save.attempt != 0 else { return }
+        update { $0.attempt = 0 }
+    }
+
     /// +3 free moves from the 2nd loss in a row on this level.
     func bonusMoves(_ level: Int) -> Int { save.lossLevel == level && save.lossCount >= 2 ? 3 : 0 }
 
