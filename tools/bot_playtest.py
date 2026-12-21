@@ -18,7 +18,7 @@ tiles, so the over-turn chance on them is COUNT_CARE x the usual one.
 import json, random, statistics, os, sys, hashlib, heapq
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-LEVELS = os.path.join(ROOT, "PandaFalls/Resources/levels.json")
+LEVELS = os.environ.get("LEVELS_JSON") or os.path.join(ROOT, "PandaFalls/Resources/levels.json")   # LEVELS_JSON: play a copy (what-if runs)
 
 def load():
     return json.load(open(LEVELS))
@@ -146,6 +146,7 @@ class Attempt:
         self.state = 'playing'       # playing / won / lost (out of moves) / jam (a counting tile is stuck wrong)
         self.taps = 0                # paid taps made (for the session clock)
         self.focus = None            # tile the compass points at
+        self.hook = None             # called before every tap (the journey uses boosters here)
 
     def won(self):
         _, f, lk = flow(self.t, self.w, self.h)
@@ -171,6 +172,9 @@ class Attempt:
         while self.moves > 0 and guard < 2000:
             guard += 1
             if self.won(): self.state = 'won'; return 'won'
+            if self.hook:
+                self.hook(self)
+                if self.state != 'playing': return self.state
             # the player can't judge a fogged tile: it reveals fogged path tiles first
             wrong = [i for i in path if t[i][4] or not is_right(t[i], sol[i])]
             if not wrong: break
@@ -503,9 +507,14 @@ def target(n):
     if n % 5 == 1: return base + 0.12   # breather right after a hard one
     return base
 
+# How much a jammed attempt counts as a loss when budgets are calibrated. 1 = fully (round 17, A13: "the
+# average bot holds 65-72 %" with jams as losses). A jam costs no life, so with 1 the budgets get generous
+# and fewer attempts end out of moves; JAM_WEIGHT=0.5 is the what-if of reports/bot_profiles.md.
+JAM_WEIGHT = float(os.environ.get("JAM_WEIGHT", "1"))
+
 def want_rate(lv):
     """the target, but never above what the counting tiles leave reachable"""
-    return min(target(lv["id"]), jam_ceiling(lv) - 0.04)
+    return min(target(lv["id"]), 1 - JAM_WEIGHT * (1 - jam_ceiling(lv)) - 0.04)
 
 def _level_stats(args):
     lv, runs, sruns, seed = args
@@ -597,7 +606,11 @@ def _calibrate_one(args):
     while lo < hi:
         mid = (lo + hi) // 2
         trial = dict(lv, moves=mid)
-        rate = sum(play(trial, "average", rng)[0] for _ in range(runs)) / runs
+        lost = 0.0
+        for _ in range(runs):
+            a = Attempt(trial, "average", rng); st = a.run()
+            lost += 0 if st == 'won' else (JAM_WEIGHT if st == 'jam' else 1)
+        rate = 1 - lost / runs
         if rate >= want: hi = mid
         else: lo = mid + 1
     return lv["id"], max(lo, min_moves(lv))
