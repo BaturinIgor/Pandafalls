@@ -445,3 +445,30 @@ Searcher lower = the path is harder to FIND than the tap count says (few ways th
 | 300 | 7x8 | 76 | 43 | ice gate honey count | 3+3 | 2% | 54% | 86% | 58% | 55% | 29% | 9.8 |
 
 Economy: 1-3 stars per win (by slack left), island = 51 stars (costs 2,4,5,6,7,8,9,10); 5 islands = 255 stars, then a star chest every 30 stars. Whole-player simulations: reports/bot_profiles.md (tools/bot_journey.py).
+
+## Notes
+
+Hand-written; `bot_playtest.py` keeps this section when it rewrites the tables above.
+
+### Changes in levels 1-120 (layouts, solutions and marks are byte-identical to before; `tools/check_levels.py` holds their SHA-1)
+
+Measured with 6000 average-bot runs (2000 for novice and strong) per budget.
+
+| level | change | average before | average after | target | novice | strong | why |
+|---|---|---|---|---|---|---|---|
+| 20 | moves 29 -> 26 | 82.8% | 72.3% | 65% | 22.2% -> 13.5% | 99.7% -> 99.1% | reviewers asked for -3; it was 18 points too easy for a boss. 25 moves would give 67.6%, 24 moves 63.0% |
+| 107 | moves 54 -> 51 | 82.8% | 74.1% | 70% | 7.1% -> 3.6% | 100% -> 100% | reviewers asked for -3. 50 moves would give 70.2% |
+| 50 | none | 57.5% | - | 57% | 2.0% | 99.4% | the level is on its target; the 50% of the old report was 200-run noise. +2 moves would give 64.9%, 8 points too easy for a boss |
+| 44, 54, 64, 74, 84, 94, 104, 114 (the 6x6 boards) | none | 77%, 71%, 72%, 65%, 72%, 68%, 73%, 67% | - | 70-72% | | | none is under 55% (3000 runs each), so the "+2 moves" rule does not apply |
+
+### Levels 121-300
+
+- **121 and 122 are new boards** (5x6, one pond / pond + garden, no other mechanic, one counting tile with one spare turn: `c0^2` needs 1 turn, `c2^3` needs 2). The old 121-122 were 7x8 boards with three mechanics and could not be "clean intro levels"; their layouts are gone.
+- **123-200 keep their layouts** (tiles identical apart from the `^N` marks). 123-140: 7 of 18 levels carry 2-3 counting tiles, all with one spare turn. 141-200: every level, 3.1 tiles on average, 94 with a spare turn and 91 exact. Bosses 150-200 carry 4-5, except 190 (3: the path has no fourth tile that fits the rules).
+- **201-300 are new** (`gen_levels2.py`): sizes rotate in a shuffled set of nine (5x6 ... 7x7, two 6x8 and one 7x8 among them) every 30 levels, bosses are 7x8; 4.2 counting tiles per level, 196 with a spare turn and 221 exact; bosses 5-7 (264 and 285, not bosses, got 3 instead of the planned 5). `need` averages 31-32 per band (36 on 201, 43 on 300): `18 + n/10` is reached only on the 7x7 and larger boards, smaller boards cap it.
+- **Budgets** of 121-300 are set by the average bot (1500 runs per step of a binary search) to the `target` column; a jammed attempt counts as a lost one. The target is lowered to what the counting tiles leave reachable: every tile with a spare turn can be over-turned, so the ceiling is 0.9 per such tile (0.73 with three).
+- **An exact tile (N = k) can never jam**: it locks in the right position. Only a tile with a spare turn can. So the rule "if exact tiles push the average bot under 55%, give the level a spare turn" never fires, and applying it would make the level harder, not easier. Where every counting tile has a spare turn (123-140) the number gives the answer away ("tap N-1 times"); the mix of exact and spare tiles from 141 is what makes the player think.
+- **False "stuck" verdicts.** The engine calls a tile jammed by comparing it with the stored solution. On 9 levels another way through the board used a spare-turn tile one turn further, and the game would have offered a restart on a board that could still be won. `add_mechanics.py` now moves the spare turn off such tiles (it plays each level 30 times with a searcher that makes no mistakes). The Swift check itself is unchanged.
+- **`need` is not par.** A searcher without mistakes solves levels 16-200 with 0.82 x `need` taps on average: about half the levels have a cheaper way than the stored solution. Stars and "moves left" are therefore a little generous on those levels; this is also why the searcher wins more often than the average bot on many levels of 30-120.
+- **Where the searcher is far below the average bot** (145, 223, 233, 252, 257, 260, 269, 291, 293) it mostly gives up: its planner finds no way to every target (291: the way snakes through locked tiles). Either these levels are hard to read for people too, or the bot's planning is too weak; they are the first ones to check by hand.
+- The novice column is a player who never learns (4x the stray taps of the average bot). `reports/bot_profiles.md` uses a novice that learns.

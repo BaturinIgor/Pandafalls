@@ -66,6 +66,7 @@ AD_X2_CHANCE = 0.5               # a video doubles the win coins
 PAY_MOMENT_MAX_WRONG = 2         # "lost with 1-2 tiles to go": the moment +5 moves is worth paying for
 INTEREST_MAX_LOSSES = 8          # after this many losses in a row on one level a player no longer cares to pay
 REFILL_MIN_SESSION_LEFT_S = 240  # a spender refills lives only with this much of the session left
+PIGGY_BUY_BELOW_GEMS = 150       # the regular spender breaks the full jug only when the wallet no longer covers +5 twice
 SPEND = {
     # ads: watches videos. plus5: how many +5 for gems in one attempt. plus5_wrong: tiles wrong at most.
     # starter: buys the starter pack once. gem_pack: (usd, gems) bought when gems are short at a pay moment,
@@ -78,9 +79,14 @@ SPEND = {
 SKILLS = ["novice", "average", "strong"]
 # What-if coin sinks (0 = off: they are NOT in the Swift code yet; round 17, A6 plans them). WHATIF=1 turns on:
 WHATIF = os.environ.get("WHATIF") == "1"
-COIN_PLUS5 = 900 if WHATIF else 0        # the first +5 moves of an attempt for coins (second button on the lose popup)
-COIN_LIFE = 300 if WHATIF else 0         # one life for coins when out of lives ...
+COIN_PLUS5 = int(os.environ.get("COIN_PLUS5", "900")) if WHATIF else 0   # the first +5 moves of an attempt for coins (second button on the lose popup)
+COIN_PLUS5_PER_DAY = int(os.environ.get("COIN_PLUS5_PER_DAY", "99"))     # ... at most this often a day
+COIN_LIFE = int(os.environ.get("COIN_LIFE", "300")) if WHATIF else 0     # one life for coins when out of lives ...
 COIN_LIVES_PER_DAY = 2                   # ... at most this often a day
+# What-if safety net: SAFETY_CAP=9 lets the bonus grow by 3 moves with every further loss in a row (3, 6, 9) instead of staying at 3
+SAFETY_CAP = int(os.environ.get("SAFETY_CAP", str(SAFETY_MOVES)))
+# What-if jug (Remote Config piggy_per_win / piggy_cap): PIGGY="10,500"
+if os.environ.get("PIGGY"): PIGGY_PER_WIN, PIGGY_CAP = map(int, os.environ["PIGGY"].split(","))
 # Left out: the expedition backpack ($2.99), coin packs (switched off by Remote Config), unlimited-lives hour for
 # gems, replays of old levels for stars, cloud saves, push notifications, churn (nobody quits: a stuck player keeps coming).
 
@@ -120,7 +126,8 @@ class Player:
         self.exp_start = None; self.exp_shells = 0; self.exp_claimed = 0; self.fountain = False
         self.starter = False; self.last_pack_day = -99; self.stuck_day = -1; self.stuck_levels = set()
         self.ad_lives = 0; self.ad_boost = 0; self.coin_lives = 0
-        self.coin_plus5 = 0; self.longest = (0.0, 0)
+        self.coin_plus5 = 0; self.coin5_today = 0; self.longest = (0.0, 0)
+        self.first_pay = None; self.pay_levels = {}; self.jugs = 0
         # --- what the report reads
         self.day_level = []; self.attempts = {}; self.lives_lost = {}; self.jams = 0
         self.first_dry = None            # (day, level) of the first session cut short by 0 lives
@@ -191,7 +198,7 @@ class Player:
         self.attempts[n] = self.attempts.get(n, 0) + 1
         secs = LEVEL_OVERHEAD_S
         streak = self.loss_count if self.loss_level == n else 0
-        bonus = SAFETY_MOVES if streak >= 2 else 0
+        bonus = min(SAFETY_CAP, SAFETY_MOVES * (streak - 1)) if streak >= 2 else 0
         # a booster for coins (and, for ad watchers, for a video) once the level keeps beating the player
         if streak >= COIN_BOOSTER_AFTER_LOSSES and n >= BOOSTER_FROM["hammer"] and self.b["hammer"] + self.b["turn"] == 0:
             for k in ("hammer", "turn"):
@@ -229,10 +236,12 @@ class Player:
             if sp["ads"] and not ad_used and wrong <= AD_CONTINUE_MAX_WRONG:
                 ad_used = True; self.ads += 1; secs += AD_SECONDS; a.add_moves(AD_CONTINUE_MOVES); extra += AD_CONTINUE_MOVES; continue
             if wrong <= PAY_MOMENT_MAX_WRONG and streak < INTEREST_MAX_LOSSES and bought == 0 and not coin5:
-                self.pay_moments[day] += 1
+                self.pay_moments[day] += 1; self.pay_levels[n] = self.pay_levels.get(n, 0) + 1
+                if self.first_pay is None: self.first_pay = (day, n)
             if (COIN_PLUS5 and bought == 0 and not coin5 and self.coins >= COIN_PLUS5 and wrong <= PAY_MOMENT_MAX_WRONG
+                    and self.coin5_today < COIN_PLUS5_PER_DAY
                     and need <= PLUS5_MOVES and streak < INTEREST_MAX_LOSSES):
-                coin5 = True; self.coins -= COIN_PLUS5; self.coins_out += COIN_PLUS5; self.coin_plus5 += 1
+                coin5 = True; self.coin5_today += 1; self.coins -= COIN_PLUS5; self.coins_out += COIN_PLUS5; self.coin_plus5 += 1
                 a.add_moves(PLUS5_MOVES); extra += PLUS5_MOVES; continue
             if bought < sp["plus5"] and wrong <= sp["plus5_wrong"] and need <= PLUS5_MOVES * (sp["plus5"] - bought) and streak < INTEREST_MAX_LOSSES:
                 price = min(PLUS5_MAX, PLUS5_LADDER[min(bought, 2)])
@@ -253,8 +262,8 @@ class Player:
             self.earn(coins)
             self.stars += win_stars(left, lv["moves"], lv["need"])
             if n >= PIGGY_FROM: self.piggy = min(PIGGY_CAP, self.piggy + PIGGY_PER_WIN)
-            if sp["piggy"] and self.piggy >= PIGGY_CAP:
-                self.usd += PIGGY_USD; self.earn(gems=self.piggy); self.piggy = 0
+            if sp["piggy"] and self.piggy >= PIGGY_CAP and self.gems < PIGGY_BUY_BELOW_GEMS:
+                self.usd += PIGGY_USD; self.earn(gems=self.piggy); self.piggy = 0; self.jugs += 1
             self.level += 1
             if self.expedition(now):
                 self.exp_shells += (3 + min(max(0, left), 9) // 3) * (2 if (n >= 10 and n % 10 == 0) else 1)
@@ -286,7 +295,7 @@ class Player:
     def run(self):
         hours, minutes = HABITS[self.habit]
         for day in range(DAYS):
-            self.ad_lives = 0; self.ad_boost = 0; self.coin_lives = 0
+            self.ad_lives = 0; self.ad_boost = 0; self.coin_lives = 0; self.coin5_today = 0
             for hr in hours:
                 now = day * 86400 + hr * 3600; end = now + minutes * 60
                 self.gift(day)
@@ -315,7 +324,7 @@ def simulate(args):
     skill, habit, spend, i = args
     p = Player(skill, habit, spend, f"journey/{skill}/{habit}/{spend}/{i}").run()
     keys = ("skill habit spend_name day_level attempts lives_lost jams first_dry dry_sessions coins_in coins_out gems_in gems_out "
-            "coin_days gem_days pay_moments plus5_bought gems_short first_gems_short stuck usd ads play_s done_day boosters_used boosters_bought b level coin_plus5 longest").split()
+            "coin_days gem_days pay_moments plus5_bought gems_short first_gems_short stuck usd ads play_s done_day boosters_used boosters_bought b level coin_plus5 longest first_pay pay_levels jugs piggy").split()
     return {k: getattr(p, k) for k in keys}
 
 # ------------------------------------------------------------------ the report
@@ -335,7 +344,11 @@ def main():
            f"{LEARN_HALF} levels) x habit (`2x10` = two sessions of 10 minutes a day, `3x20` = three of 20) x spending "
            "(`free`: no ads, no purchases; `ads`: every rewarded video; `small`: ads + the starter pack once + a $0.99 gem pack at most once a week; "
            "`regular`: ads + starter + $4.99 gems when short (at most every 3 days) + life refills + the jug when full + half of the stuck offers).", "",
-           "All numbers are medians over the players of a profile unless said otherwise.", "",
+           "All numbers are medians over the players of a profile unless said otherwise.", ""]
+    if WHATIF or os.environ.get("PIGGY") or os.environ.get("LEVELS_JSON") or SAFETY_CAP != SAFETY_MOVES:
+        out += [f"**What-if run**: +5 for {COIN_PLUS5} coins (at most {COIN_PLUS5_PER_DAY} a day), a life for {COIN_LIFE} coins (at most {COIN_LIVES_PER_DAY} a day), "
+                f"jug {PIGGY_PER_WIN} gems a win up to {PIGGY_CAP}, safety net up to +{SAFETY_CAP} moves, levels from {bot.LEVELS}.", ""]
+    out += [
            "## Where players are", "",
            "| skill | habit | spending | day 1 | day 3 | day 7 | day 14 | day 30 | all 300 done on day | attempts / level | min played / active day | first session cut by 0 lives (day, level) | sessions cut by 0 lives |",
            "|---|---|---|---|---|---|---|---|---|---|---|---|---|"]
@@ -354,19 +367,23 @@ def main():
             "## Money, coins, gems, pay moments", "",
             "A **pay moment** = out of moves with 1-2 tiles still wrong (after the video continue, if the profile watches videos), "
             f"fewer than {INTEREST_MAX_LOSSES} losses in a row on the level. `gems short` = pay moments where the player wanted +5 and could not afford it.", "",
-            "| skill | habit | spending | pay moments / day (week 1, 2, 3-4) | +5 bought (30 d) | gems short (30 d) | first gems short (day, level) | gems day 7 / 14 / 30 | coins day 7 / 14 / 30 | coins spent / earned | boosters used / bought for coins | videos / day | $ in 30 days |",
-            "|---|---|---|---|---|---|---|---|---|---|---|---|---|"]
+            "| skill | habit | spending | first pay moment (day, level) | pay moments / day (week 1, 2, 3-4) | +5 bought for gems" + (" + for coins" if COIN_PLUS5 else "") + " (30 d) | gems short (30 d) | first gems short (day, level) | gems day 7 / 14 / 30 | coins day 7 / 14 / 30 | coins spent / earned | boosters used / bought for coins | videos / day | $ in 30 days |",
+            "|---|---|---|---|---|---|---|---|---|---|---|---|---|---|"]
     for key, rs in by.items():
+        fp = [r["first_pay"] for r in rs if r["first_pay"]]
+        fpm = f"day {fmt(med([d[0] + 1 for d in fp]))}, level {fmt(med([d[1] for d in fp]))} ({len(fp)}/{len(rs)})" if fp else "never"
         pm = lambda a, b: statistics.mean(sum(r["pay_moments"][a:b]) / (b - a) for r in rs)
         gs = [r["first_gems_short"] for r in rs if r["first_gems_short"]]
         fg = f"day {fmt(med([d[0] + 1 for d in gs]))}, level {fmt(med([d[1] for d in gs]))} ({len(gs)}/{len(rs)})" if gs else "never"
         m = lambda k, d: fmt(med([r[k][d - 1] for r in rs]))
         cin = statistics.mean(r["coins_in"] for r in rs); cout = statistics.mean(r["coins_out"] for r in rs)
-        out.append(f"| {key[0]} | {key[1]} | {key[2]} | {pm(0, 7):.1f}, {pm(7, 14):.1f}, {pm(14, 30):.1f} | {statistics.mean(r['plus5_bought'] for r in rs):.1f} | "
+        out.append(f"| {key[0]} | {key[1]} | {key[2]} | {fpm} | {pm(0, 7):.1f}, {pm(7, 14):.1f}, {pm(14, 30):.1f} | {statistics.mean(r['plus5_bought'] for r in rs):.1f}"
+                   + (f" + {statistics.mean(r['coin_plus5'] for r in rs):.1f}" if COIN_PLUS5 else "") + " | "
                    f"{statistics.mean(r['gems_short'] for r in rs):.1f} | {fg} | {m('gem_days', 7)} / {m('gem_days', 14)} / {m('gem_days', 30)} | "
                    f"{m('coin_days', 7)} / {m('coin_days', 14)} / {m('coin_days', 30)} | {cout:.0f} / {cin:.0f} ({cout / max(1, cin):.0%}) | "
                    f"{statistics.mean(r['boosters_used'] for r in rs):.0f} / {statistics.mean(r['boosters_bought'] for r in rs):.0f} | "
-                   f"{statistics.mean(r['ads'] for r in rs) / DAYS:.1f} | {statistics.mean(r['usd'] for r in rs):.2f} |")
+                   f"{statistics.mean(r['ads'] for r in rs) / DAYS:.1f} | {statistics.mean(r['usd'] for r in rs):.2f}"
+                   + (f" ({statistics.mean(r['jugs'] for r in rs):.1f} jugs)" if SPEND[key[2]]["piggy"] else "") + " |")
     out += ["", "## Stuck for more than a day", "",
             "A level is a wall for a player when more than 24 hours pass between the first attempt and the win.", "",
             "| skill | habit | spending | players with a wall | first wall (level) | walls per player | most common walls (level: players) | longest time on one level (hours; level it was most often) |",
@@ -388,17 +405,17 @@ def main():
                 if l < r["level"]: att.setdefault(l, []).append(a)
         worst = sorted(((statistics.mean(v), l, len(v)) for l, v in att.items() if len(v) >= max(4, players // 2)), reverse=True)[:10]
         out.append(f"- **{s}**: " + ", ".join(f"{l} ({a:.1f} attempts, {n} players)" for a, l, n in worst))
-    out += ["", "## Attempts per level by band (free players; mean attempts to pass, lives lost per level passed, jam restarts per level)", "",
+    out += ["", "## Attempts per level by band (free players; mean attempts to pass / lives lost / jam restarts / pay moments, each per level passed)", "",
             "| levels | " + " | ".join(SKILLS) + " |", "|---|" + "---|" * len(SKILLS)]
     for a in range(1, LAST_LEVEL + 1, 20):
         cells = []
         for s in SKILLS:
-            at = []; ll = []
+            at = []; ll = []; pl = []
             for r in res:
                 if r["skill"] != s or r["spend_name"] != "free": continue
                 for l in range(a, a + 20):
-                    if l < r["level"]: at.append(r["attempts"].get(l, 0)); ll.append(r["lives_lost"].get(l, 0))
-            cells.append(f"{statistics.mean(at):.2f} / {statistics.mean(ll):.2f} / {max(0.0, statistics.mean(at) - 1 - statistics.mean(ll)):.2f}" if len(at) >= 40 else "-")
+                    if l < r["level"]: at.append(r["attempts"].get(l, 0)); ll.append(r["lives_lost"].get(l, 0)); pl.append(r["pay_levels"].get(l, 0))
+            cells.append(f"{statistics.mean(at):.2f} / {statistics.mean(ll):.2f} / {max(0.0, statistics.mean(at) - 1 - statistics.mean(ll)):.2f} / {statistics.mean(pl):.2f}" if len(at) >= 40 else "-")
         out.append(f"| {a}-{a + 19} | " + " | ".join(cells) + " |")
     path = os.environ.get("OUT") or os.path.join(bot.ROOT, "reports/bot_profiles.md")
     extra = ""

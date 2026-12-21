@@ -595,7 +595,12 @@ def main():
                    f'{pc(r["strong"])} | {pc(r["searcher"])} | {pc(target(r["id"]))} | {pc(r["average_jam"])} | {r["average_left"]:.1f} |')
     out += ["", "Economy: 1-3 stars per win (by slack left), island = 51 stars (costs 2,4,5,6,7,8,9,10); 5 islands = 255 stars, then a star chest every 30 stars. "
             "Whole-player simulations: reports/bot_profiles.md (tools/bot_journey.py)."]
-    open(os.environ.get("OUT") or os.path.join(ROOT, "reports/bot_playtest.md"), "w").write("\n".join(out) + "\n")
+    path = os.environ.get("OUT") or os.path.join(ROOT, "reports/bot_playtest.md")
+    notes = ""                                   # the hand-written "## Notes" at the end of the report survive a new run
+    if os.path.exists(path):
+        old = open(path).read()
+        if "\n## Notes" in old: notes = old[old.index("\n## Notes"):]
+    open(path, "w").write("\n".join(out) + "\n" + notes)
     print("\n".join(out[4:22]))
     return rows
 
