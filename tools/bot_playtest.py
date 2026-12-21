@@ -316,7 +316,9 @@ def _tree(t, nb, src, want, blocked, noise, prm, order=None, pen=None):
                     if d == e: continue
                     m = nb[n][d]
                     if m < 0 or m in used or m in blocked or mask >> m & 1: continue   # no way crosses itself
-                    key2 = (m, (d + 2) % 4); g2 = g + taps + step + noise[n] + pen.get((n, e, d), 0)
+                    key2 = (m, (d + 2) % 4)
+                    # a locked tile is a given: it costs nothing to follow
+                    g2 = g + pen.get((n, e, d), 0) + (0 if x[2] else taps + step + noise[n])
                     if g2 < best.get(key2, 1e9) and key2 not in done:
                         best[key2] = g2; back[key2] = (key, n, d); cnt += 1
                         heapq.heappush(heap, (g2, cnt, key2, mask | 1 << m))
@@ -333,8 +335,9 @@ def _tree(t, nb, src, want, blocked, noise, prm, order=None, pen=None):
         left.discard(found[0])
     return used, depth
 
-def play_search(lv, rng, prm=SEARCH, bonus=0):
-    """One attempt of the searcher. Returns (state, moves_left): state = won / lost / jam."""
+def play_search(lv, rng, prm=SEARCH, bonus=0, out=None):
+    """One attempt of the searcher. Returns (state, moves_left): state = won / lost / jam.
+    `out` (a dict) gets the jammed cell under "jam"."""
     w, h = lv['w'], lv['h']; t = parse(lv['tiles']); nb = neighbours(w, h)
     sol, gpath, _, goals = info(lv)          # sol is used ONLY for the game's own "tile is jammed" verdict
     moves = lv['moves'] + bonus
@@ -358,7 +361,10 @@ def play_search(lv, rng, prm=SEARCH, bonus=0):
             c = tap_tile(x)
             if c == 0: break                          # a counting tile that ran out of turns
             moves -= c; k += 1
-        return counted and jammed(t, gpath, sol) is not None
+        if counted and jammed(t, gpath, sol) is not None:
+            if out is not None: out["jam"] = jammed(t, gpath, sol)
+            return True
+        return False
 
     def blind_tap(own):
         nonlocal blind, noise
@@ -402,7 +408,7 @@ def play_search(lv, rng, prm=SEARCH, bonus=0):
                     for c, u in deep2[1]:
                         for e in u:
                             for d in u:
-                                if e != d: pen[(c, e, d)] = pen.get((c, e, d), 0) + prm["penalty"] * rng.random()
+                                if e != d: pen[(c, e, d)] = pen.get((c, e, d), 0) + prm["penalty"] * rng.random() * (1 + go / 8)
                     break
                 cells.update(used); deep.update(deep2)
             if ok: plan = cells; break
@@ -517,6 +523,7 @@ def _level_stats(args):
     res = [play_search(lv, rng) for _ in range(sruns)]
     r["searcher"] = sum(1 for st, _ in res if st == 'won') / max(1, sruns)
     r["searcher_jam"] = sum(1 for st, _ in res if st == 'jam') / max(1, sruns)
+    r["searcher_gaveup"] = sum(1 for st, m in res if st == 'lost' and m > 0) / max(1, sruns)
     return r
 
 def pool_map(fn, items):
@@ -555,9 +562,12 @@ def main():
     off = [(r["id"], r["average"], target(r["id"])) for r in rows if r["id"] > 15 and abs(r["average"] - target(r["id"])) > 0.08]
     dis = [(r["id"], r["average"], r["searcher"]) for r in rows if abs(r["average"] - r["searcher"]) > 0.15]
     sspikes = [r["id"] for r in rows if r["searcher"] < 0.35]
+    gaveup = [(r["id"], r["searcher_gaveup"]) for r in rows if r["searcher_gaveup"] > 0.3]
     out += ["", f"Average-player win rate overall: {pc(m('average'))}; searcher: {pc(m('searcher'))}",
             f"Hard spikes (average < 35%): {spikes}",
             f"Hard spikes for the searcher (< 35%): {sspikes}",
+            "Searcher gives up with moves left in more than 30% of attempts (it cannot trace a way to every target: "
+            "the level is hard to read, or beyond this bot's planning): " + (", ".join(f"{i} ({pc(g)})" for i, g in gaveup) or "none"),
             f"Too easy after level 10 (average > 97%): {easy}",
             "Average bot more than 8 points off its target (after level 15): "
             + (", ".join(f"{i} ({pc(a)} vs {pc(t)})" for i, a, t in off) or "none"),
@@ -590,7 +600,13 @@ def _calibrate_one(args):
         rate = sum(play(trial, "average", rng)[0] for _ in range(runs)) / runs
         if rate >= want: hi = mid
         else: lo = mid + 1
-    return lv["id"], max(lo, lv["need"] + 2)
+    return lv["id"], max(lo, min_moves(lv))
+
+def min_moves(lv):
+    """the smallest budget a level may have: its taps + 2, and room for the Swift test that walks the
+    solution with Board.turn (there the first tap on a fogged path tile counts as a turn)"""
+    t = parse(lv['tiles']); sol, path, _, _ = info(lv)
+    return lv["need"] + 2 + sum(1 for i in path if t[i][4] and not is_right(t[i], sol[i]))
 
 def calibrate():
     """Sets each level's move budget so the average bot hits the target win rate."""

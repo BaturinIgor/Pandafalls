@@ -34,6 +34,16 @@ def offenders(lv):
             if not ok(u, w, h): bad.append(i); break
     return bad
 
+def wet_decoys(lv):
+    """decoys the liquid runs into when the path is solved and the decoys lie as they start"""
+    w, h = lv['w'], lv['h']; t, s, sol = solved(lv)
+    wet, _, _ = b.flow(s, w, h)
+    base = [list(x) for x in t]
+    for i, x in enumerate(base):
+        if i in wet or x[0] == 'L': x[1] = sol[i]
+    wet2, _, _ = b.flow(base, w, h)
+    return sorted(i for i in wet2 if i not in wet and base[i][0] in 'sctxe' and not base[i][2])
+
 if __name__ == "__main__":
     p = os.path.join(b.ROOT, "PandaFalls/Resources/levels.json"); d = json.load(open(p))
     fix = '--fix' in sys.argv; found = {}
