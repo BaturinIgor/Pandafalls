@@ -8,7 +8,7 @@
 "attempt_closed": "Keine Leben mehr: Versuch beendet",
 "backpack_sub": "Muscheln sofort und Geschenke für unterwegs",
 "backpack_title": "Forscher-Rucksack",
-"best": "Bester Wert",
+"best": "Top-Deal",
 "bonus_moves": "Geschenk: +3 Züge für dieses Level",
 "booster_later": "Booster gibt es nach dem ersten Level",
 "boss_level": "Boss! Level %d · Münzen ×2",
@@ -185,5 +185,12 @@
 "x2_done": "Münzen schon verdoppelt",
 "yes": "Ja",
 "piggy_add": "+%d in den Honigkrug",
-"booster_opens": "Ab Level %d"
+"booster_opens": "Ab Level %d",
+"have_of": "Du hast %d von %d",
+"vibration": "Vibration",
+"credits": "Credits",
+"continue": "Weiter",
+"att_title": "Passende Werbung",
+"att_text": "Belohnungsvideos schaust du in diesem Spiel nur, wenn du willst. Im nächsten Schritt kannst du erlauben, dass sie nach deinen Interessen ausgewählt werden. Das lässt sich jederzeit in den Einstellungen des Telefons ändern.",
+"exp_chapter_title": "Kapitel %d: %@"
 }

@@ -8,7 +8,7 @@
 "attempt_closed": "Brak żyć: próba zakończona",
 "backpack_sub": "Muszelki od razu i prezenty na drogę",
 "backpack_title": "Plecak odkrywcy",
-"best": "Najlepsza oferta",
+"best": "Najtaniej",
 "bonus_moves": "Prezent: +3 ruchy na tym poziomie",
 "booster_later": "Wzmocnienia odblokują się po pierwszym poziomie",
 "boss_level": "Boss! Poziom %d · monety ×2",
@@ -185,5 +185,12 @@
 "x2_done": "Monety już podwojone",
 "yes": "Tak",
 "piggy_add": "+%d do dzbana miodu",
-"booster_opens": "Od poziomu %d"
+"booster_opens": "Od poziomu %d",
+"have_of": "Masz %d z %d",
+"vibration": "Wibracje",
+"credits": "Autorzy",
+"continue": "Dalej",
+"att_title": "Dopasowane reklamy",
+"att_text": "W tej grze filmy za nagrody oglądasz tylko wtedy, gdy chcesz. W następnym kroku możesz pozwolić, by były dobierane do twoich zainteresowań. Wybór zawsze można zmienić w ustawieniach telefonu.",
+"exp_chapter_title": "Rozdział %d: %@"
 }

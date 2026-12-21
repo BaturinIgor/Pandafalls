@@ -169,7 +169,22 @@ final class PlayerTests: XCTestCase {
     }
 
     func testPlus5PriceLadder() {
-        XCTAssertEqual((0..<5).map(Prices.plus5), [50, 90, 150, 210, 270])
+        XCTAssertEqual((0..<5).map(Prices.plus5), [50, 90, 150, 150, 150])
+    }
+
+    /// Gold and honey water look alike, and a lesson should not hide under a golden level.
+    func testGoldenLevelsNeverTeachOrCarryHoney() {
+        for n in 1...LevelStore.shared.levels.count + 60 where LevelKind.of(n) == .golden {
+            XCTAssertFalse(LevelStore.shared.has("honey", n), "level \(n) is golden and has honey")
+            XCTAssertNil(LevelStore.shared.introMechanic(n), "level \(n) is golden and teaches a mechanic")
+            XCTAssertFalse(LevelKind.boosterLessonLevels.contains(n), "level \(n) is golden and teaches a booster")
+        }
+        XCTAssertEqual(LevelKind.of(28), .golden)
+    }
+
+    func testPlus5PriceIsCapped() {
+        for n in 0..<12 { XCTAssertLessThanOrEqual(Prices.plus5(n), 150) }
+        XCTAssertEqual(Prices.plus5(0), 50)
     }
 
     func testExpeditionShellsAndChapters() {

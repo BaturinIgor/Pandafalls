@@ -29,6 +29,15 @@ final class Sound {
     private init() {
         try? AVAudioSession.sharedInstance().setCategory(.ambient, options: [.mixWithOthers])
         try? AVAudioSession.sharedInstance().setActive(true)
+        // a call, Siri or an alarm ends: take the session back and let the music go on
+        NotificationCenter.default.addObserver(forName: AVAudioSession.interruptionNotification, object: nil,
+                                               queue: .main) { [weak self] n in
+            guard let raw = n.userInfo?[AVAudioSessionInterruptionTypeKey] as? UInt,
+                  AVAudioSession.InterruptionType(rawValue: raw) == .ended else { return }
+            try? AVAudioSession.sharedInstance().setActive(true)
+            self?.music?.play()
+            self?.ambience?.play()
+        }
     }
 
     private func url(_ name: String, _ ext: String) -> URL? {
@@ -51,7 +60,9 @@ final class Sound {
         if let free = pool.first(where: { !$0.isPlaying }) {
             free.volume = volume; free.currentTime = 0; free.play(); return
         }
-        guard pool.count < 6, let u = url(name, "caf"), let p = try? AVAudioPlayer(contentsOf: u) else { return }
+        // coins and sparkles come in bursts of up to 10: 8 voices, so none of them is dropped
+        let voices = name.hasPrefix("sfx_coin") || name.hasPrefix("sfx_sparkle") ? 8 : 6
+        guard pool.count < voices, let u = url(name, "caf"), let p = try? AVAudioPlayer(contentsOf: u) else { return }
         p.volume = volume
         p.prepareToPlay(); p.play()
         pool.append(p); pools[name] = pool

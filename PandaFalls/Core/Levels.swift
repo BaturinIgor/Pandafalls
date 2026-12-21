@@ -83,6 +83,9 @@ final class LevelStore {
         return nil
     }
 
+    /// Does level n (the one the player sees, repeats included) use this mechanic?
+    func has(_ mech: String, _ n: Int) -> Bool { (level(n)?.mech ?? []).contains(mech) }
+
     /// Level n (1-based). Past the last one the late levels repeat, so the game never runs dry.
     func level(_ n: Int) -> LevelDef? {
         guard !levels.isEmpty else { return nil }

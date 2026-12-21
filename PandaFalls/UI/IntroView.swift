@@ -52,12 +52,15 @@ struct IntroView: View {
                             .transition(.opacity)
                     }
                     .frame(width: w - 32, height: 120)
-                    HStack(spacing: 8) {
-                        ForEach(0..<pages, id: \.self) { i in
-                            Circle()
-                                .fill(i == page ? Theme.cream : Theme.cream.opacity(0.4))
-                                .frame(width: 9, height: 9)
+                    // page marker: brass dots (art), or the page number until that art is in the bundle
+                    if Art.image("dot_on") != nil {
+                        HStack(spacing: 8) {
+                            ForEach(0..<pages, id: \.self) { i in
+                                Sprite(i == page ? "dot_on" : "dot_off").frame(width: 14, height: 14)
+                            }
                         }
+                    } else {
+                        GameText("\(page + 1)/\(pages)", size: 14)
                     }
                     ArtButton(art: "btn_green",
                               title: L(page == pages - 1 ? "intro_go" : "intro_next"),

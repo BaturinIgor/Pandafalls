@@ -66,6 +66,8 @@ final class Ads: NSObject, ObservableObject {
         guard !started else { return }
         started = true
         #if canImport(GoogleMobileAds)
+        // the game looks like a children's game: only ads rated for everyone
+        MobileAds.shared.requestConfiguration.maxAdContentRating = .general
         MobileAds.shared.start { [weak self] _ in self?.load() }
         #endif
     }
@@ -79,12 +81,16 @@ final class Ads: NSObject, ObservableObject {
     }
 
     /// App Tracking Transparency: asked once, after the player has won a few levels (not at first launch).
-    func askTrackingIfNeeded(level: Int) {
-        guard level >= 6, ATTrackingManager.trackingAuthorizationStatus == .notDetermined else { return }
-        DispatchQueue.main.asyncAfter(deadline: .now() + 1.0) {
-            ATTrackingManager.requestTrackingAuthorization { s in
-                Track.log("att_result", ["status": Int(s.rawValue)])
-            }
+    /// The question is never thrown over a level: the home screen shows our own popup first
+    /// (`AttPopup`), and only its "Continue" opens the system one.
+    var trackingUndecided: Bool {
+        !Services.isTesting && ATTrackingManager.trackingAuthorizationStatus == .notDetermined
+    }
+    static let trackingFromLevel = 7   // level 6 is won
+    func askTracking() {
+        guard ATTrackingManager.trackingAuthorizationStatus == .notDetermined else { return }
+        ATTrackingManager.requestTrackingAuthorization { s in
+            Track.log("att_result", ["status": Int(s.rawValue)])
         }
     }
 

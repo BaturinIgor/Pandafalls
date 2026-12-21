@@ -185,5 +185,12 @@
 "x2_done": "Mynten är redan dubblade",
 "yes": "Ja",
 "piggy_add": "+%d i honungskrukan",
-"booster_opens": "Från nivå %d"
+"booster_opens": "Från nivå %d",
+"have_of": "Du har %d av %d",
+"vibration": "Vibration",
+"credits": "Medverkande",
+"continue": "Fortsätt",
+"att_title": "Reklam som passar dig",
+"att_text": "I det här spelet tittar du bara på belöningsvideor när du själv vill. I nästa steg kan du tillåta att de väljs efter dina intressen. Du kan ändra det när som helst i telefonens inställningar.",
+"exp_chapter_title": "Kapitel %d: %@"
 }

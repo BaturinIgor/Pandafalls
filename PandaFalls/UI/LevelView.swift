@@ -30,6 +30,8 @@ struct LevelScreen: View {
 struct LevelView: View {
     /// levels won in a row via "Continue" without visiting home (home every 5th at the latest)
     static var streak = 0
+    /// expedition chapters claimed when the game last sent the player home for a waiting chapter
+    static var expPulledAt = -1
     let level: Int
     @ObservedObject var session: GameSession
     @ObservedObject private var player = Player.shared
@@ -73,6 +75,15 @@ struct LevelView: View {
                         // hidden under any result popup (its ribbon would cover it on small phones)
                         .opacity((tutorial && session.state != .playing) || showWin || showLose ? 0 : 1)
                         .animation(.easeOut(duration: 0.3), value: session.state)
+                        .animation(.easeInOut(duration: 0.25), value: plaqueText)
+                        .onChange(of: leakNow) { on in
+                            leakHoldTask?.cancel()
+                            if on { leakHold = true; return }
+                            leakHoldTask = Task { @MainActor in
+                                try? await Task.sleep(nanoseconds: 2_000_000_000)
+                                if !Task.isCancelled { leakHold = false }
+                            }
+                        }
                     // the board takes every point left between the top and bottom bars; its island
                     // spills out under them (drawn first), the tiles never do
                     GeometryReader { bg in
@@ -342,7 +353,8 @@ struct LevelView: View {
         session.state == .playing && (!session.flow.mixed.isEmpty || !session.flow.spoiled.isEmpty)
     }
     /// the leak warning only after the player's first move (some levels start with water in a leak)
-    private var leakShown: Bool {
+    private var leakShown: Bool { (leakNow || leakHold) && session.state == .playing }
+    private var leakNow: Bool {
         !session.flow.leaking.isEmpty && session.state == .playing && session.movesLeft < session.movesGranted
     }
     private var plaqueIcon: String? {
@@ -356,6 +368,9 @@ struct LevelView: View {
 
     // MARK: results
 
+    /// the "Leak!" plaque stays for 2 s after the last leak closes, so it does not blink on every turn
+    @State private var leakHold = false
+    @State private var leakHoldTask: Task<Void, Never>?
     @State private var shellsWon = 0
     /// gems this win put into the honey jug (shown on the win popup)
     @State private var piggyWon = 0
@@ -501,14 +516,16 @@ struct LevelView: View {
     private func next() {
         Sound.shared.play(.tick)
         Player.shared.refillLives()
-        Ads.shared.askTrackingIfNeeded(level: level)
         let p = Player.shared
         if replay { Router.shared.go(.map); return }
         // Home when there is something to do there; otherwise keep playing (at most 5 levels in a row).
         let canBuild = (p.nextStepCost.map { p.save.stars >= $0 } ?? false)
             || (p.nextStepCost == nil && !p.allIslandsDone)              // island done, the next one waits
             || (p.allIslandsDone && p.save.stars >= Player.starChestCost)
-        let homeWaits = canBuild || p.giftWaitsAtHome || Expedition.claimable(p.save) || Expedition.introPending
+        // a chapter waiting in the expedition calls the player home once, not after every win
+        let expWaits = Expedition.claimable(p.save) && LevelView.expPulledAt != p.save.expClaimed
+        if expWaits { LevelView.expPulledAt = p.save.expClaimed }
+        let homeWaits = canBuild || p.giftWaitsAtHome || expWaits || Expedition.introPending
         LevelView.streak += 1
         if !homeWaits && p.hasLives && LevelView.streak < 5 {
             Router.shared.go(.level(p.save.level))
@@ -531,6 +548,7 @@ struct TutorialPlaque: View {
                 // long lesson texts (de, tr, fr…) wrap to a 2nd line, never "…"
                 // (same 48 pt height, so the board never jumps)
                 GameText(text, size: text.count > 34 ? 14 : 16, lines: 2)
+                    .id(text).transition(.opacity)   // a new line fades in, it never snaps
             }
             .padding(.horizontal, 22)
             .padding(.vertical, 3)

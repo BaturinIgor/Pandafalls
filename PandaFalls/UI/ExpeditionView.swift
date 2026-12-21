@@ -82,7 +82,7 @@ struct ExpeditionView: View {
     }
 
     private func title(_ i: Int) -> String {
-        i < 4 ? L("exp_chapter", i + 1) + ". " + L("exp_ch\(i + 1)") : L("exp_prize")
+        i < 4 ? L("exp_chapter_title", i + 1, L("exp_ch\(i + 1)")) : L("exp_prize")
     }
 
     private func card(_ i: Int, width: CGFloat, open: Bool, small: Bool) -> some View {
@@ -106,7 +106,7 @@ struct ExpeditionView: View {
                 .blur(radius: open ? 0 : 2)
                 .animation(.easeInOut(duration: 0.6), value: open)
                 if !open {
-                    Sprite("ov_lock").frame(width: 70, height: 70)
+                    Sprite("badge_lock").frame(width: 64, height: 64)
                 }
             }
             .frame(width: width, height: h)

@@ -185,5 +185,12 @@
 "x2_done": "코인이 이미 2배가 됐어요",
 "yes": "네",
 "piggy_add": "꿀단지에 +%d",
-"booster_opens": "레벨 %d에서 열림"
+"booster_opens": "레벨 %d에서 열림",
+"have_of": "보유 %d / 필요 %d",
+"vibration": "진동",
+"credits": "크레딧",
+"continue": "계속",
+"att_title": "맞춤 광고",
+"att_text": "이 게임의 보상 영상은 원할 때만 봅니다. 다음 단계에서 관심사에 맞는 영상을 보여 주도록 허용할 수 있어요. 휴대폰 설정에서 언제든지 바꿀 수 있습니다.",
+"exp_chapter_title": "%d장: %@"
 }

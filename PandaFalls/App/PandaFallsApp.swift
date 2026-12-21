@@ -62,7 +62,9 @@ final class Router: ObservableObject {
     @Published var shop = false
     @Published var offer = false
     @Published var lives = false
-    @Published var reward: ShopItem?
+    @Published var reward: ShopItem? { didSet { if reward != nil { rewardSeq += 1 } } }
+    /// counts shown "Thank you!" popups: each one is a fresh view, also for the same item twice in a row
+    private(set) var rewardSeq = 0
     /// a one-item offer popup (stuck pack, expedition backpack)
     @Published var special: ShopItem?
     /// a chest's contents (star chest, expedition chapter)
@@ -187,6 +189,7 @@ struct RootView: View {
             }
             if let item = router.reward {
                 RewardPopup(item: item, close: { withAnimation(.easeInOut(duration: 0.25)) { router.reward = nil } })
+                    .id(router.rewardSeq)   // a second purchase in a row shows its own popup from the start
                     .transition(.opacity)
             }
             if let p = router.prize {

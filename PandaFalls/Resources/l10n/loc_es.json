@@ -185,5 +185,12 @@
 "x2_done": "Monedas ya duplicadas",
 "yes": "Sí",
 "piggy_add": "+%d a la jarra de miel",
-"booster_opens": "Desde el nivel %d"
+"booster_opens": "Desde el nivel %d",
+"have_of": "Tienes %d de %d",
+"vibration": "Vibración",
+"credits": "Créditos",
+"continue": "Continuar",
+"att_title": "Anuncios a tu gusto",
+"att_text": "En este juego solo ves vídeos con recompensa si tú quieres. En el siguiente paso puedes permitir que se elijan según tus intereses. Puedes cambiarlo cuando quieras en los ajustes del teléfono.",
+"exp_chapter_title": "Capítulo %d: %@"
 }

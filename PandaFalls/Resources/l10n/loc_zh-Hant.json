@@ -185,5 +185,12 @@
 "x2_done": "金幣已翻倍",
 "yes": "好的",
 "piggy_add": "蜂蜜罐 +%d",
-"booster_opens": "第%d關解鎖"
+"booster_opens": "第%d關解鎖",
+"have_of": "擁有 %d / 需要 %d",
+"vibration": "震動",
+"credits": "製作名單",
+"continue": "繼續",
+"att_title": "更合適的廣告",
+"att_text": "遊戲裡的獎勵影片只在你願意時觀看。下一步你可以允許依興趣為你挑選影片。之後隨時可以在手機設定裡更改。",
+"exp_chapter_title": "第%d章 %@"
 }

@@ -185,5 +185,12 @@
 "x2_done": "Xu đã được nhân đôi",
 "yes": "Có",
 "piggy_add": "+%d vào hũ mật ong",
-"booster_opens": "Mở ở màn %d"
+"booster_opens": "Mở ở màn %d",
+"have_of": "Bạn có %d trên %d",
+"vibration": "Rung",
+"credits": "Ghi công",
+"continue": "Tiếp tục",
+"att_title": "Quảng cáo phù hợp",
+"att_text": "Trong trò chơi này, bạn chỉ xem video nhận thưởng khi muốn. Ở bước tiếp theo, bạn có thể cho phép chọn video theo sở thích của mình. Bạn có thể đổi lại bất cứ lúc nào trong cài đặt điện thoại.",
+"exp_chapter_title": "Chương %d: %@"
 }

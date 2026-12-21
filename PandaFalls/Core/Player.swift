@@ -26,6 +26,7 @@ struct PlayerSave: Codable, Equatable {
     var boosters: [String: Int] = ["compass": 3, "hammer": 1, "turn": 1]
     var sound = true
     var music = true
+    var haptics = true
     /// Daily gift: last claimed day ("2026-12-16") and the streak (1...7, then it loops).
     var giftDay: String = ""
     var giftStreak: Int = 0
@@ -90,6 +91,7 @@ struct PlayerSave: Codable, Equatable {
         boosters = (try? c.decode([String: Int].self, forKey: .boosters)) ?? z.boosters
         sound = (try? c.decode(Bool.self, forKey: .sound)) ?? z.sound
         music = (try? c.decode(Bool.self, forKey: .music)) ?? z.music
+        haptics = (try? c.decode(Bool.self, forKey: .haptics)) ?? z.haptics
         giftDay = (try? c.decode(String.self, forKey: .giftDay)) ?? z.giftDay
         giftStreak = (try? c.decode(Int.self, forKey: .giftStreak)) ?? z.giftStreak
         tutorialDone = (try? c.decode(Bool.self, forKey: .tutorialDone)) ?? z.tutorialDone
@@ -151,8 +153,10 @@ enum Prices {
     }
     /// +5 moves on the lose popup: 50, 90, 150, then +60 each time within one attempt
     /// (the $0.99 pack of 100 gems always covers the next one).
+    /// and never above the cap (150 by default): no endless price climb on one level.
     static func plus5(_ bought: Int) -> Int {
-        Remote.ints("price_plus5", [50, 90, 150])[min(bought, 2)] + max(0, bought - 2) * Remote.int("price_plus5_step", 60)
+        min(Remote.int("price_plus5_max", 150),
+            Remote.ints("price_plus5", [50, 90, 150])[min(bought, 2)] + max(0, bought - 2) * Remote.int("price_plus5_step", 60))
     }
     /// Out of lives: all 5 back for gems, or unlimited lives for a while.
     static let refillLives = 60
@@ -450,9 +454,14 @@ enum LevelKind {
     case normal, boss, golden
     static func of(_ n: Int) -> LevelKind {
         if n >= 10 && n % 10 == 0 { return .boss }
-        if n > 8 && n % 8 == 4 && LevelStore.shared.introMechanic(n) == nil { return .golden }
+        // never golden: a level that teaches something (a mechanic or a booster) and a honey level
+        // (gold and honey water look alike, worse for colour-blind players)
+        if n > 8 && n % 8 == 4 && LevelStore.shared.introMechanic(n) == nil
+            && !boosterLessonLevels.contains(n) && !LevelStore.shared.has("honey", n) { return .golden }
         return .normal
     }
+    /// the levels where a booster is given and taught (compass, free turn, hammer)
+    static let boosterLessonLevels: Set<Int> = [5, 8, 12]
     var coinFactor: Int { self == .boss ? 2 : (self == .golden ? 3 : 1) }
 }
 

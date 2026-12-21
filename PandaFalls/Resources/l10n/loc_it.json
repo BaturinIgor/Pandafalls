@@ -8,7 +8,7 @@
 "attempt_closed": "Vite finite: tentativo chiuso",
 "backpack_sub": "Conchiglie subito e regali per il viaggio",
 "backpack_title": "Zaino dell'esploratore",
-"best": "Più conveniente",
+"best": "Conviene",
 "bonus_moves": "Regalo: +3 mosse in questo livello",
 "booster_later": "I potenziamenti si aprono dopo il primo livello",
 "boss_level": "Boss! Livello %d · monete ×2",
@@ -185,5 +185,12 @@
 "x2_done": "Monete già raddoppiate",
 "yes": "Sì",
 "piggy_add": "+%d nel vaso di miele",
-"booster_opens": "Dal livello %d"
+"booster_opens": "Dal livello %d",
+"have_of": "Hai %d su %d",
+"vibration": "Vibrazione",
+"credits": "Crediti",
+"continue": "Continua",
+"att_title": "Annunci su misura",
+"att_text": "In questo gioco guardi i video con ricompensa solo se vuoi. Nel prossimo passaggio puoi permettere che vengano scelti in base ai tuoi interessi. Puoi cambiare idea quando vuoi nelle impostazioni del telefono.",
+"exp_chapter_title": "Capitolo %d: %@"
 }

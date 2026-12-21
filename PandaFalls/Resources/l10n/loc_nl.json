@@ -185,5 +185,12 @@
 "x2_done": "Munten al verdubbeld",
 "yes": "Ja",
 "piggy_add": "+%d in de honingpot",
-"booster_opens": "Vanaf level %d"
+"booster_opens": "Vanaf level %d",
+"have_of": "Je hebt %d van %d",
+"vibration": "Trillen",
+"credits": "Credits",
+"continue": "Doorgaan",
+"att_title": "Advertenties die passen",
+"att_text": "In dit spel kijk je alleen beloningsvideo's als je dat zelf wilt. In de volgende stap kun je toestaan dat ze op je interesses worden afgestemd. Je kunt dit altijd wijzigen in de instellingen van je telefoon.",
+"exp_chapter_title": "Hoofdstuk %d: %@"
 }

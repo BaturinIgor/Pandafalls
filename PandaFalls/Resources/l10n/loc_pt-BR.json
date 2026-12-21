@@ -185,5 +185,12 @@
 "x2_done": "Moedas já dobradas",
 "yes": "Sim",
 "piggy_add": "+%d no pote de mel",
-"booster_opens": "A partir do nível %d"
+"booster_opens": "A partir do nível %d",
+"have_of": "Você tem %d de %d",
+"vibration": "Vibração",
+"credits": "Créditos",
+"continue": "Continuar",
+"att_title": "Anúncios do seu jeito",
+"att_text": "Neste jogo você só assiste a vídeos com recompensa se quiser. No próximo passo você pode permitir que eles sejam escolhidos pelos seus interesses. Dá para mudar isso a qualquer momento nos ajustes do telefone.",
+"exp_chapter_title": "Capítulo %d: %@"
 }

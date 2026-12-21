@@ -49,12 +49,12 @@ struct ShopPopup: View {
                         if coinsTab {
                             if Piggy.on { piggyBanner(width: w - 40) }
                             if Offers.coins {
-                                HStack(spacing: 8) { ForEach(ShopItem.coinPacks) { packCell($0, size: cell) } }
+                                HStack(spacing: 8) { ForEach(ShopItem.coinPacks) { packCell($0, size: cell, compact: compact) } }
                             }
                         } else {
-                            if !player.save.starterBought { starterBanner(width: w - 40) }
+                            if !player.save.starterBought { starterBanner(width: w - 40, compact: compact) }
                             LazyVGrid(columns: Array(repeating: GridItem(.fixed(cell), spacing: 8), count: 3), spacing: 8) {
-                                ForEach(ShopItem.gemPacks) { packCell($0, size: cell) }
+                                ForEach(ShopItem.gemPacks) { packCell($0, size: cell, compact: compact) }
                             }
                         }
                         Button { Task { await store.restore() } } label: {
@@ -63,7 +63,7 @@ struct ShopPopup: View {
                         }
                         .buttonStyle(PressStyle())
                     }
-                    .padding(.vertical, g.size.height < 700 ? 14 : 22)
+                    .padding(.vertical, g.size.height < 700 ? 10 : 22)
                 }
                 .frame(width: w)
                 .fixedSize(horizontal: false, vertical: true)
@@ -119,14 +119,14 @@ struct ShopPopup: View {
         .frame(width: width, height: 96)
     }
 
-    private func starterBanner(width: CGFloat) -> some View {
+    private func starterBanner(width: CGFloat, compact: Bool = false) -> some View {
         Button { Router.shared.openOffer() } label: {
             ZStack {
                 Stretch("panel_plank", cap: 0.3)
                 HStack(spacing: 8) {
-                    Sprite("offer_bundle").frame(width: 58, height: 66)
+                    Sprite("offer_bundle").frame(width: compact ? 50 : 58, height: compact ? 56 : 66)
                     VStack(alignment: .leading, spacing: 2) {
-                        GameText(L("starter"), size: 17, lines: 2, align: .leading)
+                        GameText(L("starter"), size: compact ? 15 : 17, lines: 2, align: .leading)
                         GameText(L("starter_sub"), size: 12, lines: 2, align: .leading)
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
@@ -138,28 +138,29 @@ struct ShopPopup: View {
                 }
                 .padding(.horizontal, 12)
             }
-            .frame(width: width, height: 92)
+            .frame(width: width, height: compact ? 74 : 92)
         }
         .buttonStyle(PressStyle())
         .pulse(0.03)
     }
 
-    private func packCell(_ item: ShopItem, size: CGFloat) -> some View {
+    /// `compact` (iPhone SE): shorter cells, so the sheet fits between the HUD pills and the bottom menu
+    private func packCell(_ item: ShopItem, size: CGFloat, compact: Bool = false) -> some View {
         let busy = store.busy != nil
         return Button { Task { await store.buy(item) } } label: {
             ZStack(alignment: .top) {
                 Stretch("panel_board", cap: 0.3)
                 VStack(spacing: 2) {
-                    Sprite(item.art).frame(width: size * 0.72, height: size * 0.62)
+                    Sprite(item.art).frame(width: size * (compact ? 0.6 : 0.72), height: size * (compact ? 0.5 : 0.62))
                     GameText(fmtFull(item.gems > 0 ? item.gems : item.coins), size: 16)
                     GameText(item.bonus > 0 ? "+\(item.bonus)%" : " ", size: 13)
                     ZStack {
                         Stretch(busy ? "btn_grey" : "btn_green", cap: 0.3)
                         GameText(store.price(item), size: 14)
                     }
-                    .frame(width: size - 14, height: 34)
+                    .frame(width: size - 14, height: compact ? 30 : 34)
                 }
-                .padding(.top, 10)
+                .padding(.top, compact ? 8 : 10)
                 if let l = item.label {
                     ZStack {
                         Sprite(l == "best" ? "label_green" : "label_red")
@@ -169,7 +170,7 @@ struct ShopPopup: View {
                     .offset(y: -6)
                 }
             }
-            .frame(width: size, height: size * 0.62 + 116)
+            .frame(width: size, height: compact ? size * 0.5 + 96 : size * 0.62 + 116)
         }
         .buttonStyle(PressStyle())
     }
@@ -348,24 +349,7 @@ struct LivesPopup: View {
                         GameText(L("next_life", "\(t / 60):" + String(format: "%02d", t % 60)), size: 16,
                                  color: Theme.ink, outline: Theme.cream)
                     }
-                    let refillPrice = Prices.refill(missing: Player.maxLives - player.save.lives)
-                    ArtButton(art: player.save.gems >= refillPrice ? "btn_green" : "btn_orange", title: L("refill"),
-                              subtitle: L("refill_sub", refillPrice),
-                              icon: "cur_heart", width: 270, height: 70,
-                              enabled: !player.unlimited, whyDisabled: L("lives_free")) {
-                        guard !busy else { return }
-                        if player.save.gems < refillPrice { Router.shared.openShop("refill_lives"); return }
-                        busy = true
-                        if player.buyFullLives() { Sound.shared.play(.coin); close() } else { busy = false }
-                    }
-                    ArtButton(art: player.save.gems >= Prices.unlimited1h ? "btn_blue" : "btn_orange", title: L("unlimited_btn"),
-                              subtitle: L("for_gems", Prices.unlimited1h),
-                              icon: "cur_heart_inf", width: 270, height: 70) {
-                        guard !busy else { return }
-                        if player.save.gems < Prices.unlimited1h { Router.shared.openShop("unlimited_1h"); return }
-                        busy = true
-                        if player.buyUnlimitedHour() { Sound.shared.play(.coin); close() } else { busy = false }
-                    }
+                    // the free way first; a paid button that is out of reach says how far ("you have 35 of 90")
                     ArtButton(art: "btn_orange", title: L("video_life"), subtitle: ads.rewardedReady
                                 ? L("ad_lives_left", player.adLivesLeft) : L("ad_loading"),
                               icon: "ic_play", width: 270, height: 70,
@@ -375,6 +359,26 @@ struct LivesPopup: View {
                             if ok { Player.shared.noteAdLife(); Player.shared.update { $0.lives = min(Player.maxLives, $0.lives + 1) }; close() }
                             else { Router.shared.say(L("ad_not_ready")) }
                         }
+                    }
+                    let refillPrice = Prices.refill(missing: Player.maxLives - player.save.lives)
+                    ArtButton(art: player.save.gems >= refillPrice ? "btn_green" : "btn_orange", title: L("refill"),
+                              subtitle: player.save.gems >= refillPrice ? L("refill_sub", refillPrice)
+                                : L("have_of", player.save.gems, refillPrice),
+                              icon: "cur_heart", width: 270, height: 70,
+                              enabled: !player.unlimited, whyDisabled: L("lives_free")) {
+                        guard !busy else { return }
+                        if player.save.gems < refillPrice { Router.shared.openShop("refill_lives"); return }
+                        busy = true
+                        if player.buyFullLives() { Sound.shared.play(.coin); close() } else { busy = false }
+                    }
+                    ArtButton(art: player.save.gems >= Prices.unlimited1h ? "btn_blue" : "btn_orange", title: L("unlimited_btn"),
+                              subtitle: player.save.gems >= Prices.unlimited1h ? L("for_gems", Prices.unlimited1h)
+                                : L("have_of", player.save.gems, Prices.unlimited1h),
+                              icon: "cur_heart_inf", width: 270, height: 70) {
+                        guard !busy else { return }
+                        if player.save.gems < Prices.unlimited1h { Router.shared.openShop("unlimited_1h"); return }
+                        busy = true
+                        if player.buyUnlimitedHour() { Sound.shared.play(.coin); close() } else { busy = false }
                     }
                 }
                 .padding(.vertical, 20)

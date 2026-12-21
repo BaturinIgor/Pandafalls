@@ -185,5 +185,12 @@
 "x2_done": "Koin sudah digandakan",
 "yes": "Ya",
 "piggy_add": "+%d ke guci madu",
-"booster_opens": "Terbuka di level %d"
+"booster_opens": "Terbuka di level %d",
+"have_of": "Kamu punya %d dari %d",
+"vibration": "Getaran",
+"credits": "Kredit",
+"continue": "Lanjut",
+"att_title": "Iklan yang cocok",
+"att_text": "Di game ini kamu menonton video berhadiah hanya kalau mau. Di langkah berikutnya kamu bisa mengizinkan video dipilih sesuai minatmu. Kamu bisa mengubahnya kapan saja di pengaturan ponsel.",
+"exp_chapter_title": "Bab %d: %@"
 }

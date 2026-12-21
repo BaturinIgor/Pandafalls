@@ -15,6 +15,8 @@ struct HomeView: View {
     @State private var showGift = false
     @State private var showSettings = false
     @State private var showNotify = false
+    @State private var showCredits = false
+    @State private var showAtt = false
     @State private var showGallery: Bool
     /// `gallery: true` opens with the island gallery up (screenshot tests see what players see)
     init(gallery: Bool = false) { _showGallery = State(initialValue: gallery) }
@@ -79,7 +81,21 @@ struct HomeView: View {
                 }
                 if showSettings {
                     Scrim().transition(.opacity)
-                    SettingsPopup(close: { showSettings = false }).transition(.opacity)
+                    SettingsPopup(close: { showSettings = false }, credits: { showSettings = false; showCredits = true })
+                        .transition(.opacity)
+                }
+                if showCredits {
+                    Scrim().transition(.opacity)
+                    CreditsPopup(close: { showCredits = false }).transition(.opacity)
+                }
+                if showAtt {
+                    Scrim().transition(.opacity)
+                    AttPopup(next: {
+                        showAtt = false
+                        Track.log("att_preprompt")
+                        Ads.shared.askTracking()
+                    })
+                    .transition(.opacity)
                 }
                 if showGallery {
                     Scrim().transition(.opacity)
@@ -99,6 +115,8 @@ struct HomeView: View {
             .animation(.easeInOut(duration: 0.25), value: showGift)
             .animation(.easeInOut(duration: 0.25), value: showSettings)
             .animation(.easeInOut(duration: 0.25), value: showNotify)
+            .animation(.easeInOut(duration: 0.25), value: showCredits)
+            .animation(.easeInOut(duration: 0.25), value: showAtt)
             .animation(.easeInOut(duration: 0.25), value: showGallery)
             .animation(.easeInOut(duration: 0.35), value: cinema)
         }
@@ -120,6 +138,12 @@ struct HomeView: View {
                !Services.isTesting {
                 UserDefaults.standard.set(true, forKey: "starterAuto")
                 DispatchQueue.main.asyncAfter(deadline: .now() + 0.8) { Router.shared.openOffer() }
+                return
+            }
+            // the ad-tracking question: our own popup first, here at home and never over a level;
+            // the system one opens from its "Continue"
+            if Ads.shared.trackingUndecided && player.save.level >= Ads.trackingFromLevel {
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.8) { showAtt = true }
                 return
             }
             // the gift opens by itself once a day, after the first two (tutorial) levels
@@ -459,13 +483,14 @@ struct DailyGiftPopup: View {
 /// Settings: sound, music, privacy choices (Google consent form), all in our own popup.
 struct SettingsPopup: View {
     let close: () -> Void
+    var credits: () -> Void = {}
     @ObservedObject private var player = Player.shared
 
     var body: some View {
         ZStack(alignment: .topTrailing) {
             ZStack {
                 Stretch("panel_parchment", cap: 0.3)
-                VStack(spacing: 16) {
+                VStack(spacing: 12) {
                     GameText(L("settings"), size: 26, title: true)
                     row(icon: player.save.sound ? "ic_sound" : "ic_mute", title: L("sound"), on: player.save.sound) {
                         Player.shared.update { $0.sound.toggle() }
@@ -475,21 +500,34 @@ struct SettingsPopup: View {
                         Player.shared.update { $0.music.toggle() }
                         if Player.shared.save.music { Sound.shared.music("home") } else { Sound.shared.stopMusic() }
                     }
-                    ArtButton(art: "btn_blue", title: L("privacy"), width: 230, height: 54) {
+                    // the vibration icon is its own art once it is in the bundle (prompt 305)
+                    row(icon: Art.image("ic_vibro") != nil ? "ic_vibro" : "ic_gear", title: L("vibration"),
+                        on: player.save.haptics) {
+                        Player.shared.update { $0.haptics.toggle() }
+                        Sound.shared.play(.tick); Haptic.thud()
+                    }
+                    ArtButton(art: "btn_blue", title: L("privacy"), width: 230, height: 50) {
                         Ads.shared.showPrivacyOptions()
                     }
-                    ArtButton(art: "btn_green", title: L("contact_us"), width: 230, height: 54) {
+                    ArtButton(art: "btn_green", title: L("contact_us"), width: 230, height: 50) {
                         UIApplication.shared.open(Support.mailURL)
                     }
-                    Button { UIApplication.shared.open(Support.privacyURL) } label: {
-                        GameText(L("privacy_policy"), size: 14, color: Theme.ink, outline: Theme.cream).underline()
+                    HStack(spacing: 18) {
+                        Button { UIApplication.shared.open(Support.privacyURL) } label: {
+                            GameText(L("privacy_policy"), size: 13, color: Theme.ink, outline: Theme.cream, lines: 2).underline()
+                                .frame(width: 150)
+                        }
+                        Button { Sound.shared.play(.tick); credits() } label: {
+                            GameText(L("credits"), size: 13, color: Theme.ink, outline: Theme.cream).underline()
+                                .frame(width: 90)
+                        }
                     }
                     GameText("Panda Falls " + Support.version + " · ID " + Support.shortId,
                              size: 12, color: Theme.ink, outline: Theme.cream)
                 }
-                .padding(.vertical, 24)
+                .padding(.vertical, 22)
             }
-            .frame(width: 310, height: 480)
+            .frame(width: 310, height: 500)
             Button(action: close) { Sprite("btn_close").frame(width: 48, height: 48) }
                 .buttonStyle(PressStyle())
                 .offset(x: 10, y: -10)
@@ -507,6 +545,62 @@ struct SettingsPopup: View {
             .frame(width: 240)
         }
         .buttonStyle(PressStyle())
+    }
+}
+
+/// Who made the music, the sounds and the font (CC BY asks for the names to be shown in the app).
+struct CreditsPopup: View {
+    let close: () -> Void
+    private func line(_ s: String, size: CGFloat = 13) -> some View {
+        Text(s).font(Theme.font(size)).foregroundColor(Theme.ink)
+            .multilineTextAlignment(.center)
+            .frame(width: 262).fixedSize(horizontal: false, vertical: true)
+    }
+    var body: some View {
+        ZStack(alignment: .topTrailing) {
+            ZStack {
+                Stretch("panel_parchment", cap: 0.3)
+                VStack(spacing: 8) {
+                    GameText(L("credits"), size: 26, title: true)
+                    GameText(L("music"), size: 16, color: Theme.ink, outline: Theme.cream)
+                    line("Yanni Ziangos (YannZ), “Indie Meditations FREE Music Pack”, CC BY 4.0, opengameart.org")
+                    line("Cleyton Kauffman, “Snow Theme”, CC0")
+                    GameText(L("sound"), size: 16, color: Theme.ink, outline: Theme.cream)
+                    line("bart, “Level Up!”, CC BY 3.0 · spuispuin, “Won!”, CC BY 4.0, opengameart.org")
+                    line("Kenney (kenney.nl), CC0 · rubberduck, CC0")
+                    line("Nunito © The Nunito Project Authors, SIL OFL 1.1")
+                    line("Audio converted, trimmed and normalised.", size: 12)
+                    line("Panda Falls © 2026 Igor Baturin", size: 12)
+                }
+                .padding(.vertical, 22)
+            }
+            .frame(width: 310, height: 430)
+            Button(action: close) { Sprite("btn_close").frame(width: 48, height: 48) }
+                .buttonStyle(PressStyle())
+                .offset(x: 10, y: -10)
+        }
+    }
+}
+
+/// Our own words before the system tracking question (shown at home after level 6, never over a level).
+/// One button only: it leads to the system popup, where the player makes the choice.
+struct AttPopup: View {
+    let next: () -> Void
+    var body: some View {
+        ZStack {
+            Stretch("panel_parchment", cap: 0.3)
+            VStack(spacing: 12) {
+                GameText(L("att_title"), size: 24, title: true, lines: 2).frame(width: 260)
+                Sprite("panda_letter").frame(width: 110, height: 138)
+                Text(L("att_text"))
+                    .font(Theme.font(16)).foregroundColor(Theme.ink)
+                    .multilineTextAlignment(.center)
+                    .frame(width: 250).fixedSize(horizontal: false, vertical: true)
+                ArtButton(art: "btn_green", title: L("continue"), width: 220, height: 60, action: next)
+            }
+            .padding(.vertical, 22)
+        }
+        .frame(width: 310, height: 420)
     }
 }
 

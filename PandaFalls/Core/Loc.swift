@@ -145,7 +145,7 @@ enum Loc {
         "backpack_sub": ("Ракушки сразу и подарки в дорогу", "Shells right now and gifts for the road"),
         "once_only": ("Можно купить только один раз", "Can be bought only once"),
         "popular": ("Популярно", "Popular"),
-        "best": ("Выгоднее всего", "Best value"),
+        "best": ("Выгодно", "Best value"),
         "thanks": ("Спасибо!", "Thank you!"),
         "unlimited_1h": ("1 час бесконечных жизней", "1 hour of unlimited lives"),
         "refill": ("Все жизни", "All lives"),
@@ -231,6 +231,13 @@ enum Loc {
         "life_for_ad": ("Жизнь за видео", "Life for a video"),
         "ad_not_ready": ("Видео пока не готово", "Video not ready yet"),
         "moves_for_ad": ("+3 хода за видео", "+3 moves for a video"),
+        "have_of": ("У тебя %d из %d", "You have %d of %d"),
+        "vibration": ("Вибрация", "Vibration"),
+        "credits": ("Авторы", "Credits"),
+        "continue": ("Продолжить", "Continue"),
+        "att_title": ("Реклама по интересам", "Ads that fit you"),
+        "att_text": ("Видео за награды в игре смотрят только по желанию. На следующем шаге можно разрешить подбирать их по интересам. Выбор всегда можно изменить в настройках телефона.", "Reward videos in this game are always your choice. On the next step you can allow them to be picked by your interests. You can change this any time in the phone settings."),
+        "exp_chapter_title": ("Глава %d. %@", "Chapter %d: %@"),
     ]
 }
 

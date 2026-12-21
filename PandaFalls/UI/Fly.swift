@@ -102,7 +102,8 @@ private struct FlyBitView: View {
         Sprite(bit.icon)
             .frame(width: 34, height: 34)
             .scaleEffect(gone ? 0.7 : 1.15)
-            .rotationEffect(.degrees(gone && !Motion.still ? Double(bit.swing) * 2 : 0))
+            // a coin may tumble; a gem only tilts a little (a spinning gem reads as a glitch)
+            .rotationEffect(.degrees(gone && !Motion.still ? Double(bit.swing) * (bit.icon == "cur_gem" ? 0.22 : 2) : 0))
             .modifier(FlyArc(t: gone ? 1 : 0, from: CGPoint(x: bit.from.x - origin.x, y: bit.from.y - origin.y),
                              to: CGPoint(x: bit.to.x - origin.x, y: bit.to.y - origin.y), swing: bit.swing))
             .onAppear {

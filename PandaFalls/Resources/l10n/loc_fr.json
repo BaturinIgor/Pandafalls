@@ -8,7 +8,7 @@
 "attempt_closed": "Plus de vies : essai terminé",
 "backpack_sub": "Des coquillages tout de suite et des cadeaux pour la route",
 "backpack_title": "Sac d'explorateur",
-"best": "Meilleure offre",
+"best": "Top offre",
 "bonus_moves": "Cadeau : +3 coups pour ce niveau",
 "booster_later": "Les bonus s'ouvrent après le premier niveau",
 "boss_level": "Boss ! Niveau %d · pièces ×2",
@@ -185,5 +185,12 @@
 "x2_done": "Pièces déjà doublées",
 "yes": "Oui",
 "piggy_add": "+%d dans le pot de miel",
-"booster_opens": "Dès le niveau %d"
+"booster_opens": "Dès le niveau %d",
+"have_of": "Tu as %d sur %d",
+"vibration": "Vibration",
+"credits": "Crédits",
+"continue": "Continuer",
+"att_title": "Des pubs qui te plaisent",
+"att_text": "Dans ce jeu, tu regardes les vidéos à récompense seulement si tu le veux. À l'étape suivante, tu peux autoriser qu'elles soient choisies selon tes centres d'intérêt. Tu peux changer d'avis à tout moment dans les réglages du téléphone.",
+"exp_chapter_title": "Chapitre %d : %@"
 }
