@@ -139,7 +139,9 @@ struct HomeView: View {
             if !Services.isTesting && (Player.shared.startExpeditionIfNeeded() || Expedition.introPending) {
                 Expedition.introPending = false
                 DispatchQueue.main.asyncAfter(deadline: .now() + 0.8 + hold) {
-                    Router.shared.prize = Prize(title: L("exp_new"), chest: "exp_chapter_1", coins: 0, gems: 0, booster: nil,
+                    // the new season's own name and first postcard (themes take turns)
+                    let theme = Expedition.theme(Player.shared.save)
+                    Router.shared.prize = Prize(title: L(theme.newKey), chest: theme.chapters[0], coins: 0, gems: 0, booster: nil,
                                                 openExpedition: true)
                 }
                 return
@@ -220,6 +222,8 @@ struct HomeView: View {
                 }
                 .pulse(0.05, active: player.giftAvailable && player.save.level > 2)
                 .id("gift\(player.giftAvailable)")
+                // the weekend event from Remote Config (nothing when none is set)
+                WeekendCard()
             }
             Spacer(minLength: 0)
             VStack(spacing: 14) {

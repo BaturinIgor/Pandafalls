@@ -59,6 +59,13 @@ struct PlayerSave: Codable, Equatable {
     /// the run's own length and goals, fixed when it starts (Remote Config changes never hit a running season)
     var expDays = 0
     var expGoals: [Int] = []
+    /// the running season's theme id (ExpTheme; "" on saves from before themes = the first theme),
+    /// bonus chests opened this season, and the grand prizes owned besides the fountain (theme ids)
+    var expTheme = ""
+    var expBonus = 0
+    var expPrizes: [String] = []
+    /// the second "remind you?" popup (after the first claimed chapter) was shown
+    var notifyAsked2 = false
     /// transaction id -> product id of every granted purchase (to re-add it if a cloud copy lacks it)
     var paidLog: [String: String] = [:]
     /// transaction id -> gems the honey jug actually held when that purchase opened it (refunds and
@@ -118,6 +125,10 @@ struct PlayerSave: Codable, Equatable {
         piggyLast = (try? c.decode(Int.self, forKey: .piggyLast)) ?? z.piggyLast
         expDays = (try? c.decode(Int.self, forKey: .expDays)) ?? z.expDays
         expGoals = (try? c.decode([Int].self, forKey: .expGoals)) ?? z.expGoals
+        expTheme = (try? c.decode(String.self, forKey: .expTheme)) ?? z.expTheme
+        expBonus = (try? c.decode(Int.self, forKey: .expBonus)) ?? z.expBonus
+        expPrizes = (try? c.decode([String].self, forKey: .expPrizes)) ?? z.expPrizes
+        notifyAsked2 = (try? c.decode(Bool.self, forKey: .notifyAsked2)) ?? z.notifyAsked2
         paidLog = (try? c.decode([String: String].self, forKey: .paidLog)) ?? z.paidLog
         paidJug = (try? c.decode([String: Int].self, forKey: .paidJug)) ?? z.paidJug
         backpackRun = (try? c.decode(Int.self, forKey: .backpackRun)) ?? z.backpackRun
@@ -328,9 +339,10 @@ final class Player: ObservableObject {
 
     // MARK: level results
 
-    /// Coins for a win: base + 2 per move left (the "cascade"); bosses pay x2, golden levels x3.
-    static func winCoins(movesLeft: Int, level: Int = 1) -> Int {
-        (10 + 2 * movesLeft) * LevelKind.of(level).coinFactor
+    /// Coins for a win: base + 2 per move left (the "cascade"); bosses pay x2, golden levels x3;
+    /// everything twice during a "coins_x2" weekend (`event`: the running weekend event, if any).
+    static func winCoins(movesLeft: Int, level: Int = 1, event: WeekendEvent.Kind? = Weekend.kind()) -> Int {
+        (10 + 2 * movesLeft) * LevelKind.of(level).coinFactor * (event == .coinsX2 ? 2 : 1)
     }
 
     /// 1–3 stars by how much of the level's slack (budget minus the fewest taps) is left:
@@ -346,7 +358,7 @@ final class Player: ObservableObject {
     /// Replays pay a third of the coins.
     func isReplay(_ level: Int) -> Bool { level < save.level }
 
-    func win(level: Int, movesLeft: Int, total: Int = 10, need: Int = 0) {
+    func win(level: Int, movesLeft: Int, total: Int = 10, need: Int = 0, event: WeekendEvent.Kind? = Weekend.kind()) {
         let stars = Self.winStars(movesLeft: movesLeft, total: total, need: need)
         let gain = starGain(level: level, stars: stars)
         let replay = isReplay(level)
@@ -354,7 +366,7 @@ final class Player: ObservableObject {
             if level == s.level { s.level += 1 }
             s.stars += gain
             s.best[String(level)] = max(s.best[String(level)] ?? 0, stars)
-            s.coins += Self.winCoins(movesLeft: movesLeft, level: level) / (replay ? 3 : 1)
+            s.coins += Self.winCoins(movesLeft: movesLeft, level: level, event: event) / (replay ? 3 : 1)
             if Piggy.on && level >= Piggy.fromLevel && !replay { s.piggy = min(Piggy.cap, s.piggy + Piggy.perWin) }
         }
     }

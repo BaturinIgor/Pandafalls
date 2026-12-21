@@ -55,11 +55,50 @@ final class ScreenshotTests: XCTestCase {
             PrizePopup(prize: Prize(title: L("star_chest"), chest: "star_chest", coins: 250, gems: 10, booster: "hammer"), close: {}) })))
         list.append(("intro", AnyView(IntroView(done: {}))))
         list.append(("expedition", AnyView(ExpeditionView())))
+        // LiveOps states: `stage` sets the save and the weekend event each of them needs
+        list.append(("expedition_winter", AnyView(ExpeditionView())))
+        list.append(("expedition_bonus", AnyView(ExpeditionView())))
+        list.append(("home_event", AnyView(HomeView())))
+        list.append(("event_popup", AnyView(ZStack { HomeView(); Scrim()
+            WeekendPopup(event: Self.weekend(.freeCompass), close: {}) })))
         if Self.device == "store" {
             // App Store only: a golden level half solved (gold water on the board)
             list.append(("level_gold", AnyView(LevelView(level: 28, session: session(level: 28, turns: 14)))))
         }
         return list
+    }
+
+    /// a weekend event that is on right now (started an hour ago, ends in about a day)
+    private static func weekend(_ kind: WeekendEvent.Kind) -> WeekendEvent {
+        let week = 7 * 24 * 60
+        let m = WeekendEvent.minuteOfWeek(Date(), calendar: Weekend.calendar)
+        return WeekendEvent(kind: kind, from: (m + week - 60) % week, to: (m + 26 * 60) % week)
+    }
+
+    /// The save and the weekend event are global: set what a LiveOps screen shows; the returned
+    /// closure puts everything back before the next screen.
+    private func stage(_ name: String) -> () -> Void {
+        guard ["expedition_winter", "expedition_bonus", "home_event", "event_popup"].contains(name) else { return {} }
+        let before = Player.shared.save
+        var s = before
+        switch name {
+        case "expedition_winter":
+            // theme 2 in its second run: gifts, winter chapters, the festive tree as the prize
+            s.expRun = 1; s.expTheme = "winter"; s.fountain = true
+        case "expedition_bonus":
+            // every chapter claimed, one bonus chest waiting
+            s.expTheme = "winter"; s.expRun = 1; s.fountain = true; s.expPrizes = ["winter"]
+            s.expGoals = Expedition.goals; s.expClaimed = 5; s.expShells = 400 + 75
+        default:
+            // both prizes on the island next to the event card
+            s.expPrizes = ["winter"]; s.fountain = true
+            Weekend.forced = Self.weekend(name == "home_event" ? .shellsX2 : .freeCompass)
+        }
+        Player.shared.replace(s)
+        return {
+            Weekend.forced = nil
+            Player.shared.replace(before)
+        }
     }
 
     func testRenderScreens() throws {
@@ -92,6 +131,8 @@ final class ScreenshotTests: XCTestCase {
             for lang in langs {
                 Loc.lang = lang
                 for (name, view) in screens() where names.isEmpty || names.contains(name) {
+                    let unstage = stage(name)
+                    defer { unstage() }
                     let host = UIHostingController(rootView: view)
                     if #available(iOS 16.4, *) { host.safeAreaRegions = [] }
                     let width = host.sizeThatFits(in: Self.size).width

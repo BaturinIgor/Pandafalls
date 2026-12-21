@@ -242,7 +242,7 @@ struct RewardPopup: View {
         var cur: [(String, String)] = []
         if item.gems > 0 { cur.append(("cur_gem", "+" + fmtFull(item.gems))) }
         if item.coins > 0 { cur.append(("cur_coin", "+" + fmtFull(item.coins))) }
-        if item.shells > 0 { cur.append(("shell_m", "+" + fmtFull(item.shells))) }
+        if item.shells > 0 { cur.append((Expedition.theme(Player.shared.save).currencyM, "+" + fmtFull(item.shells))) }
         if !cur.isEmpty { out.append(cur) }
         if let nb = item.boosters.values.max(), nb > 0 {
             out.append([("bst_compass", "×\(nb)"), ("bst_free_turn", "×\(nb)"), ("bst_hammer", "×\(nb)")])
@@ -420,10 +420,11 @@ struct SpecialOffer: View {
                     GameText(L(stuck ? "stuck_title" : "backpack_title"), size: 24, title: true)
                     Sprite(item.art).frame(width: 190, height: 160)
                         .bob(3, period: 2.4)
-                    GameText(L(stuck ? "stuck_sub" : "backpack_sub"), size: 14, color: Theme.ink, outline: Theme.cream, lines: 2)
+                    GameText(L(stuck ? "stuck_sub" : Expedition.theme(Player.shared.save).backpackKey), size: 14,
+                             color: Theme.ink, outline: Theme.cream, lines: 2)
                         .frame(width: 270)
                     HStack(spacing: 10) {
-                        if item.shells > 0 { content("shell_m", "+\(item.shells)") }
+                        if item.shells > 0 { content(Expedition.theme(Player.shared.save).currencyM, "+\(item.shells)") }
                         if item.gems > 0 { content("cur_gems", "+\(item.gems)") }
                     }
                     HStack(spacing: 10) {

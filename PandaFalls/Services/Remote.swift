@@ -19,7 +19,10 @@ enum Remote {
                        "price_compass", "price_turn", "price_hammer", "price_plus5", "price_plus5_step", "price_plus5_max",
                        "price_life", "price_unlimited_1h", "ad_boosters_per_day",
                        "offer_stuck", "offer_backpack", "offer_piggy", "offer_coins",
-                       "piggy_per_win", "piggy_open", "piggy_cap"]
+                       "piggy_per_win", "piggy_open", "piggy_cap",
+                       // LiveOps (1.1): expedition theme, weekend event (JSON, see Core/Weekend.swift),
+                       // motion level, idle nudge, A/B group
+                       "exp_theme", "weekend", "juice", "nudge_after_s", "nudge_max", "ab_group"]
 
     /// allowed range per key: a typo in the console falls back to the default, never to a free gift
     static let ranges: [String: ClosedRange<Int>] = [
@@ -28,6 +31,7 @@ enum Remote {
         "price_plus5_step": 0...200, "price_plus5_max": 100...2000, "price_life": 5...40, "price_unlimited_1h": 30...300,
         "ad_boosters_per_day": 0...20,
         "piggy_per_win": 5...100, "piggy_open": 100...1000, "piggy_cap": 300...3000,
+        "juice": 0...2, "nudge_after_s": 3...120, "nudge_max": 0...10,
     ]
 
     static func int(_ k: String, _ def: Int) -> Int {
@@ -50,6 +54,28 @@ enum Remote {
         return def
     }
 
+    /// free text (a theme id, the weekend JSON); the reader validates it
+    static func string(_ k: String, _ def: String) -> String {
+        guard !Services.isTesting else { return def }
+        return (cache[k] as? String) ?? def
+    }
+
+    /// A/B group from the console, as a Firebase user property value: letters, digits, "_" and "-",
+    /// at most 36 characters (Firebase's limit); anything else gives "" = no group.
+    static func variant(_ raw: String?) -> String {
+        let v = (raw ?? "").trimmingCharacters(in: .whitespaces)
+        let ok = !v.isEmpty && v.count <= 36
+            && v.allSatisfy { $0.isASCII && ($0.isLetter || $0.isNumber || $0 == "_" || $0 == "-") }
+        return ok ? v : ""
+    }
+    static var abGroup: String { variant(string("ab_group", "")) }
+
+    /// Tells Analytics which A/B group this player is in (user property `rc_variant`; "none" without one).
+    static func applyVariant() {
+        let g = abGroup
+        Track.setUser("rc_variant", g.isEmpty ? "none" : g)
+    }
+
     /// comma separated ints, e.g. "50,90,150"
     static func ints(_ k: String, _ def: [Int]) -> [Int] {
         guard !Services.isTesting else { return def }
@@ -68,6 +94,7 @@ enum Remote {
     static func fetch() {
         #if canImport(FirebaseRemoteConfig)
         guard Services.firebaseOn else { return }
+        applyVariant()          // the cached group at once; the fetched one below
         let rc = RemoteConfig.remoteConfig()
         let st = RemoteConfigSettings()
         st.minimumFetchInterval = 3600
@@ -82,8 +109,31 @@ enum Remote {
             DispatchQueue.main.async {
                 cache = d
                 UserDefaults.standard.set(d, forKey: cacheKey)
+                applyVariant()
             }
         }
         #endif
     }
+}
+
+/// How much moves on screen (Remote Config `juice`): a switch against heat that needs no new build.
+/// 0 = everything, 1 = no idle motion (pulses, bobbing, glints), 2 = only the feedback of a move.
+enum Juice: Int {
+    case full = 0
+    case noIdle = 1
+    case movesOnly = 2
+
+    static var level: Juice { Juice(rawValue: Remote.int("juice", 0)) ?? .full }
+    /// idle loops may run (level 0 only)
+    static var idle: Bool { level == .full }
+    /// one-shot shows beyond a move's own feedback may run: confetti, bursts, flights (levels 0 and 1)
+    static var shows: Bool { level != .movesOnly }
+}
+
+/// The idle nudge on a level (Remote Config): seconds without a tap before the first one
+/// (`nudge_after_s`, 3…120, default 8; each next one waits twice as long) and how many per pause
+/// (`nudge_max`, 0…10, default 3; 0 switches the nudge off).
+enum Nudge {
+    static var afterSeconds: Int { Remote.int("nudge_after_s", 8) }
+    static var perPause: Int { Remote.int("nudge_max", 3) }
 }
