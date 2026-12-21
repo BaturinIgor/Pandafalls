@@ -9,7 +9,7 @@
 "backpack_sub": "Snäckor direkt och gåvor för resan",
 "backpack_title": "Upptäckarens ryggsäck",
 "best": "Bästa köpet",
-"bonus_moves": "Gåva: +3 drag på den här nivån",
+"bonus_moves": "Gåva: +%d drag på den här nivån",
 "booster_later": "Boosters öppnas efter första nivån",
 "boss_level": "Boss! Nivå %d · mynt ×2",
 "bst_compass_text": "Visar en ruta som behöver vridas",
@@ -119,8 +119,8 @@
 "next": "Fortsätt",
 "next_island": "Nästa ö",
 "next_life": "Nästa liv om %@",
-"next_try_compass": "Nästa försök: +3 drag och en kompass",
-"next_try_moves": "Nästa försök: +3 bonusdrag",
+"next_try_compass": "Nästa försök: +%d drag och en kompass",
+"next_try_moves": "Nästa försök: +%d bonusdrag",
 "no_lives": "Slut på liv",
 "not_now": "Inte nu",
 "nothing_to_restore": "Inget att återställa",
@@ -222,5 +222,9 @@
 "jam_title": "Brickan sitter fast",
 "jam_text": "Den har inga vridningar kvar och ligger fel. Börja om nivån eller vrid den med en booster.",
 "jam_free": "Gratis den här gången",
-"no_turns": "Inga vridningar kvar"
+"no_turns": "Inga vridningar kvar",
+"dda_hint": "Pandans tips: börja med det här röret",
+"praise_1": "Snyggt!",
+"praise_2": "Super!",
+"praise_3": "Lysande!"
 }

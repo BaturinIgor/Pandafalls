@@ -9,7 +9,7 @@
 "backpack_sub": "立即獲得貝殼，還有路上的禮物",
 "backpack_title": "探險家背包",
 "best": "最划算",
-"bonus_moves": "禮物：本關+3步",
+"bonus_moves": "禮物：本關+%d步",
 "booster_later": "道具在第一關之後開放",
 "boss_level": "頭目關！第%d關 · 金幣×2",
 "bst_compass_text": "指出需要轉動的格子",
@@ -119,8 +119,8 @@
 "next": "繼續",
 "next_island": "下一座島",
 "next_life": "下一條生命：%@",
-"next_try_compass": "下次嘗試：+3步和一個指南針",
-"next_try_moves": "下次嘗試：贈送+3步",
+"next_try_compass": "下次嘗試：+%d步和一個指南針",
+"next_try_moves": "下次嘗試：贈送+%d步",
 "no_lives": "生命用完了",
 "not_now": "以後再說",
 "nothing_to_restore": "沒有可恢復的購買",
@@ -222,5 +222,9 @@
 "jam_title": "石板卡住了",
 "jam_text": "轉動次數用完了，方向還不對。重新開始本關，或用道具轉動它。",
 "jam_free": "這次免費",
-"no_turns": "沒有轉動次數了"
+"no_turns": "沒有轉動次數了",
+"dda_hint": "熊貓提示：先從這根管子開始",
+"praise_1": "真棒！",
+"praise_2": "太棒了！",
+"praise_3": "完美！"
 }

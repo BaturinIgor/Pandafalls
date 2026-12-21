@@ -9,7 +9,7 @@
 "backpack_sub": "Hemen deniz kabukları ve yol için hediyeler",
 "backpack_title": "Kâşif sırt çantası",
 "best": "En avantajlı",
-"bonus_moves": "Hediye: bu bölüm için +3 hamle",
+"bonus_moves": "Hediye: bu bölüm için +%d hamle",
 "booster_later": "Güçlendiriciler ilk bölümden sonra açılır",
 "boss_level": "Patron! Bölüm %d · altın ×2",
 "bst_compass_text": "Çevrilmesi gereken bir karoyu gösterir",
@@ -119,8 +119,8 @@
 "next": "Devam",
 "next_island": "Sonraki ada",
 "next_life": "Sonraki can: %@",
-"next_try_compass": "Sonraki deneme: +3 hamle ve pusula",
-"next_try_moves": "Sonraki deneme: +3 bonus hamle",
+"next_try_compass": "Sonraki deneme: +%d hamle ve pusula",
+"next_try_moves": "Sonraki deneme: +%d bonus hamle",
 "no_lives": "Can kalmadı",
 "not_now": "Şimdi değil",
 "nothing_to_restore": "Geri yüklenecek bir şey yok",
@@ -222,5 +222,9 @@
 "jam_title": "Taş sıkıştı",
 "jam_text": "Dönüş hakkı bitti ve yanlış duruyor. Seviyeye yeniden başla ya da güçlendiriciyle çevir.",
 "jam_free": "Bu sefer ücretsiz",
-"no_turns": "Dönüş hakkı bitti"
+"no_turns": "Dönüş hakkı bitti",
+"dda_hint": "Pandanın ipucu: bu borudan başla",
+"praise_1": "Harika!",
+"praise_2": "Süper!",
+"praise_3": "Muhteşem!"
 }

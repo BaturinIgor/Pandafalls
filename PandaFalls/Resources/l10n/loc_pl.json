@@ -9,7 +9,7 @@
 "backpack_sub": "Muszelki od razu i prezenty na drogę",
 "backpack_title": "Plecak odkrywcy",
 "best": "Najtaniej",
-"bonus_moves": "Prezent: +3 ruchy na tym poziomie",
+"bonus_moves": "Prezent na tym poziomie: ruchy +%d",
 "booster_later": "Wzmocnienia odblokują się po pierwszym poziomie",
 "boss_level": "Boss! Poziom %d · monety ×2",
 "bst_compass_text": "Pokazuje kafelek do obrócenia",
@@ -119,8 +119,8 @@
 "next": "Dalej",
 "next_island": "Następna wyspa",
 "next_life": "Następne życie za %@",
-"next_try_compass": "Następna próba: +3 ruchy i kompas",
-"next_try_moves": "Następna próba: +3 ruchy w prezencie",
+"next_try_compass": "Następna próba: ruchy +%d i kompas",
+"next_try_moves": "Następna próba, prezent: ruchy +%d",
 "no_lives": "Brak żyć",
 "not_now": "Nie teraz",
 "nothing_to_restore": "Nie ma nic do przywrócenia",
@@ -222,5 +222,9 @@
 "jam_title": "Płytka utknęła",
 "jam_text": "Skończyły się jej obroty, a leży źle. Zacznij poziom od nowa albo obróć ją wzmocnieniem.",
 "jam_free": "Tym razem za darmo",
-"no_turns": "Brak obrotów"
+"no_turns": "Brak obrotów",
+"dda_hint": "Rada pandy: zacznij od tej rury",
+"praise_1": "Świetnie!",
+"praise_2": "Super!",
+"praise_3": "Wspaniale!"
 }

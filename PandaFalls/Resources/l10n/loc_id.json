@@ -9,7 +9,7 @@
 "backpack_sub": "Kerang sekarang dan hadiah untuk perjalanan",
 "backpack_title": "Ransel penjelajah",
 "best": "Paling hemat",
-"bonus_moves": "Hadiah: +3 langkah untuk level ini",
+"bonus_moves": "Hadiah: +%d langkah untuk level ini",
 "booster_later": "Booster terbuka setelah level pertama",
 "boss_level": "Bos! Level %d · koin ×2",
 "bst_compass_text": "Menunjukkan ubin yang perlu diputar",
@@ -119,8 +119,8 @@
 "next": "Lanjut",
 "next_island": "Pulau berikutnya",
 "next_life": "Nyawa berikutnya dalam %@",
-"next_try_compass": "Percobaan berikutnya: +3 langkah dan kompas",
-"next_try_moves": "Percobaan berikutnya: +3 langkah bonus",
+"next_try_compass": "Percobaan berikutnya: +%d langkah dan kompas",
+"next_try_moves": "Percobaan berikutnya: +%d langkah bonus",
 "no_lives": "Nyawa habis",
 "not_now": "Nanti",
 "nothing_to_restore": "Tidak ada yang dipulihkan",
@@ -222,5 +222,9 @@
 "jam_title": "Ubin macet",
 "jam_text": "Jatah putarnya habis dan posisinya salah. Ulangi level atau putar dengan booster.",
 "jam_free": "Kali ini gratis",
-"no_turns": "Jatah putar habis"
+"no_turns": "Jatah putar habis",
+"dda_hint": "Saran panda: mulai dari pipa ini",
+"praise_1": "Bagus!",
+"praise_2": "Mantap!",
+"praise_3": "Luar biasa!"
 }

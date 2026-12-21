@@ -21,6 +21,9 @@ final class Cloud {
     private var pulled = false
     /// the save revision last sent: any change since (gems or boosters spent too) is sent on going to background
     private var pushedRev = -1
+    /// a read is under way / when the last one failed (it is tried again, not more than twice a minute)
+    private var pulling = false
+    private var pullFailedAt = Date.distantPast
 
     /// anonymous Firebase id: the key of the cloud save, shown in Settings for support
     var uid: String? {
@@ -35,10 +38,16 @@ final class Cloud {
     func push(force: Bool = false) {
         #if canImport(FirebaseAuth) && canImport(FirebaseFirestore)
         guard Services.firebaseOn else { return }
-        guard pulled else { pending = true; return }
+        guard pulled else {
+            // the first read failed (launched with no network): nothing is written until one succeeds,
+            // or a reinstall could overwrite real progress. So try the read again from here.
+            pending = true
+            if !pulling && Date().timeIntervalSince(pullFailedAt) > 30 { pull() }
+            return
+        }
         guard force || Date().timeIntervalSince(lastWrite) > 60 else { pending = true; return }
         lastWrite = Date()
-        pushedRev = Player.shared.save.rev
+        let rev = Player.shared.save.rev
         pending = false
         let s = Player.shared.save
         let data: [String: Any] = [
@@ -58,7 +67,10 @@ final class Cloud {
                 let uid: String
                 if let u = Auth.auth().currentUser { uid = u.uid } else { uid = try await Auth.auth().signInAnonymously().user.uid }
                 try await Firestore.firestore().collection("players").document(uid).setData(data, merge: true)
+                await MainActor.run { self.pushedRev = max(self.pushedRev, rev) }
             } catch {
+                // not sent: the next push or the way to the background tries again
+                await MainActor.run { self.pending = true; self.pushedRev = -1 }
                 Track.log("cloud_fail", ["error": String(error.localizedDescription.prefix(90))])
             }
         }
@@ -69,8 +81,10 @@ final class Cloud {
     /// (higher revision), e.g. after a reinstall. Purchases granted on either side are kept.
     func pull() {
         #if canImport(FirebaseAuth) && canImport(FirebaseFirestore)
-        guard Services.firebaseOn else { return }
+        guard Services.firebaseOn, !pulling else { return }
+        pulling = true
         Task { @MainActor in
+            defer { pulling = false }
             do {
                 let uid: String
                 if let u = Auth.auth().currentUser { uid = u.uid } else { uid = try await Auth.auth().signInAnonymously().user.uid }
@@ -85,6 +99,7 @@ final class Cloud {
                     push(force: true)   // the cloud now holds this exact copy: it won't win again
                 }
             } catch {
+                pullFailedAt = Date()
                 Track.log("cloud_fail", ["error": String(error.localizedDescription.prefix(90)), "op": "read"])
             }
         }
@@ -99,8 +114,9 @@ final class Cloud {
             if tx.hasPrefix("r") {
                 // a refund this phone saw: take back that purchase from the cloud copy too
                 let orig = String(tx.dropFirst())
+                // (the list of granted purchases is kept short; the paid log still knows an old one)
                 if let pid = local.paidLog[orig] ?? cloud.paidLog[orig], let item = ShopItem.find(pid),
-                   m.grantedTx.contains(orig) {
+                   m.grantedTx.contains(orig) || m.paidLog[orig] != nil {
                     if let j = local.paidJug[orig] { m.paidJug[orig] = j }
                     Store.remove(item, tx: orig, from: &m)
                 }

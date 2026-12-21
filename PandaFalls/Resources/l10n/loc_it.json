@@ -9,7 +9,7 @@
 "backpack_sub": "Conchiglie subito e regali per il viaggio",
 "backpack_title": "Zaino dell'esploratore",
 "best": "Conviene",
-"bonus_moves": "Regalo: +3 mosse in questo livello",
+"bonus_moves": "Regalo: +%d mosse in questo livello",
 "booster_later": "I potenziamenti si aprono dopo il primo livello",
 "boss_level": "Boss! Livello %d · monete ×2",
 "bst_compass_text": "Mostra una tessera da girare",
@@ -119,8 +119,8 @@
 "next": "Continua",
 "next_island": "Isola successiva",
 "next_life": "Prossima vita tra %@",
-"next_try_compass": "Prossimo tentativo: +3 mosse e una bussola",
-"next_try_moves": "Prossimo tentativo: +3 mosse bonus",
+"next_try_compass": "Prossimo tentativo: +%d mosse e una bussola",
+"next_try_moves": "Prossimo tentativo: +%d mosse bonus",
 "no_lives": "Vite finite",
 "not_now": "Non ora",
 "nothing_to_restore": "Niente da ripristinare",
@@ -222,5 +222,9 @@
 "jam_title": "Lastra bloccata",
 "jam_text": "Ha finito i giri ed è messa male. Ricomincia il livello o girala con un potenziamento.",
 "jam_free": "Gratis stavolta",
-"no_turns": "Giri finiti"
+"no_turns": "Giri finiti",
+"dda_hint": "Consiglio del panda: inizia da questo tubo",
+"praise_1": "Ottimo!",
+"praise_2": "Super!",
+"praise_3": "Magnifico!"
 }

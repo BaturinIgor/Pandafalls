@@ -9,7 +9,7 @@
 "backpack_sub": "Des coquillages tout de suite et des cadeaux pour la route",
 "backpack_title": "Sac d'explorateur",
 "best": "Top offre",
-"bonus_moves": "Cadeau : +3 coups pour ce niveau",
+"bonus_moves": "Cadeau : +%d coups pour ce niveau",
 "booster_later": "Les bonus s'ouvrent après le premier niveau",
 "boss_level": "Boss ! Niveau %d · pièces ×2",
 "bst_compass_text": "Montre une case à tourner",
@@ -119,8 +119,8 @@
 "next": "Continuer",
 "next_island": "Île suivante",
 "next_life": "Vie suivante dans %@",
-"next_try_compass": "Prochain essai : +3 coups et une boussole",
-"next_try_moves": "Prochain essai : +3 coups offerts",
+"next_try_compass": "Prochain essai : +%d coups et une boussole",
+"next_try_moves": "Prochain essai : +%d coups offerts",
 "no_lives": "Plus de vies",
 "not_now": "Pas maintenant",
 "nothing_to_restore": "Rien à restaurer",
@@ -222,5 +222,9 @@
 "jam_title": "Dalle bloquée",
 "jam_text": "Elle n'a plus de tours et elle est mal placée. Recommence le niveau ou tourne-la avec un bonus.",
 "jam_free": "Gratuit cette fois",
-"no_turns": "Plus de tours"
+"no_turns": "Plus de tours",
+"dda_hint": "Conseil du panda : commence par ce tuyau",
+"praise_1": "Bravo !",
+"praise_2": "Super !",
+"praise_3": "Magnifique !"
 }

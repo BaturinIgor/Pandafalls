@@ -9,7 +9,7 @@
 "backpack_sub": "Nu schelpen en cadeaus voor onderweg",
 "backpack_title": "Ontdekkersrugzak",
 "best": "Beste deal",
-"bonus_moves": "Cadeau: +3 zetten voor dit level",
+"bonus_moves": "Cadeau: +%d zetten voor dit level",
 "booster_later": "Boosters gaan open na het eerste level",
 "boss_level": "Baas! Level %d · munten ×2",
 "bst_compass_text": "Wijst een tegel aan die gedraaid moet worden",
@@ -119,8 +119,8 @@
 "next": "Verder",
 "next_island": "Volgend eiland",
 "next_life": "Volgend leven over %@",
-"next_try_compass": "Volgende poging: +3 zetten en een kompas",
-"next_try_moves": "Volgende poging: +3 bonuszetten",
+"next_try_compass": "Volgende poging: +%d zetten en een kompas",
+"next_try_moves": "Volgende poging: +%d bonuszetten",
 "no_lives": "Geen levens meer",
 "not_now": "Niet nu",
 "nothing_to_restore": "Niets te herstellen",
@@ -222,5 +222,9 @@
 "jam_title": "Tegel zit vast",
 "jam_text": "Hij heeft geen draaien meer en ligt verkeerd. Begin het level opnieuw of draai hem met een booster.",
 "jam_free": "Deze keer gratis",
-"no_turns": "Geen draaien meer"
+"no_turns": "Geen draaien meer",
+"dda_hint": "Tip van de panda: begin met deze buis",
+"praise_1": "Goed zo!",
+"praise_2": "Super!",
+"praise_3": "Briljant!"
 }

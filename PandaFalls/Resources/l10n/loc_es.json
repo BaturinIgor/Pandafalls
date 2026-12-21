@@ -9,7 +9,7 @@
 "backpack_sub": "Conchas ya y regalos para el camino",
 "backpack_title": "Mochila de explorador",
 "best": "Mejor oferta",
-"bonus_moves": "Regalo: +3 movimientos en este nivel",
+"bonus_moves": "Regalo: +%d movimientos en este nivel",
 "booster_later": "Los potenciadores se abren tras el primer nivel",
 "boss_level": "¡Jefe! Nivel %d · monedas ×2",
 "bst_compass_text": "Muestra una casilla que hay que girar",
@@ -119,8 +119,8 @@
 "next": "Continuar",
 "next_island": "Siguiente isla",
 "next_life": "Próxima vida en %@",
-"next_try_compass": "Próximo intento: +3 movimientos y una brújula",
-"next_try_moves": "Próximo intento: +3 movimientos extra",
+"next_try_compass": "Próximo intento: +%d movimientos y una brújula",
+"next_try_moves": "Próximo intento: +%d movimientos extra",
 "no_lives": "Sin vidas",
 "not_now": "Ahora no",
 "nothing_to_restore": "Nada que restaurar",
@@ -222,5 +222,9 @@
 "jam_title": "Losa atascada",
 "jam_text": "No le quedan giros y está mal colocada. Reinicia el nivel o gírala con un potenciador.",
 "jam_free": "Gratis esta vez",
-"no_turns": "Sin giros"
+"no_turns": "Sin giros",
+"dda_hint": "Consejo del panda: empieza por este tubo",
+"praise_1": "¡Genial!",
+"praise_2": "¡Súper!",
+"praise_3": "¡Magnífico!"
 }

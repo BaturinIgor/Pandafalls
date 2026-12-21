@@ -34,6 +34,8 @@ struct LevelView: View {
     static var expPulledAt = -1
     /// the level whose jammed counting tile already got its free restart (the next one costs a life as usual)
     static var jamFreeUsed = 0
+    /// wins since the app was opened: the first finale is shown in full, the next ones a little shorter
+    static var winsThisRun = 0
     let level: Int
     @ObservedObject var session: GameSession
     @ObservedObject private var player = Player.shared
@@ -59,6 +61,10 @@ struct LevelView: View {
     /// win finale: moves left burn down one by one, each one a coin popping off the plaque
     @State private var finaleMoves: Int?
     @State private var coinPops: [Int] = []
+    /// the finale's timed steps: one task, cancelled when the level goes away
+    @State private var finaleTask: Task<Void, Never>?
+    /// one word of praise over the board when the last goal fills with moves to spare
+    @State private var praise: String?
     @State private var shop: String?
     /// Screenshot hook: open with the win popup already up.
     var instantWin = false
@@ -106,10 +112,19 @@ struct LevelView: View {
                 .frame(width: w)
                 .frame(maxWidth: .infinity)
 
+                if let p = praise, !showWin {
+                    GameText(p, size: 34, title: true)
+                        .lineLimit(1).minimumScaleFactor(0.6)
+                        .frame(width: w - Theme.margin * 2)
+                        .offset(y: -g.size.height * 0.2)
+                        .transition(.opacity)
+                        .allowsHitTesting(false)
+                }
+
                 if showWin {
                     Scrim().transition(.opacity)
                     // confetti falls behind the popup, never over its text and buttons
-                    ConfettiRain().allowsHitTesting(false).transition(.opacity)
+                    if Juice.shows { ConfettiRain().allowsHitTesting(false).transition(.opacity) }
                     WinPopup(level: level, movesLeft: session.ownMovesLeft, total: session.def.moves, need: session.def.need,
                              prevBest: prevBest[String(level)] ?? 0, replay: replay, shells: shellsWon, piggy: piggyWon,
                              adReady: ads.rewardedReady, doubled: doubled, onDouble: doubleCoins) { next() }
@@ -180,6 +195,7 @@ struct LevelView: View {
             }
             .animation(.easeInOut(duration: 0.3), value: session.state)
             .animation(.easeInOut(duration: 0.3), value: showWin)
+            .animation(.easeInOut(duration: 0.25), value: praise)
             .animation(.easeInOut(duration: 0.25), value: showQuit)
             .animation(.easeInOut(duration: 0.25), value: showRestart)
             .animation(.easeInOut(duration: 0.25), value: showJam)
@@ -192,7 +208,16 @@ struct LevelView: View {
             Track.levelStart(level, moves: session.def.moves, lives: player.save.lives)
             if session.movesLeft > session.def.moves {
                 Track.log("safety_moves", ["level": level, "losses": player.save.lossCount])
-                DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) { Router.shared.say(L("bonus_moves")) }
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) { Router.shared.say(L("bonus_moves", session.movesLeft - session.def.moves)) }
+            }
+            // fourth loss in a row and later: the panda shows where to start (once per attempt, free)
+            if player.save.lossLevel == level && player.save.lossCount >= 4 && !tutorial && !instantWin {
+                Track.log("dda_assist", ["level": level, "losses": player.save.lossCount])
+                DispatchQueue.main.asyncAfter(deadline: .now() + 3.4) {
+                    guard session.state == .playing, session.hint == nil else { return }
+                    session.tutorialHint()
+                    Router.shared.say(L("dda_hint"))
+                }
             }
             if player.save.lossLevel == level && player.save.lossCount == 3 {
                 DispatchQueue.main.asyncAfter(deadline: .now() + 3.2) { Router.shared.say(L("free_compass")) }
@@ -230,6 +255,7 @@ struct LevelView: View {
                 if session.jammed != nil && session.state == .playing { showJam = true }
             }
         }
+        .onDisappear { finaleTask?.cancel() }
         .onChange(of: router.lives) { open in
             // lives refilled from the popup over a closed attempt: straight back into the level
             if !open && closed && Player.shared.hasLives { Router.shared.restart(level) }
@@ -302,16 +328,22 @@ struct LevelView: View {
                     // one panda at a time: the popup has its own
                     .opacity(showWin || showLose ? 0 : 1)
                     .animation(.easeInOut(duration: 0.3), value: showWin || showLose)
+                // the finale belongs to the water: the tools step back (dimmed, not gone) until the popup
+                let rest = session.state == .won && !showWin ? 0.3 : 1.0
                 Button(action: restartTapped) {
                     // the restart art is a whole round button already
                     Sprite("ic_restart").frame(width: 54 * k, height: 54 * k)
                 }
                 .buttonStyle(PressStyle())
                 .padding(.bottom, 4)
+                .opacity(rest)
                 Spacer(minLength: 0)
-                booster("compass", art: "bst_compass") { session.showHint() }
-                booster("turn", art: "bst_free_turn") { session.fixOne() }
-                booster("hammer", art: "bst_hammer") { session.hammer() }
+                Group {
+                    booster("compass", art: "bst_compass") { session.showHint() }
+                    booster("turn", art: "bst_free_turn") { session.fixOne() }
+                    booster("hammer", art: "bst_hammer") { session.hammer() }
+                }
+                .opacity(rest)
             }
             .padding(.horizontal, 14)   // the count badge sticks out right: keep it inside the 16 pt margin
             .padding(.bottom, 2)
@@ -437,32 +469,50 @@ struct LevelView: View {
             Track.earn("stars", stars, from: "level_win")
             // home shows them flying into the counters (a replay goes back to the map, which has none)
             if !replay { Fly.shared.hold("cur_coin", coins); Fly.shared.hold("cur_star", stars) }
-            Cloud.shared.push()
+            // the save is already on disk; the upload waits until the water has reached the goals,
+            // so the finale's first frames are not shared with a network call
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.8) { Cloud.shared.push() }
         }
         track("win")
         guard !instantWin else { Sound.shared.play(.win); showWin = true; return }
         // the fanfare when the water reaches the last goal (dead-end branches don't count), then the popup
         let arrive = Double(session.board.goalCells.compactMap { session.flow.order[$0] }.max() ?? 0) * 0.05 + 0.35
-        DispatchQueue.main.asyncAfter(deadline: .now() + arrive) { Haptic.win(); Sound.shared.play(.win) }
         let left = session.movesLeft
         // the finale takes at most ~1.6 s however many moves are left
         let tick = left > 0 ? min(0.1, 1.0 / Double(left)) : 0
-        let start = arrive + 0.4
-        if left > 0 {
-            DispatchQueue.main.asyncAfter(deadline: .now() + start) {
-                Task { @MainActor in
-                    for m in stride(from: left - 1, through: 0, by: -1) {
-                        finaleMoves = m
-                        coinPops.append(left - m)
-                        Sound.shared.play(.coin, volume: 0.45)
-                        Haptic.tap()
-                        try? await Task.sleep(nanoseconds: UInt64(tick * 1_000_000_000))
-                    }
-                }
-            }
+        // the restored waterfall stays in view 3 s before the first popup of a run, 2.2 s later on (a tap skips)
+        let hold = LevelView.winsThisRun == 0 ? 3.0 : 2.2
+        LevelView.winsThisRun += 1
+        // moves to spare earn a word of praise (30 %, 45 %, 60 % of the budget left)
+        let spare = session.def.moves > 0 ? Double(session.ownMovesLeft) / Double(session.def.moves) : 0
+        let word: String? = spare >= 0.6 ? L("praise_3") : spare >= 0.45 ? L("praise_2") : spare >= 0.3 ? L("praise_1") : nil
+        let began = Date()
+        func wait(until t: Double) async {
+            let d = t - Date().timeIntervalSince(began)
+            if d > 0 { try? await Task.sleep(nanoseconds: UInt64(d * 1_000_000_000)) }
         }
-        // the restored waterfall stays in view at least 3 s before the popup (tap skips)
-        DispatchQueue.main.asyncAfter(deadline: .now() + max(start + tick * Double(left) + 0.3, arrive + 3.0)) { showWin = true }
+        finaleTask?.cancel()
+        // one task for every timed step: leaving the level cancels them all
+        finaleTask = Task { @MainActor in
+            await wait(until: arrive)
+            if Task.isCancelled { return }
+            Haptic.win(); Sound.shared.play(.win)
+            if let w = word, !tutorial { praise = w }
+            await wait(until: arrive + 0.4)
+            for m in stride(from: left - 1, through: 0, by: -1) {
+                if Task.isCancelled || showWin { break }
+                finaleMoves = m
+                coinPops.append(left - m)
+                // the count climbs the scale: a note higher every third coin
+                Sound.shared.play(.coin, volume: 0.45, step: (left - 1 - m) / 3)
+                Haptic.tap()
+                try? await Task.sleep(nanoseconds: UInt64(tick * 1_000_000_000))
+            }
+            await wait(until: arrive + 1.3)
+            praise = nil
+            await wait(until: max(arrive + 0.4 + tick * Double(left) + 0.3, arrive + hold))
+            if !Task.isCancelled { showWin = true }
+        }
     }
 
     private func buyMoves() {
@@ -821,6 +871,7 @@ struct WinPopup: View {
     @State private var appear = false
     /// gold stars popped so far (they land one by one)
     @State private var lit = 0
+    @State private var raysTurn: Double = 0
 
     var body: some View {
         let stars = Player.winStars(movesLeft: movesLeft, total: total, need: need)
@@ -835,6 +886,12 @@ struct WinPopup: View {
                 Stretch("panel_parchment", cap: 0.3)
                 VStack(spacing: 10) {
                     ZStack(alignment: .bottom) {
+                        // light behind the panda: it turns slowly for 3 s as the popup opens, then rests
+                        Sprite("fx_win_rays").frame(width: 250, height: 250)
+                            .rotationEffect(.degrees(raysTurn))
+                            .opacity(appear ? 0.85 : 0)
+                            .offset(y: 50)
+                            .allowsHitTesting(false)
                         Sprite("panda_win").frame(width: 130, height: 130)
                             .scaleEffect(appear ? 1 : 0.4)
                         // three star sockets; the earned ones fill in one by one
@@ -921,6 +978,7 @@ struct WinPopup: View {
                 appear = true; lit = stars; shown = coinsTotal; return
             }
             withAnimation(.spring(response: 0.5, dampingFraction: 0.55)) { appear = true }
+            if !Motion.still { withAnimation(.easeOut(duration: 3)) { raysTurn = 40 } }
             Sound.shared.play(.fanfare, volume: 0.7)
             try? await Task.sleep(nanoseconds: 400_000_000)
             for i in 1...stars where !Task.isCancelled {
@@ -987,8 +1045,9 @@ struct LosePopup: View {
         guard !closed else { return nil }
         let s = Player.shared.save
         let after = s.lossLevel == session.def.id ? s.lossCount + 1 : 1
-        if after == 3 { return L("next_try_compass") }
-        if after >= 2 { return L("next_try_moves") }
+        let moves = Player.safetyMoves(level: session.def.id, losses: after)
+        if after == 3 { return moves > 0 ? L("next_try_compass", moves) : nil }
+        if moves > 0 { return L("next_try_moves", moves) }
         return nil
     }
 
@@ -1061,16 +1120,27 @@ struct LosePopup: View {
                         }
                         .buttonStyle(PressStyle())
                     }
+                    // "Try again" is the main way on, "Leave" the quiet one; what both cost is said once, under them
+                    // (with the stuck offer in the popup there is no room for one more row: the note sits on the button)
+                    let lifeNote = Player.shared.unlimited ? L("lives_free") : L("minus_life")
                     HStack(spacing: 10) {
-                        let lifeNote: String? = closed ? nil : (Player.shared.unlimited ? L("lives_free") : L("minus_life"))
-                        ArtButton(art: "btn_blue", title: L("retry"), subtitle: lifeNote, width: 130, height: 58, action: retry)
-                        ArtButton(art: "btn_brown", title: L("give_up"), subtitle: lifeNote, width: 130, height: 58, action: giveUp)
+                        ArtButton(art: "btn_blue", title: L("retry"), subtitle: stuckOffer && !closed ? lifeNote : nil,
+                                  width: 160, height: 62, action: retry)
+                        ArtButton(art: Art.image("btn_wood") != nil ? "btn_wood" : "btn_brown", title: L("give_up"),
+                                  width: 100, height: 50, action: giveUp)
+                    }
+                    if !closed && !stuckOffer {
+                        HStack(spacing: 4) {
+                            Sprite("cur_heart").frame(width: 20, height: 20)
+                            Text(lifeNote).font(Theme.font(13)).foregroundColor(Theme.ink)
+                        }
+                        .frame(height: 20)
                     }
                 }
                 .padding(.top, 34)
                 .padding(.bottom, 22)
             }
-            .frame(width: 320, height: (stuckOffer ? 540 : 470) + (nextGift != nil ? 34 : 0))
+            .frame(width: 320, height: (stuckOffer ? 540 : 470) + (nextGift != nil ? 34 : 0) + (closed || stuckOffer ? 0 : 26))
             .offset(y: -30)
         }
         .onAppear(perform: decideStuck)

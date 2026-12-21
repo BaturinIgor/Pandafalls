@@ -9,7 +9,7 @@
 "backpack_sub": "Muscheln sofort und Geschenke für unterwegs",
 "backpack_title": "Forscher-Rucksack",
 "best": "Top-Deal",
-"bonus_moves": "Geschenk: +3 Züge für dieses Level",
+"bonus_moves": "Geschenk: +%d Züge für dieses Level",
 "booster_later": "Booster gibt es nach dem ersten Level",
 "boss_level": "Boss! Level %d · Münzen ×2",
 "bst_compass_text": "Zeigt ein Feld, das gedreht werden muss",
@@ -119,8 +119,8 @@
 "next": "Weiter",
 "next_island": "Nächste Insel",
 "next_life": "Nächstes Leben in %@",
-"next_try_compass": "Nächster Versuch: +3 Züge und ein Kompass",
-"next_try_moves": "Nächster Versuch: +3 Bonuszüge",
+"next_try_compass": "Nächster Versuch: +%d Züge und ein Kompass",
+"next_try_moves": "Nächster Versuch: +%d Bonuszüge",
 "no_lives": "Keine Leben mehr",
 "not_now": "Nicht jetzt",
 "nothing_to_restore": "Nichts wiederherzustellen",
@@ -222,5 +222,9 @@
 "jam_title": "Platte steckt fest",
 "jam_text": "Sie hat keine Drehungen mehr und liegt falsch. Starte das Level neu oder dreh sie mit einem Booster.",
 "jam_free": "Diesmal gratis",
-"no_turns": "Keine Drehungen mehr"
+"no_turns": "Keine Drehungen mehr",
+"dda_hint": "Pandas Tipp: Fang mit diesem Rohr an",
+"praise_1": "Stark!",
+"praise_2": "Super!",
+"praise_3": "Meisterhaft!"
 }

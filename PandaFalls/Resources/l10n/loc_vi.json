@@ -9,7 +9,7 @@
 "backpack_sub": "Vỏ sò ngay và quà cho chuyến đi",
 "backpack_title": "Ba lô nhà thám hiểm",
 "best": "Lời nhất",
-"bonus_moves": "Quà: +3 lượt cho màn này",
+"bonus_moves": "Quà: +%d lượt cho màn này",
 "booster_later": "Vật phẩm hỗ trợ mở sau màn đầu tiên",
 "boss_level": "Trùm! Màn %d · xu ×2",
 "bst_compass_text": "Chỉ ra ô cần xoay",
@@ -119,8 +119,8 @@
 "next": "Tiếp tục",
 "next_island": "Đảo tiếp theo",
 "next_life": "Mạng tiếp theo sau %@",
-"next_try_compass": "Lần sau: +3 lượt và một la bàn",
-"next_try_moves": "Lần sau: tặng +3 lượt",
+"next_try_compass": "Lần sau: +%d lượt và một la bàn",
+"next_try_moves": "Lần sau: tặng +%d lượt",
 "no_lives": "Hết mạng",
 "not_now": "Để sau",
 "nothing_to_restore": "Không có gì để khôi phục",
@@ -222,5 +222,9 @@
 "jam_title": "Ô bị kẹt",
 "jam_text": "Ô đã hết lượt xoay và đang sai hướng. Chơi lại màn hoặc xoay bằng vật phẩm.",
 "jam_free": "Lần này miễn phí",
-"no_turns": "Hết lượt xoay"
+"no_turns": "Hết lượt xoay",
+"dda_hint": "Gấu trúc mách: bắt đầu từ ống này",
+"praise_1": "Tuyệt!",
+"praise_2": "Siêu quá!",
+"praise_3": "Xuất sắc!"
 }

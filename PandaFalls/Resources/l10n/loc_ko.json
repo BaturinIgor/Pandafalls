@@ -9,7 +9,7 @@
 "backpack_sub": "지금 조개껍데기와 여행 선물",
 "backpack_title": "탐험가 배낭",
 "best": "최고 혜택",
-"bonus_moves": "선물: 이 레벨에서 +3 이동",
+"bonus_moves": "선물: 이 레벨에서 +%d 이동",
 "booster_later": "부스터는 첫 레벨 이후에 열려요",
 "boss_level": "보스! 레벨 %d · 코인 ×2",
 "bst_compass_text": "돌려야 할 타일을 알려줘요",
@@ -119,8 +119,8 @@
 "next": "계속",
 "next_island": "다음 섬",
 "next_life": "다음 생명까지 %@",
-"next_try_compass": "다음 도전: +3 이동과 나침반",
-"next_try_moves": "다음 도전: 보너스 +3 이동",
+"next_try_compass": "다음 도전: +%d 이동과 나침반",
+"next_try_moves": "다음 도전: 보너스 +%d 이동",
 "no_lives": "생명 없음",
 "not_now": "나중에",
 "nothing_to_restore": "복원할 항목이 없어요",
@@ -222,5 +222,9 @@
 "jam_title": "타일이 막혔어요",
 "jam_text": "돌릴 횟수가 없는데 방향이 틀렸어요. 레벨을 다시 시작하거나 부스터로 돌리세요.",
 "jam_free": "이번엔 무료",
-"no_turns": "돌릴 횟수가 없어요"
+"no_turns": "돌릴 횟수가 없어요",
+"dda_hint": "판다의 힌트: 이 관부터 시작하세요",
+"praise_1": "좋아요!",
+"praise_2": "최고!",
+"praise_3": "완벽해요!"
 }

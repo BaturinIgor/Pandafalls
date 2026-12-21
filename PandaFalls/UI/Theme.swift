@@ -74,7 +74,8 @@ struct PressStyle: ButtonStyle {
 /// Endless idle loops stop in Low Power mode, with Reduce Motion, and wherever a parent sets
 /// `.loops(false)` (the board under a win/lose popup), so a still screen costs no CPU or GPU.
 enum Motion {
-    static var calm: Bool { UIAccessibility.isReduceMotionEnabled || ProcessInfo.processInfo.isLowPowerModeEnabled }
+    /// also off when Remote Config `juice` says "no idle motion" (a switch against heat without a new build)
+    static var calm: Bool { UIAccessibility.isReduceMotionEnabled || ProcessInfo.processInfo.isLowPowerModeEnabled || !Juice.idle }
     /// Reduce Motion only: one-shot effects become plain fades (no springs, bounces, flights, spins)
     static var still: Bool { UIAccessibility.isReduceMotionEnabled }
 
@@ -113,18 +114,50 @@ extension EnvironmentValues {
     }
 }
 
+/// Low Power mode and Reduce Motion can change while a screen is open: the idle loops watch this
+/// and stop or start with the switch, not only when the screen is opened again.
+final class MotionWatch: ObservableObject {
+    static let shared = MotionWatch()
+    @Published private(set) var calm = Motion.calm
+    private var tokens: [NSObjectProtocol] = []
+    private init() {
+        let nc = NotificationCenter.default
+        for n in [Notification.Name.NSProcessInfoPowerStateDidChange, UIAccessibility.reduceMotionStatusDidChangeNotification] {
+            tokens.append(nc.addObserver(forName: n, object: nil, queue: .main) { [weak self] _ in
+                let now = Motion.calm
+                if self?.calm != now { self?.calm = now }
+            })
+        }
+    }
+}
+
 /// Idle life in short bursts: a few beats, then a rest. An endless SwiftUI loop is computed in the
 /// app every frame (CPU, heat); a burst of ~1.5 s then 5 s of rest costs about a quarter.
 /// Stops in Low Power / Reduce Motion and under `.loops(false)`.
+/// Every burst after the first starts on a shared beat (every `cycle` s by the wall clock), so the
+/// pulses, the bobbing and the spring's shimmer move together and the screen then stands still
+/// together: a still screen is what lets the phone rest.
 enum IdleBurst {
-    /// runs `beats` half-cycles (odd: ends away from rest), eases back, rests `rest` s, repeats
+    static let cycle: Double = 8
+    /// seconds until the next shared beat
+    static func untilBeat(_ now: Date = Date()) -> Double {
+        let t = now.timeIntervalSinceReferenceDate
+        return cycle - t.truncatingRemainder(dividingBy: cycle)
+    }
+    /// runs `beats` half-cycles (odd: ends away from rest), eases back, rests until a shared beat
+    /// at least `rest` s away, repeats
     static func run(loopsOn: Bool, half: Double, beats: Int = 3, rest: Double, set: @escaping (Bool) -> Void) async {
         while !Task.isCancelled {
             if loopsOn && !Motion.calm {
                 await MainActor.run { withAnimation(.easeInOut(duration: half).repeatCount(beats, autoreverses: true)) { set(true) } }
                 try? await Task.sleep(nanoseconds: UInt64(Double(beats) * half * 1e9))
+                if Task.isCancelled { return }
                 await MainActor.run { withAnimation(.easeInOut(duration: half)) { set(false) } }
-                try? await Task.sleep(nanoseconds: UInt64((half + rest) * 1e9))
+                // back at rest, then wait for the beat (skipping beats closer than the rest asked for)
+                try? await Task.sleep(nanoseconds: UInt64(half * 1e9))
+                var wait = untilBeat()
+                while wait < rest - 0.5 { wait += cycle }
+                try? await Task.sleep(nanoseconds: UInt64(wait * 1e9))
             } else {
                 await MainActor.run { var t = Transaction(); t.disablesAnimations = true; withTransaction(t) { set(false) } }
                 return
@@ -138,12 +171,13 @@ struct Pulse: ViewModifier {
     var amount: CGFloat = 0.05
     var active = true
     @Environment(\.loopsOn) private var loopsOn
+    @ObservedObject private var motion = MotionWatch.shared
     @State private var on = false
 
     func body(content: Content) -> some View {
         content
             .scaleEffect(on ? 1 + amount : 1)
-            .task(id: active && loopsOn) {
+            .task(id: active && loopsOn && !motion.calm) {
                 guard active else { on = false; return }
                 await IdleBurst.run(loopsOn: loopsOn, half: 0.45, beats: 3, rest: 5) { on = $0 }
             }
@@ -155,12 +189,13 @@ struct Bob: ViewModifier {
     var height: CGFloat = 6
     var period: Double = 1.6
     @Environment(\.loopsOn) private var loopsOn
+    @ObservedObject private var motion = MotionWatch.shared
     @State private var up = false
 
     func body(content: Content) -> some View {
         content
             .offset(y: up ? -height : 0)
-            .task(id: loopsOn) {
+            .task(id: loopsOn && !motion.calm) {
                 await IdleBurst.run(loopsOn: loopsOn, half: period / 2, beats: 3, rest: max(5, period * 3)) { up = $0 }
             }
     }

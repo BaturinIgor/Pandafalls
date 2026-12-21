@@ -9,7 +9,7 @@
 "backpack_sub": "すぐに貝がら、旅のおまけ付き",
 "backpack_title": "探検家のリュック",
 "best": "おトク",
-"bonus_moves": "プレゼント：このレベルで+3手",
+"bonus_moves": "プレゼント：このレベルで+%d手",
 "booster_later": "ブースターは最初のレベルのあとで使えます",
 "boss_level": "ボス！レベル%d · コイン×2",
 "bst_compass_text": "回すべきタイルを教えてくれる",
@@ -119,8 +119,8 @@
 "next": "つぎへ",
 "next_island": "次の島",
 "next_life": "次のライフまで %@",
-"next_try_compass": "次の挑戦：+3手とコンパス",
-"next_try_moves": "次の挑戦：ボーナス+3手",
+"next_try_compass": "次の挑戦：+%d手とコンパス",
+"next_try_moves": "次の挑戦：ボーナス+%d手",
 "no_lives": "ライフ切れ",
 "not_now": "あとで",
 "nothing_to_restore": "復元するものはありません",
@@ -222,5 +222,9 @@
 "jam_title": "タイルが動かない",
 "jam_text": "まわせる回数がなくなり、向きがちがいます。やり直すか、ブースターでまわそう。",
 "jam_free": "今回は無料",
-"no_turns": "もうまわせません"
+"no_turns": "もうまわせません",
+"dda_hint": "パンダのヒント：この管から始めよう",
+"praise_1": "いいね！",
+"praise_2": "すごい！",
+"praise_3": "おみごと！"
 }

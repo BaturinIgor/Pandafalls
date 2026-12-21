@@ -21,7 +21,7 @@ final class Sound {
     private let q = DispatchQueue(label: "sfx", qos: .userInitiated)
     /// pentatonic steps (semitones) of the pitched copies sfx_<name>_p<n>.caf
     static let steps = [0, 2, 4, 7, 9, 12]
-    private static let pitched: Set<Sfx> = [.turn, .coin, .tick]
+    private static let pitched: Set<Sfx> = [.turn, .coin, .tick, .fill]
     private var music: AVAudioPlayer?
     private var musicName: String?
     private var ambience: AVAudioPlayer?
@@ -47,7 +47,8 @@ final class Sound {
 
     /// `step` 0…5 plays a copy pitched up the pentatonic scale (0, 2, 4, 7, 9, 12 semitones):
     /// a run of good moves or a stream of coins really climbs in pitch (AVAudioPlayer.rate would
-    /// only change the speed). Only click, coin and tick have pitched copies.
+    /// only change the speed). Click, coin, tick and the goal's splash have pitched copies
+    /// (made by tools/pitch_sfx.sh).
     func play(_ s: Sfx, volume: Float = 1, step: Int = 0) {
         guard Player.shared.save.sound, !Services.isTesting else { return }
         let st = Self.pitched.contains(s) ? Self.steps[max(0, min(step, Self.steps.count - 1))] : 0

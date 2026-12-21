@@ -64,8 +64,8 @@ enum Loc {
         "teach_turn": ("Подарок: волшебный поворот ставит трубу сам", "A gift: the magic turn sets a pipe for you"),
         "teach_hammer": ("Подарок: молот ставит сразу 3 трубы", "A gift: the hammer sets 3 pipes at once"),
         "exp_new": ("Новая экспедиция!", "A new expedition!"),
-        "next_try_moves": ("В следующей попытке: +3 хода в подарок", "Next try: +3 bonus moves"),
-        "next_try_compass": ("В следующей попытке: +3 хода и компас", "Next try: +3 moves and a compass"),
+        "next_try_moves": ("В следующей попытке подарок: ходы +%d", "Next try: +%d bonus moves"),
+        "next_try_compass": ("В следующей попытке: ходы +%d и компас", "Next try: +%d moves and a compass"),
         "closed_text": ("Эта попытка закрыта. Пополни жизни, и уровень начнётся заново.", "This attempt is over. Refill your lives and the level starts again."),
         "get_lives": ("Пополнить жизни", "Get lives"),
         "attempt_closed": ("Жизни кончились: попытка закрыта", "Out of lives: this attempt is over"),
@@ -162,7 +162,7 @@ enum Loc {
         "refill_sub": ("до полных за %d кристаллов", "fill up for %d gems"),
         "lives_n": ("Жизни %d/%d", "Lives %d/%d"),
         "video": ("Видео", "Video"),
-        "bonus_moves": ("Подарок: +3 хода на этот уровень", "Gift: +3 moves for this level"),
+        "bonus_moves": ("Подарок на этот уровень: ходы +%d", "Gift: +%d moves for this level"),
         "free_compass": ("Подарок: компас покажет трубу", "Gift: the compass shows a pipe"),
         "notify_title": ("Напомнить?", "Remind you?"),
         "notify_text": ("Панда скажет, когда жизни восстановятся и подарок будет ждать", "The panda will tell you when lives are full and a gift is waiting"),
@@ -268,6 +268,10 @@ enum Loc {
         "jam_text": ("У неё кончились повороты, а стоит она не так. Начни уровень заново или поверни её бустером.", "It is out of turns and faces the wrong way. Start the level again or turn it with a booster."),
         "jam_free": ("В этот раз бесплатно", "Free this time"),
         "no_turns": ("Повороты кончились", "No turns left"),
+        "dda_hint": ("Панда подсказывает: начни с этой трубы", "The panda's tip: start with this pipe"),
+        "praise_1": ("Отлично!", "Great!"),
+        "praise_2": ("Супер!", "Super!"),
+        "praise_3": ("Великолепно!", "Brilliant!"),
     ]
 }
 

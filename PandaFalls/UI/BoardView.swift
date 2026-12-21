@@ -61,9 +61,12 @@ struct BoardView: View {
             // win: the plaza overflows and a waterfall pours over its lower edge, in view
             // (the stretched island's own underside is hidden under the booster shelf)
             if session.state == .won {
-                let fw = min(gridW * 0.26, 120)
+                // a wide fall, under the column of the goal that filled last (kept inside the plaza)
+                let fw = min(gridW * 0.4, 170)
+                let col = CGFloat(session.lastFilled?.x ?? b.w / 2) + 0.5
+                let fx = max(-(gridW - fw) / 2, min((gridW - fw) / 2, col * tile - gridW / 2))
                 EdgeFall(width: fw, gold: LevelKind.of(session.def.id) == .golden)
-                    .offset(y: gridH / 2 - tile * 0.3)   // EdgeFall already drops itself by half its height
+                    .offset(x: fx, y: gridH / 2 - tile * 0.3)   // EdgeFall already drops itself by half its height
                     .allowsHitTesting(false)
             }
         }
@@ -84,9 +87,11 @@ struct BoardView: View {
                 try? await Task.sleep(nanoseconds: 2_000_000_000)
                 guard session.state == .playing, loopsOn, !Motion.calm, session.hint == nil else { continue }
                 // at most 3 reminders per pause (8 s, then 16 s, then 32 s): an idle board must go quiet
-                if TapCombo.idle < 8 { nudgeAtMove = nudge }    // a move started a new pause
+                // (both numbers can be changed from Remote Config without a build)
+                let after = Double(Nudge.afterSeconds)
+                if TapCombo.idle < after { nudgeAtMove = nudge }    // a move started a new pause
                 let since = nudge - nudgeAtMove
-                if since < 3, TapCombo.idle >= 8, Date().timeIntervalSince(lastNudge) >= 8 * pow(2, Double(since)) {
+                if since < Nudge.perPause, TapCombo.idle >= after, Date().timeIntervalSince(lastNudge) >= after * pow(2, Double(since)) {
                     lastNudge = Date(); nudge += 1
                 }
             }
@@ -120,6 +125,7 @@ struct TileView: View {
     /// goal art pops when it fills; spring glows / goal art breathes when the player is idle.
     /// Only the goal's own picture scales: its inlets stay put, so no joint ever opens.
     @State private var pop = false
+    @State private var popBoost: CGFloat = 0
     @State private var breathe = false
 
     var body: some View {
@@ -190,7 +196,10 @@ struct TileView: View {
                         }
                     }
                     // an arm that meets nothing ends in a rounded stone end, not a flat cut. The ends live in
-                    // the tile's own (turning) layer, so they turn with it; the cut starts past any bend (0.72).
+                    // the tile's own (turning) layer, so they turn with it. The end starts at 0.72 of the tile
+                    // (past any bend) and the arm under it is cut from 0.75: the two overlap by 8 px of the
+                    // very same pixels, so no hairline shows at the joint. No fade: the arm is cut in the
+                    // same frame its end appears, the floor never blinks through.
                     .modifier(CapCut(caps: localCaps, size: size))
                     ForEach(localCaps, id: \.self) { d in
                         ZStack {
@@ -199,10 +208,8 @@ struct TileView: View {
                                 .animation(.easeOut(duration: 0.18).delay(wet ? delay : 0), value: wet)
                         }
                         .rotationEffect(.degrees(Double(d.rawValue - 1) * 90))
-                        .transition(.opacity)
                     }
                 }
-                .animation(.easeOut(duration: 0.15), value: localCaps)
                 // 1.5 % larger: neighbouring channels overlap by a hair, no light seam across the water
                 .scaleEffect(1.015)
                 .rotationEffect(.degrees(Double(spin) * 90))
@@ -281,7 +288,11 @@ struct TileView: View {
             DispatchQueue.main.asyncAfter(deadline: .now() + delay) {
                 // the water may have been turned away again in the meantime: celebrate only a goal still full
                 guard session.flow.filled.contains(cell) else { return }
-                Sound.shared.play(.fill)
+                // the goals answer in a rising row: each next one a note higher and a little bigger
+                let mine = session.flow.order[cell] ?? 0
+                let k = min(3, session.flow.filled.filter { (session.flow.order[$0] ?? 0) < mine }.count)
+                popBoost = CGFloat(k) * 0.04
+                Sound.shared.play(.fill, step: k)
                 Haptic.thud()
                 guard !Motion.still else { return }
                 withAnimation(.spring(response: 0.18, dampingFraction: 0.5)) { pop = true }
@@ -303,7 +314,7 @@ struct TileView: View {
     }
 
     /// only the goal's own picture pops / breathes (its inlets stay joined to the channels)
-    private var goalScale: CGFloat { pop ? 1.14 : breathe ? 1.07 : 1 }
+    private var goalScale: CGFloat { pop ? 1.10 + popBoost : breathe ? 1.07 : 1 }
 
     private func art(_ k: TileKind) -> String {
         switch k {
@@ -322,13 +333,18 @@ struct TileView: View {
     /// neighbour is unknown, so its side is never capped (no peeking through the fog).
     static func caps(_ b: Board, _ c: Cell) -> [Dir] {
         let t = b[c]
-        guard [.straight, .corner, .tee, .cross, .end].contains(t.kind), !t.fog else { return [] }
+        guard [.straight, .corner, .tee, .cross, .end, .leak, .gate, .gateOpen].contains(t.kind), !t.fog else { return [] }
         return Dir.allCases.filter { d in
-            guard t.openings().contains(d) else { return false }
+            guard arms(t).contains(d) else { return false }
             let n = Cell(y: c.y + d.dy, x: c.x + d.dx)
             guard b.inside(n) else { return true }
-            return !b[n].fog && !b[n].openings().contains(d.opposite)
+            return !b[n].fog && !arms(b[n]).contains(d.opposite)
         }
+    }
+
+    /// The arms a tile shows. A closed gate lets no water through but its channel still has two arms.
+    static func arms(_ t: Tile) -> Set<Dir> {
+        t.kind == .gate ? Tile(kind: .gateOpen, rotation: t.rotation).openings() : t.openings()
     }
 }
 
@@ -390,6 +406,16 @@ struct BoardFX: View {
             guard session.state == .playing || session.state == .won else { return }
             for c in f.subtracting(lastFilled) {
                 items.append(Item(cell: c, delay: Double(session.flow.order[c] ?? 0) * 0.05, goal: true))
+            }
+        }
+        .onChange(of: session.state) { s in
+            // the win: once the water has reached the last goal a wave of sparkles runs down the
+            // whole waterway, from the spring to the goals (one sparkle per channel, 0.03 s apart)
+            guard s == .won, Juice.shows, !Motion.still else { return }
+            let b = session.board, f = session.flow
+            let arrive = Double(b.goalCells.compactMap { f.order[$0] }.max() ?? 0) * 0.05 + 0.55
+            for c in f.wet where !b[c].kind.isTarget && !f.leaking.contains(c) {
+                items.append(Item(cell: c, delay: arrive + Double(f.order[c] ?? 0) * 0.03, goal: false))
             }
         }
     }
@@ -461,6 +487,7 @@ struct SplashArc: ViewModifier, Animatable {
 struct SourceSprite: View {
     var gold = false
     @Environment(\.loopsOn) private var loopsOn
+    @ObservedObject private var motion = MotionWatch.shared
     @State private var a = false
     var body: some View {
         ZStack {
@@ -468,7 +495,7 @@ struct SourceSprite: View {
             // the pool shimmers, breathing slowly
             Sprite(gold ? "source_round_gold" : "source_round").brightness(0.08).opacity(a ? 0.35 : 0)
         }
-        .task(id: loopsOn) { await IdleBurst.run(loopsOn: loopsOn, half: 0.9, beats: 3, rest: 3) { a = $0 } }
+        .task(id: loopsOn && !motion.calm) { await IdleBurst.run(loopsOn: loopsOn, half: 0.9, beats: 3, rest: 3) { a = $0 } }
     }
 }
 
@@ -518,6 +545,7 @@ struct HintMark: View {
 struct LeakDrip: View {
     let size: CGFloat
     @Environment(\.loopsOn) private var loopsOn
+    @ObservedObject private var motion = MotionWatch.shared
     @State private var t = [false, false, false]
     var body: some View {
         ZStack {
@@ -529,12 +557,19 @@ struct LeakDrip: View {
             }
         }
         .allowsHitTesting(false)
-        .onAppear { run() }
-        .onChange(of: loopsOn) { _ in run() }
-    }
-    private func run() {
-        for i in 0..<3 {
-            Motion.drive(loopsOn, .easeIn(duration: 0.9).repeatForever(autoreverses: false).delay(Double(i) * 0.3)) { t[i] = $0 }
+        // drops fall in short runs (three drops, 1.5 s of rest), never as an endless loop;
+        // with Reduce Motion / Low Power the drops simply hang under the crack
+        .task(id: loopsOn && !motion.calm) {
+            func rest() { var tr = Transaction(); tr.disablesAnimations = true; withTransaction(tr) { t = [false, false, false] } }
+            rest()
+            guard loopsOn, !motion.calm else { return }
+            while !Task.isCancelled {
+                for i in 0..<3 { withAnimation(.easeIn(duration: 0.8).delay(Double(i) * 0.25)) { t[i] = true } }
+                try? await Task.sleep(nanoseconds: 1_400_000_000)
+                if Task.isCancelled { return }
+                rest()
+                try? await Task.sleep(nanoseconds: 1_500_000_000)
+            }
         }
     }
 }
@@ -586,13 +621,14 @@ struct WaterGlint: View {
     let name: String
     let delay: Double
     @Environment(\.accessibilityReduceMotion) private var still
+    @Environment(\.loopsOn) private var loopsOn
     @State private var on = false
     var body: some View {
         // a few soft pulses when the water arrives, then it rests lit: no endless redraw on every tile
         Sprite(name)
             .opacity(on ? 0.35 : 0)
             .onAppear {
-                guard !still, !ProcessInfo.processInfo.isLowPowerModeEnabled else { on = true; return }
+                guard !still, loopsOn, !Motion.calm else { on = true; return }
                 withAnimation(.easeInOut(duration: 1.3).repeatCount(5, autoreverses: true).delay(delay)) { on = true }
             }
     }
@@ -611,17 +647,21 @@ struct PawTap: View {
         .frame(width: size * 0.95, height: size * 0.95)
         // the pad of the pointing toe sits on the middle of the tile
         .offset(x: size * 0.06, y: (down ? -0.36 : -0.44) * size)
-        .onAppear { run() }
-        .onChange(of: loopsOn) { _ in run() }
         .allowsHitTesting(false)
-    }
-    private func run() {
-        // the tutorial paw keeps tapping even with Reduce Motion: it is the instruction itself
-        if loopsOn {
-            withAnimation(.easeInOut(duration: 0.45).repeatForever(autoreverses: true)) { down = true }
-        } else {
-            var t = Transaction(); t.disablesAnimations = true
-            withTransaction(t) { down = false }
+        // three taps, 2.5 s of rest, again (never an endless loop). With Reduce Motion the paw
+        // simply points: the picture alone is the instruction. Low Power keeps the taps: they teach.
+        .task(id: loopsOn && !UIAccessibility.isReduceMotionEnabled) {
+            var tr = Transaction(); tr.disablesAnimations = true
+            withTransaction(tr) { down = false }
+            guard loopsOn, !UIAccessibility.isReduceMotionEnabled else { return }
+            while !Task.isCancelled {
+                // 5 half-beats: down-up-down-up-down, then it lifts
+                withAnimation(.easeInOut(duration: 0.4).repeatCount(5, autoreverses: true)) { down = true }
+                try? await Task.sleep(nanoseconds: 2_000_000_000)
+                if Task.isCancelled { return }
+                withAnimation(.easeInOut(duration: 0.4)) { down = false }
+                try? await Task.sleep(nanoseconds: 2_900_000_000)
+            }
         }
     }
 }
@@ -675,7 +715,7 @@ struct FloorPaving: View {
     }
 }
 
-/// Cuts the last part (from 0.72 of the tile) of each capped arm, in the art's own directions.
+/// Cuts the last part (from 0.75 of the tile) of each capped arm, in the art's own directions.
 /// No mask at all on tiles without an end (no extra render pass).
 struct CapCut: ViewModifier {
     let caps: [Dir]
@@ -689,7 +729,7 @@ struct CapCut: ViewModifier {
                     Rectangle().frame(width: size * 1.1, height: size * 1.1)
                     ForEach(caps, id: \.self) { d in
                         Rectangle().frame(width: size * 0.32, height: size * 0.38)
-                            .offset(x: size * 0.38).rotationEffect(.degrees(Double(d.rawValue - 1) * 90))
+                            .offset(x: size * 0.41).rotationEffect(.degrees(Double(d.rawValue - 1) * 90))
                             .blendMode(.destinationOut)
                     }
                 }

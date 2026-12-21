@@ -22,7 +22,9 @@ enum Remote {
                        "piggy_per_win", "piggy_open", "piggy_cap",
                        // LiveOps (1.1): expedition theme, weekend event (JSON, see Core/Weekend.swift),
                        // motion level, idle nudge, A/B group
-                       "exp_theme", "weekend", "juice", "nudge_after_s", "nudge_max", "ab_group"]
+                       "exp_theme", "weekend", "juice", "nudge_after_s", "nudge_max", "ab_group",
+                       // the safety net after losses in a row (Player.safetyMoves)
+                       "safety_from_loss", "safety_first_until_level", "safety_step", "safety_max"]
 
     /// allowed range per key: a typo in the console falls back to the default, never to a free gift
     static let ranges: [String: ClosedRange<Int>] = [
@@ -32,6 +34,7 @@ enum Remote {
         "ad_boosters_per_day": 0...20,
         "piggy_per_win": 5...100, "piggy_open": 100...1000, "piggy_cap": 300...3000,
         "juice": 0...2, "nudge_after_s": 3...120, "nudge_max": 0...10,
+        "safety_from_loss": 1...6, "safety_first_until_level": 0...1000, "safety_step": 0...6, "safety_max": 0...15,
     ]
 
     static func int(_ k: String, _ def: Int) -> Int {

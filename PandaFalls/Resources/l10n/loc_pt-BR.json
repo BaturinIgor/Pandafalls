@@ -9,7 +9,7 @@
 "backpack_sub": "Conchas agora e presentes para a viagem",
 "backpack_title": "Mochila de explorador",
 "best": "Melhor valor",
-"bonus_moves": "Presente: +3 jogadas neste nível",
+"bonus_moves": "Presente: +%d jogadas neste nível",
 "booster_later": "Os bônus abrem depois do primeiro nível",
 "boss_level": "Chefe! Nível %d · moedas ×2",
 "bst_compass_text": "Mostra uma peça que precisa girar",
@@ -119,8 +119,8 @@
 "next": "Continuar",
 "next_island": "Próxima ilha",
 "next_life": "Próxima vida em %@",
-"next_try_compass": "Próxima tentativa: +3 jogadas e uma bússola",
-"next_try_moves": "Próxima tentativa: +3 jogadas bônus",
+"next_try_compass": "Próxima tentativa: +%d jogadas e uma bússola",
+"next_try_moves": "Próxima tentativa: +%d jogadas bônus",
 "no_lives": "Sem vidas",
 "not_now": "Agora não",
 "nothing_to_restore": "Nada para restaurar",
@@ -222,5 +222,9 @@
 "jam_title": "A peça travou",
 "jam_text": "Ela ficou sem giros e está na posição errada. Recomece a fase ou gire com um reforço.",
 "jam_free": "Grátis desta vez",
-"no_turns": "Sem giros"
+"no_turns": "Sem giros",
+"dda_hint": "Dica do panda: comece por este cano",
+"praise_1": "Ótimo!",
+"praise_2": "Show!",
+"praise_3": "Brilhante!"
 }

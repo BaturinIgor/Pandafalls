@@ -294,8 +294,17 @@ final class Player: ObservableObject {
         update { $0.attempt = 0 }
     }
 
-    /// +3 free moves from the 2nd loss in a row on this level.
-    func bonusMoves(_ level: Int) -> Int { save.lossLevel == level && save.lossCount >= 2 ? 3 : 0 }
+    /// Free moves after losses in a row on this level (see `safetyMoves`).
+    func bonusMoves(_ level: Int) -> Int { save.lossLevel == level ? Self.safetyMoves(level: level, losses: save.lossCount) : 0 }
+
+    /// The safety net: free moves after losses in a row on one level, growing with each loss
+    /// (+3, +6, +9). Early levels (up to `safety_first_until_level`) help from the very first loss,
+    /// later ones from the second. All four numbers live in Remote Config.
+    static func safetyMoves(level: Int, losses: Int) -> Int {
+        let from = level <= Remote.int("safety_first_until_level", 40) ? 1 : Remote.int("safety_from_loss", 2)
+        guard losses >= from else { return 0 }
+        return min(Remote.int("safety_max", 9), Remote.int("safety_step", 3) * (losses - from + 1))
+    }
 
     var unlimited: Bool { save.unlimitedUntil > Date() }
     var hasLives: Bool { unlimited || save.lives > 0 }

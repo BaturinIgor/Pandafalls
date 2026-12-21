@@ -58,7 +58,8 @@ for state in ("dry", "wet", "gold", "honey"):
         bad.append(f"{state}: colour jump {worst[0]:.0f} at {worst[1]}")
     print(f"{state}: {len(pieces)} piece rotations, worst joint colour diff {worst[0]:.0f} ({worst[1]})")
 
-# Rounded ends (ch_cap_*, BoardView CapCut): the cut starts at 0.72 of the tile on the RIGHT arm.
+# Rounded ends (ch_cap_*, BoardView CapCut): the end starts at 0.72 of the tile on the RIGHT arm and
+# the arm under it is cut from 0.75 (8 px of overlap). Leak and gate arms carry ends too.
 # 1) every piece with an arm there must be plain straight channel in the cut box (no bend cut away);
 # 2) the end must continue the straight piece without a colour jump at the joint.
 X0, Y0, Y1 = int(256 * 0.72), int(256 * 0.31), int(256 * 0.69) + 1
@@ -71,7 +72,6 @@ for state in ("dry", "wet", "gold", "honey"):
     cap = np.array(Image.open(cp).convert("RGBA")).astype(float)
     s_ = np.array(Image.open(st).convert("RGBA")).astype(float)
     for k, opens in OPEN.items():
-        if k in ("leak", "gate", "gateup"): continue
         p = os.path.join(ART, f"ch_{state}_{k}.png")
         if not os.path.exists(p): continue
         a = np.array(Image.open(p).convert("RGBA")).astype(float)
@@ -87,6 +87,9 @@ for state in ("dry", "wet", "gold", "honey"):
             outside[Y0:Y1] = False
             if outside.sum() > 40:
                 bad.append(f"{state} {k} r{r}: channel outside the cut box would show past the end ({outside.sum()} px)")
+    # the 8 px where the end lies over the uncut arm (0.72 … 0.75) must be the very same pixels
+    over = np.abs(cap[:, X0:X0 + 8] - s_[:, X0:X0 + 8]).max()
+    if over > 0: bad.append(f"{state}: the end differs from the arm in the overlap (max {over:.0f})")
     m = (cap[:, X0 + 2, 3] > 200) & (s_[:, X0 + 2, 3] > 200)
     jd = np.abs(cap[m, X0 + 2, :3] - s_[m, X0 + 2, :3]).mean() if m.sum() else 999
     prof = [np.abs(cap[m2, x, :3] - cap[m2, x + 1, :3]).mean()
