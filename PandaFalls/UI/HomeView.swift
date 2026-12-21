@@ -723,11 +723,25 @@ struct IslandGallery: View {
                         .id(shown)
                         .transition(.opacity)
                     Button(action: close) { Sprite("btn_close").frame(width: 48, height: 48) }
-                .accessibilityLabel(L("close"))
+                        .accessibilityLabel(L("close"))
                         .buttonStyle(PressStyle())
                         .offset(x: 12, y: -12)
                 }
                 .frame(width: picW, height: h)
+                .overlay(alignment: .topLeading) {
+                    // a postcard of this island to send to a friend; an island not reached yet has none
+                    let open = shown <= player.save.island
+                    Button {
+                        if open { Sound.shared.play(.tick); Postcard.share(island: image(shown), number: shown) }
+                        else { Router.shared.say(L("island_locked")); Haptic.tap() }
+                    } label: {
+                        Sprite("ic_share").frame(width: 56, height: 48)
+                            .saturation(open ? 1 : 0).opacity(open ? 1 : 0.6)
+                    }
+                    .accessibilityLabel(L("share"))
+                    .buttonStyle(PressStyle())
+                    .offset(x: -10, y: -12)
+                }
                 HStack(spacing: 18) {
                     arrow(-1)
                     GameText(status(shown), size: 16)
