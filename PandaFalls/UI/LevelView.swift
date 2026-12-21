@@ -39,6 +39,7 @@ struct LevelView: View {
     /// the level whose jammed counting tile already got its free restart (the next one costs a life as usual)
     static var jamFreeUsed = 0
     /// wins since the app was opened: the first finale is shown in full, the next ones a little shorter
+    static var freeCompassSaid = false
     static var winsThisRun = 0
     let level: Int
     @ObservedObject var session: GameSession
@@ -226,6 +227,10 @@ struct LevelView: View {
             }
             if player.save.lossLevel == level && player.save.lossCount == 3 {
                 DispatchQueue.main.asyncAfter(deadline: .now() + 3.2) { Router.shared.say(L("free_compass")) }
+            } else if Weekend.freeCompass, level > 5, !Self.freeCompassSaid, !instantWin {
+                // weekend event: said once a run, the +1 on the compass says it on every level
+                Self.freeCompassSaid = true
+                DispatchQueue.main.asyncAfter(deadline: .now() + 1.2) { Router.shared.say(L("wk_free_compass")) }
             }
             Sound.shared.music(Self.track(level))
             if tutorial { session.tutorialHint() }
