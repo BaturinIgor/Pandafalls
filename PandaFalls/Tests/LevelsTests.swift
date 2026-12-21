@@ -43,6 +43,51 @@ final class LevelsTests: XCTestCase {
         }
     }
 
+    /// Counting tile: "c0^2" turns twice, then stays; the booster still moves it and spends nothing.
+    func testCountingTileRunsOutAndJams() {
+        // spring, then a corner that must open left and down (rotation 0), pond below the corner
+        let def = LevelDef(id: 0, w: 2, h: 2, moves: 9, need: 1, tiles: ["S2 c3^2", "R0 P0"], sol: ["2 0", "0 0"])
+        let s = GameSession(def: def)
+        let c = Cell(y: 0, x: 1)
+        XCTAssertTrue(s.board[c].counted)
+        XCTAssertEqual(s.board[c].count, 2)
+        XCTAssertNil(s.jammed)
+        s.tap(c)                                   // rotation 0: right, the level is won with one turn
+        XCTAssertEqual(s.state, .won)
+
+        // over-turned: one turn too many, no turns left, the wrong way round
+        let s2 = GameSession(def: LevelDef(id: 0, w: 2, h: 2, moves: 9, need: 1, tiles: ["S2 c2^2", "R0 P0"], sol: ["2 0", "0 0"]))
+        s2.tap(c); s2.tap(c)                       // 2 → 3 → 0 would be right, but that takes exactly two: right now
+        XCTAssertEqual(s2.state, .won)
+        let s3 = GameSession(def: LevelDef(id: 0, w: 2, h: 2, moves: 9, need: 1, tiles: ["S2 c1^2", "R0 P0"], sol: ["2 0", "0 0"]))
+        XCTAssertNotNil(LevelDef(id: 0, w: 2, h: 2, moves: 9, need: 1, tiles: ["S2 c1^2", "R0 P0"], sol: ["2 0", "0 0"]).jammed(s3.board),
+                        "needs 3 turns with 2 left: jammed from the start")
+        s3.tap(c); s3.tap(c)
+        XCTAssertEqual(s3.board[c].count, 0)
+        XCTAssertFalse(s3.board[c].turnable)
+        XCTAssertEqual(s3.jammed, c)
+        let left = s3.movesLeft
+        s3.tap(c)                                  // stuck: a tap does nothing and costs nothing
+        XCTAssertEqual(s3.movesLeft, left)
+        XCTAssertEqual(s3.state, .playing)
+        XCTAssertTrue(s3.fixOne())                 // the booster turns it home without spending a turn
+        XCTAssertEqual(s3.state, .won)
+        XCTAssertEqual(s3.board[c].count, 0)
+    }
+
+    /// No counting tile sits under ice or fog, on a gate or a leak, and each can reach its solution.
+    func testCountingTilesAreFair() {
+        for def in LevelStore.shared.levels {
+            let b = def.board
+            for c in b.allCells where b[c].counted {
+                XCTAssertEqual(b[c].ice, 0, "level \(def.id)")
+                XCTAssertFalse(b[c].fog, "level \(def.id)")
+                XCTAssertTrue((1...3).contains(b[c].count), "level \(def.id) count \(b[c].count)")
+            }
+            XCTAssertNil(def.jammed(b), "level \(def.id) starts jammed")
+        }
+    }
+
     func testLevelsPastTheEndRepeat() {
         let count = LevelStore.shared.levels.count
         XCTAssertNotNil(LevelStore.shared.level(count + 500))

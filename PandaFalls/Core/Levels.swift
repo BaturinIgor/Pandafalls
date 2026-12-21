@@ -38,12 +38,22 @@ struct LevelDef: Decodable, Equatable {
     /// Cells on the intended water path (channels that must be turned right), springs excluded.
     func pathCells(_ board: Board) -> [Cell] {
         var solved = board
-        for c in board.allCells where board[c].turnable {
+        for c in board.allCells where board[c].settable {
             if board[c].kind.isGate { solved[c].kind = .gateOpen } else { solved[c].rotation = solution[c.y * w + c.x] }
         }
         let f = solved.flow()
         // leaks count too: in the solution they are turned away from the water
-        return board.allCells.filter { (f.wet.contains($0) || board[$0].kind == .leak) && board[$0].turnable }
+        return board.allCells.filter { (f.wet.contains($0) || board[$0].kind == .leak) && board[$0].settable }
+    }
+
+    /// A counting tile on the path that can no longer reach its right position with the turns it has left.
+    func jammed(_ board: Board) -> Cell? {
+        pathCells(board).first { c in
+            let t = board[c]
+            guard t.counted, !isRight(board, c) else { return false }
+            let want = t.openings(solution[c.y * w + c.x])
+            return !(1...max(1, t.count)).contains { $0 <= t.count && t.openings(t.rotation + $0) == want }
+        }
     }
 
     /// Goal counts by kind, for the goal bar.

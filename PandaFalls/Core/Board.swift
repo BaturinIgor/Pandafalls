@@ -69,23 +69,35 @@ struct Tile: Equatable {
     var ice: Int = 0
     /// fog hides the tile until water flows next to it (or it is tapped)
     var fog: Bool = false
+    /// counting tile ("c3^2"): it can be turned only `count` more times, then it stays as it is
+    var counted: Bool = false
+    var count: Int = 0
 
-    var turnable: Bool { kind.canTurn && !fixed }
+    /// a counting tile with no turns left
+    var stuck: Bool { counted && count == 0 }
+    /// could be turned at all (a stuck counting tile too: the "turn" booster still moves it)
+    var settable: Bool { kind.canTurn && !fixed }
+    var turnable: Bool { settable && !stuck }
 
     func openings(_ r: Int? = nil) -> Set<Dir> {
         let rr = r ?? rotation
         return Set(kind.baseOpenings.map { $0.turned(rr) })
     }
 
-    /// Parses "c3", "s0!", "P0", "c1*" (1 ice layer), "t2**" (2 layers), "s0?" (fog).
+    /// Parses "c3", "s0!", "P0", "c1*" (1 ice layer), "t2**" (2 layers), "s0?" (fog), "c3^2" (2 turns left).
     init?(code: Substring) {
         guard let k = code.first.flatMap({ TileKind(rawValue: $0) }) else { return nil }
         kind = k
-        let rest = code.dropFirst()
+        let parts = code.dropFirst().split(separator: "^", maxSplits: 1, omittingEmptySubsequences: false)
+        let rest = parts.first ?? ""
         rotation = Int(rest.filter(\.isNumber)) ?? 0
         fixed = rest.contains("!")
         ice = rest.filter { $0 == "*" }.count
         fog = rest.contains("?")
+        if parts.count > 1, k.canTurn, !k.isGate, k != .leak {
+            counted = true
+            count = max(0, Int(parts[1].filter(\.isNumber)) ?? 0)
+        }
     }
 
     init(kind: TileKind, rotation: Int, fixed: Bool = false) {
@@ -183,6 +195,15 @@ struct Board: Equatable {
         if self[c].fog { self[c].fog = false; return false }   // first tap only reveals
         if self[c].ice > 0 { self[c].ice -= 1; return false }
         if self[c].kind.isGate { self[c].kind = self[c].kind == .gate ? .gateOpen : .gate; return false }
+        self[c].rotation = (self[c].rotation + 1) % 4
+        if self[c].counted { self[c].count -= 1 }
+        return true
+    }
+
+    /// A booster's turn: free of ice and fog, spends no turn of a counting tile, moves a stuck one too.
+    @discardableResult
+    mutating func turnFree(_ c: Cell) -> Bool {
+        guard inside(c), self[c].settable, !self[c].kind.isGate else { return false }
         self[c].rotation = (self[c].rotation + 1) % 4
         return true
     }

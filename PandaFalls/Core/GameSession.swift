@@ -24,6 +24,8 @@ final class GameSession: ObservableObject {
     private(set) var movesGranted = 0
     /// Bumped whenever a goal fills, for the burst animation.
     @Published private(set) var lastFilled: Cell?
+    /// a counting tile that ran out of turns in the wrong position (the level offers a free restart)
+    @Published private(set) var jammed: Cell?
 
     init(def: LevelDef, bonus: Int = 0) {
         self.def = def
@@ -58,6 +60,7 @@ final class GameSession: ObservableObject {
         if board.turn(c) { spins[c.y * board.w + c.x] += 1 }
         movesLeft -= 1
         if hint == c && def.isRight(board, c) { hint = nil }
+        if board[c].counted { jammed = def.jammed(board) }
         flow = board.flow()
         board.liftFog(near: flow.wet)
         if let new = flow.filled.subtracting(before).first { lastFilled = new }
@@ -78,7 +81,8 @@ final class GameSession: ObservableObject {
         guard state == .playing else { return false }
         if hintPaid, let h = hint, !def.isRight(board, h) { return false }   // already showing: don't spend another
         hint = nil
-        let wrong = def.pathCells(board).filter { !def.isRight(board, $0) }
+        // only a tile the player can still turn (a jammed counting tile is the "turn" booster's job)
+        let wrong = def.pathCells(board).filter { !def.isRight(board, $0) && board[$0].turnable }
         guard let c = wrong.min(by: { (flow.order[$0] ?? 99, $0.y) < (flow.order[$1] ?? 99, $1.y) }) ?? wrong.first else { return false }
         hint = c
         hintPaid = true
@@ -89,13 +93,20 @@ final class GameSession: ObservableObject {
     func fixOne() -> Bool {
         guard state == .playing else { return false }
         let wrong = def.pathCells(board).filter { !def.isRight(board, $0) }
-        guard let c = hint.flatMap({ wrong.contains($0) ? $0 : nil }) ?? wrong.first else { return false }
+        // a jammed counting tile first: nothing else can move it
+        guard let c = jammed.flatMap({ wrong.contains($0) ? $0 : nil })
+                ?? hint.flatMap({ wrong.contains($0) ? $0 : nil }) ?? wrong.first else { return false }
         board.melt(c)
-        var guardN = 0
-        while !def.isRight(board, c) && guardN < 4 {
-            if board.turn(c) { spins[c.y * board.w + c.x] += 1 }; guardN += 1
+        if board[c].kind.isGate {
+            board.turn(c)
+        } else {
+            var guardN = 0
+            while !def.isRight(board, c) && guardN < 4 {
+                if board.turnFree(c) { spins[c.y * board.w + c.x] += 1 }; guardN += 1
+            }
         }
         hint = nil
+        jammed = def.jammed(board)
         flow = board.flow()
         board.liftFog(near: flow.wet)
         if board.isSolved { state = .won }
@@ -117,7 +128,7 @@ final class GameSession: ObservableObject {
     /// Tutorial hint: free, no booster spent.
     func tutorialHint() {
         guard state == .playing else { return }
-        let wrong = def.pathCells(board).filter { !def.isRight(board, $0) }
+        let wrong = def.pathCells(board).filter { !def.isRight(board, $0) && board[$0].turnable }
         hint = wrong.min { (flow.order[$0] ?? 99, $0.y, $0.x) < (flow.order[$1] ?? 99, $1.y, $1.x) }
         hintPaid = false
     }
