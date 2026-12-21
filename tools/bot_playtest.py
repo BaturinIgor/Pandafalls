@@ -14,6 +14,7 @@ tiles, so the over-turn chance on them is COUNT_CARE x the usual one.
  python3 tools/bot_playtest.py                      report -> reports/bot_playtest.md
  FROM=121 TO=300 CALIBRATE=1 python3 tools/bot_playtest.py   move budgets from the average bot, then the report
  RUNS=200 SRUNS=150 JOBS=4                          runs per level (sol bots / searcher), processes
+ LEVELS_JSON=/tmp/copy.json OUT=/tmp/report.md      what-if runs on a copy (JAM_WEIGHT=0.5: a jam counts as half a loss)
 """
 import json, random, statistics, os, sys, hashlib, heapq
 
@@ -594,7 +595,7 @@ def main():
                    f'{pc(r["strong"])} | {pc(r["searcher"])} | {pc(target(r["id"]))} | {pc(r["average_jam"])} | {r["average_left"]:.1f} |')
     out += ["", "Economy: 1-3 stars per win (by slack left), island = 51 stars (costs 2,4,5,6,7,8,9,10); 5 islands = 255 stars, then a star chest every 30 stars. "
             "Whole-player simulations: reports/bot_profiles.md (tools/bot_journey.py)."]
-    open(os.path.join(ROOT, "reports/bot_playtest.md"), "w").write("\n".join(out) + "\n")
+    open(os.environ.get("OUT") or os.path.join(ROOT, "reports/bot_playtest.md"), "w").write("\n".join(out) + "\n")
     print("\n".join(out[4:22]))
     return rows
 
