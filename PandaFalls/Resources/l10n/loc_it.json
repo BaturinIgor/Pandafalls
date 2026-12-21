@@ -227,5 +227,20 @@
 "praise_1": "Ottimo!",
 "praise_2": "Super!",
 "praise_3": "Magnifico!",
-"plus5_coins_once": "Mosse con monete: una volta per tentativo"
+"plus5_coins_once": "Mosse con monete: una volta per tentativo",
+"ax_channel": "Canale",
+"ax_spring": "Sorgente",
+"ax_pond": "Stagno",
+"ax_garden": "Orto",
+"ax_rock": "Roccia",
+"ax_hive": "Alveare",
+"ax_honeypot": "Vaso di miele",
+"ax_open": "aperto",
+"ax_closed": "chiuso",
+"ax_water": "con acqua",
+"ax_full": "pieno",
+"ax_locked": "non gira",
+"ax_turns": "giri rimasti: %d",
+"ax_back": "Indietro",
+"ax_lives": "Vite"
 }

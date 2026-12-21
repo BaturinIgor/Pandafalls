@@ -68,6 +68,7 @@ struct ShopPopup: View {
                 .frame(width: w)
                 .fixedSize(horizontal: false, vertical: true)
                 Button(action: close) { Sprite("btn_close").frame(width: 48, height: 48) }
+                .accessibilityLabel(L("close"))
                     .buttonStyle(PressStyle())
                     .offset(x: 10, y: -10)
             }
@@ -211,6 +212,7 @@ struct StarterOffer: View {
             }
             .frame(width: 320, height: 540)
             Button(action: close) { Sprite("btn_close").frame(width: 48, height: 48) }
+                .accessibilityLabel(L("close"))
                 .buttonStyle(PressStyle())
                 .offset(x: 10, y: -10)
         }
@@ -385,6 +387,7 @@ struct LivesPopup: View {
             }
             .frame(width: 320, height: 520)
             Button(action: close) { Sprite("btn_close").frame(width: 48, height: 48) }
+                .accessibilityLabel(L("close"))
                 .buttonStyle(PressStyle())
                 .offset(x: 10, y: -10)
         }
@@ -439,6 +442,7 @@ struct SpecialOffer: View {
             }
             .frame(width: 320, height: 540)
             Button(action: close) { Sprite("btn_close").frame(width: 48, height: 48) }
+                .accessibilityLabel(L("close"))
                 .buttonStyle(PressStyle())
                 .offset(x: 10, y: -10)
         }

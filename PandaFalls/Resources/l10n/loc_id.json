@@ -227,5 +227,20 @@
 "praise_1": "Bagus!",
 "praise_2": "Mantap!",
 "praise_3": "Luar biasa!",
-"plus5_coins_once": "Langkah dengan koin: sekali tiap percobaan"
+"plus5_coins_once": "Langkah dengan koin: sekali tiap percobaan",
+"ax_channel": "Saluran",
+"ax_spring": "Mata air",
+"ax_pond": "Kolam",
+"ax_garden": "Kebun",
+"ax_rock": "Batu",
+"ax_hive": "Sarang lebah",
+"ax_honeypot": "Pot madu",
+"ax_open": "terbuka",
+"ax_closed": "tertutup",
+"ax_water": "berisi air",
+"ax_full": "terisi",
+"ax_locked": "tidak bisa diputar",
+"ax_turns": "sisa putaran: %d",
+"ax_back": "Kembali",
+"ax_lives": "Nyawa"
 }

@@ -227,5 +227,20 @@
 "praise_1": "좋아요!",
 "praise_2": "최고!",
 "praise_3": "완벽해요!",
-"plus5_coins_once": "코인으로 이동 추가: 도전당 한 번"
+"plus5_coins_once": "코인으로 이동 추가: 도전당 한 번",
+"ax_channel": "수로",
+"ax_spring": "샘",
+"ax_pond": "연못",
+"ax_garden": "텃밭",
+"ax_rock": "바위",
+"ax_hive": "벌집",
+"ax_honeypot": "꿀단지",
+"ax_open": "열림",
+"ax_closed": "닫힘",
+"ax_water": "물 있음",
+"ax_full": "가득 참",
+"ax_locked": "돌릴 수 없음",
+"ax_turns": "남은 회전: %d",
+"ax_back": "뒤로",
+"ax_lives": "생명"
 }

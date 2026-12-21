@@ -227,5 +227,20 @@
 "praise_1": "Snyggt!",
 "praise_2": "Super!",
 "praise_3": "Lysande!",
-"plus5_coins_once": "Drag för mynt: en gång per försök"
+"plus5_coins_once": "Drag för mynt: en gång per försök",
+"ax_channel": "Kanal",
+"ax_spring": "Källa",
+"ax_pond": "Damm",
+"ax_garden": "Rabatt",
+"ax_rock": "Sten",
+"ax_hive": "Bikupa",
+"ax_honeypot": "Honungskruka",
+"ax_open": "öppen",
+"ax_closed": "stängd",
+"ax_water": "med vatten",
+"ax_full": "fylld",
+"ax_locked": "går inte att vrida",
+"ax_turns": "vridningar kvar: %d",
+"ax_back": "Tillbaka",
+"ax_lives": "Liv"
 }

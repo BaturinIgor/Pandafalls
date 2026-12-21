@@ -128,7 +128,7 @@ struct LevelView: View {
                 if showWin {
                     Scrim().transition(.opacity)
                     // confetti falls behind the popup, never over its text and buttons
-                    if Juice.shows { ConfettiRain().allowsHitTesting(false).transition(.opacity) }
+                    if Juice.shows && !Motion.still { ConfettiRain().allowsHitTesting(false).transition(.opacity) }
                     WinPopup(level: level, movesLeft: session.ownMovesLeft, total: session.def.moves, need: session.def.need,
                              prevBest: prevBest[String(level)] ?? 0, replay: replay, shells: shellsWon, piggy: piggyWon,
                              adReady: ads.rewardedReady, doubled: doubled, onDouble: doubleCoins) { next() }
@@ -302,6 +302,7 @@ struct LevelView: View {
                 Sprite("btn_back").frame(width: 52, height: 52)
             }
             .buttonStyle(PressStyle())
+            .accessibilityLabel(L("ax_back"))
             Spacer(minLength: 0)
             GoalBar(session: session, height: h)
             Spacer(minLength: 0)
@@ -342,6 +343,7 @@ struct LevelView: View {
                     Sprite("ic_restart").frame(width: 54 * k, height: 54 * k)
                 }
                 .buttonStyle(PressStyle())
+                .accessibilityLabel(L("restart"))
                 .padding(.bottom, 4)
                 .opacity(rest)
                 Spacer(minLength: 0)
@@ -386,7 +388,8 @@ struct LevelView: View {
                       enabled: session.state == .playing && !closed && !(tutorial && level == 1) && !locked,
                       why: closed ? L("attempt_closed") : (locked || (tutorial && level == 1)
                                                            ? L("booster_opens", max(2, lessonAt)) : nil),
-                      size: 66 * min(1, (UIScreen.main.bounds.width - 32 - 28) / 372)) {
+                      size: 66 * min(1, (UIScreen.main.bounds.width - 32 - 28) / 372),
+                      label: L(id == "compass" ? "hint" : id)) {
             guard free || (Player.shared.save.boosters[id] ?? 0) > 0 else {
                 Sound.shared.play(.tick)
                 shop = id
@@ -799,6 +802,8 @@ struct BoosterButton: View {
     /// said in a toast when the greyed booster is tapped (never a silent tap)
     var why: String? = nil
     var size: CGFloat = 66
+    /// the booster's name for VoiceOver
+    var label = ""
     let action: () -> Void
 
     var body: some View {
@@ -819,6 +824,7 @@ struct BoosterButton: View {
             .opacity(enabled ? 1 : 0.75)
         }
         .buttonStyle(PressStyle())
+        .accessibilityLabel("\(label) \(count)")
     }
 }
 
@@ -1306,6 +1312,7 @@ struct JamPopup: View {
             }
             .frame(width: 320, height: 460)
             Button { Sound.shared.play(.tick); stay() } label: { Sprite("btn_close").frame(width: 48, height: 48) }
+                .accessibilityLabel(L("close"))
                 .buttonStyle(PressStyle())
                 .offset(x: 10, y: -10)
         }
@@ -1380,6 +1387,7 @@ struct BoosterShopPopup: View {
             }
             .frame(width: 310, height: 420)
             Button(action: close) { Sprite("btn_close").frame(width: 48, height: 48) }
+                .accessibilityLabel(L("close"))
                 .buttonStyle(PressStyle())
                 .offset(x: 10, y: -10)
         }

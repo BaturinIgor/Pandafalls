@@ -41,8 +41,12 @@ struct CurrencyPill: View {
                 .offset(x: width * 0.9 - h * 0.5)
         }
         .frame(width: width, height: h)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(Ax.pill(icon: icon, badge: badge, value: value))
+        .accessibilityAddTraits(.isButton)
         .modifier(FlyTarget(icon: icon))
         .onChange(of: fly.landed[icon] ?? 0) { _ in
+            guard !Motion.still else { return }   // Reduce Motion: the number changes, nothing hops
             withAnimation(.spring(response: 0.14, dampingFraction: 0.5)) { hop = true }
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.1) {
                 withAnimation(.spring(response: 0.3, dampingFraction: 0.45)) { hop = false }
@@ -58,6 +62,8 @@ struct RoundButton: View {
     var size: CGFloat = 64
     var dot = false
     var enabled = true
+    /// what VoiceOver says when the button has no caption
+    var label: String? = nil
     var action: () -> Void = {}
 
     var body: some View {
@@ -80,6 +86,7 @@ struct RoundButton: View {
             }
         }
         .buttonStyle(PressStyle())
+        .accessibilityLabel(label ?? caption ?? "")
     }
 }
 

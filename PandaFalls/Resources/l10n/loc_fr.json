@@ -227,5 +227,20 @@
 "praise_1": "Bravo !",
 "praise_2": "Super !",
 "praise_3": "Magnifique !",
-"plus5_coins_once": "Coups contre pièces : une fois par essai"
+"plus5_coins_once": "Coups contre pièces : une fois par essai",
+"ax_channel": "Canal",
+"ax_spring": "Source",
+"ax_pond": "Étang",
+"ax_garden": "Jardin",
+"ax_rock": "Rocher",
+"ax_hive": "Ruche",
+"ax_honeypot": "Pot de miel",
+"ax_open": "ouvert",
+"ax_closed": "fermé",
+"ax_water": "avec de l’eau",
+"ax_full": "rempli",
+"ax_locked": "ne tourne pas",
+"ax_turns": "rotations restantes : %d",
+"ax_back": "Retour",
+"ax_lives": "Vies"
 }

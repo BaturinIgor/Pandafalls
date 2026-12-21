@@ -227,5 +227,20 @@
 "praise_1": "Harika!",
 "praise_2": "Süper!",
 "praise_3": "Muhteşem!",
-"plus5_coins_once": "Altınla hamle: her denemede bir kez"
+"plus5_coins_once": "Altınla hamle: her denemede bir kez",
+"ax_channel": "Kanal",
+"ax_spring": "Kaynak",
+"ax_pond": "Gölet",
+"ax_garden": "Bahçe",
+"ax_rock": "Kaya",
+"ax_hive": "Arı kovanı",
+"ax_honeypot": "Bal küpü",
+"ax_open": "açık",
+"ax_closed": "kapalı",
+"ax_water": "su dolu",
+"ax_full": "dolu",
+"ax_locked": "dönmez",
+"ax_turns": "kalan çevirme: %d",
+"ax_back": "Geri",
+"ax_lives": "Canlar"
 }

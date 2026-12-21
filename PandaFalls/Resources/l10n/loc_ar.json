@@ -227,5 +227,20 @@
 "praise_1": "رائع!",
 "praise_2": "ممتاز!",
 "praise_3": "مذهل!",
-"plus5_coins_once": "حركات مقابل العملات: مرة لكل محاولة"
+"plus5_coins_once": "حركات مقابل العملات: مرة لكل محاولة",
+"ax_channel": "قناة",
+"ax_spring": "نبع",
+"ax_pond": "بركة",
+"ax_garden": "حديقة",
+"ax_rock": "صخرة",
+"ax_hive": "خلية نحل",
+"ax_honeypot": "جرة عسل",
+"ax_open": "مفتوح",
+"ax_closed": "مغلق",
+"ax_water": "فيها ماء",
+"ax_full": "ممتلئ",
+"ax_locked": "لا تدور",
+"ax_turns": "الدورات المتبقية: %d",
+"ax_back": "رجوع",
+"ax_lives": "الأرواح"
 }

@@ -227,5 +227,20 @@
 "praise_1": "Tuyệt!",
 "praise_2": "Siêu quá!",
 "praise_3": "Xuất sắc!",
-"plus5_coins_once": "Đổi xu lấy lượt: một lần mỗi lần chơi"
+"plus5_coins_once": "Đổi xu lấy lượt: một lần mỗi lần chơi",
+"ax_channel": "Kênh",
+"ax_spring": "Suối nguồn",
+"ax_pond": "Ao",
+"ax_garden": "Vườn",
+"ax_rock": "Đá",
+"ax_hive": "Tổ ong",
+"ax_honeypot": "Hũ mật",
+"ax_open": "mở",
+"ax_closed": "đóng",
+"ax_water": "có nước",
+"ax_full": "đã đầy",
+"ax_locked": "không xoay được",
+"ax_turns": "lượt xoay còn lại: %d",
+"ax_back": "Quay lại",
+"ax_lives": "Mạng"
 }

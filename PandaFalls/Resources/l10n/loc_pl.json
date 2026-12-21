@@ -227,5 +227,20 @@
 "praise_1": "Świetnie!",
 "praise_2": "Super!",
 "praise_3": "Wspaniale!",
-"plus5_coins_once": "Ruchy za monety: raz na próbę"
+"plus5_coins_once": "Ruchy za monety: raz na próbę",
+"ax_channel": "Kanał",
+"ax_spring": "Źródło",
+"ax_pond": "Staw",
+"ax_garden": "Grządka",
+"ax_rock": "Skała",
+"ax_hive": "Ul",
+"ax_honeypot": "Garnek miodu",
+"ax_open": "otwarty",
+"ax_closed": "zamknięty",
+"ax_water": "z wodą",
+"ax_full": "pełne",
+"ax_locked": "nie obraca się",
+"ax_turns": "pozostałe obroty: %d",
+"ax_back": "Wstecz",
+"ax_lives": "Życia"
 }

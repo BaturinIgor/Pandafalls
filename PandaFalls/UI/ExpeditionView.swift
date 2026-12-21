@@ -85,6 +85,7 @@ struct ExpeditionView: View {
                 Sprite("btn_back").frame(width: 52, height: 52)
             }
             .buttonStyle(PressStyle())
+            .accessibilityLabel(L("ax_back"))
             ZStack {
                 Stretch("plaque", cap: 0.3)
                 GameText(L(theme.titleKey), size: 18).frame(width: 140)

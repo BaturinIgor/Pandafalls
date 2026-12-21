@@ -227,5 +227,20 @@
 "praise_1": "真棒！",
 "praise_2": "太棒了！",
 "praise_3": "完美！",
-"plus5_coins_once": "金幣換步數：每次挑戰一次"
+"plus5_coins_once": "金幣換步數：每次挑戰一次",
+"ax_channel": "水渠",
+"ax_spring": "泉眼",
+"ax_pond": "池塘",
+"ax_garden": "菜園",
+"ax_rock": "石頭",
+"ax_hive": "蜂巢",
+"ax_honeypot": "蜂蜜罐",
+"ax_open": "打開",
+"ax_closed": "關閉",
+"ax_water": "有水",
+"ax_full": "已滿",
+"ax_locked": "不能轉動",
+"ax_turns": "剩餘轉動：%d",
+"ax_back": "返回",
+"ax_lives": "生命"
 }

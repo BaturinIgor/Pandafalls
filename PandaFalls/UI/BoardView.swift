@@ -326,7 +326,9 @@ struct TileView: View {
                 withAnimation(.easeInOut(duration: 0.35)) { breathe = false }
             }
         }
-        .accessibilityLabel(Text("\(t.kind)"))
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(Ax.tile(t, wet: wet, filled: filled))
+        .accessibilityAddTraits(t.turnable || t.fog ? .isButton : [])
     }
 
     /// only the goal's own picture pops / breathes (its inlets stay joined to the channels)

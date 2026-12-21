@@ -227,5 +227,20 @@
 "praise_1": "Goed zo!",
 "praise_2": "Super!",
 "praise_3": "Briljant!",
-"plus5_coins_once": "Zetten voor munten: één keer per poging"
+"plus5_coins_once": "Zetten voor munten: één keer per poging",
+"ax_channel": "Kanaal",
+"ax_spring": "Bron",
+"ax_pond": "Vijver",
+"ax_garden": "Tuin",
+"ax_rock": "Rots",
+"ax_hive": "Bijenkorf",
+"ax_honeypot": "Honingpot",
+"ax_open": "open",
+"ax_closed": "dicht",
+"ax_water": "met water",
+"ax_full": "gevuld",
+"ax_locked": "draait niet",
+"ax_turns": "draaien over: %d",
+"ax_back": "Terug",
+"ax_lives": "Levens"
 }

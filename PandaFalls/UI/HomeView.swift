@@ -207,7 +207,7 @@ struct HomeView: View {
             CurrencyPill(icon: "cur_gem", value: fmt(fly.shown("cur_gem", player.save.gems)), width: pillW)
                 .onTapGesture { Sound.shared.play(.tick); Router.shared.openShop("gems_pill") }
             Spacer(minLength: 0)
-            RoundButton(icon: "ic_gear", size: 48) { Sound.shared.play(.tick); showSettings = true }
+            RoundButton(icon: "ic_gear", size: 48, label: L("settings")) { Sound.shared.play(.tick); showSettings = true }
         }
         .frame(width: width)
     }
@@ -485,6 +485,7 @@ struct DailyGiftPopup: View {
             }
             .frame(width: 320, height: 430)
             Button(action: close) { Sprite("btn_close").frame(width: 48, height: 48) }
+                .accessibilityLabel(L("close"))
                 .buttonStyle(PressStyle())
                 .offset(x: 10, y: -10)
         }
@@ -562,6 +563,7 @@ struct SettingsPopup: View {
             }
             .frame(width: 310, height: 500)
             Button(action: close) { Sprite("btn_close").frame(width: 48, height: 48) }
+                .accessibilityLabel(L("close"))
                 .buttonStyle(PressStyle())
                 .offset(x: 10, y: -10)
         }
@@ -609,6 +611,7 @@ struct CreditsPopup: View {
             }
             .frame(width: 310, height: 430)
             Button(action: close) { Sprite("btn_close").frame(width: 48, height: 48) }
+                .accessibilityLabel(L("close"))
                 .buttonStyle(PressStyle())
                 .offset(x: 10, y: -10)
         }
@@ -685,6 +688,7 @@ struct IslandGallery: View {
                         .id(shown)
                         .transition(.opacity)
                     Button(action: close) { Sprite("btn_close").frame(width: 48, height: 48) }
+                .accessibilityLabel(L("close"))
                         .buttonStyle(PressStyle())
                         .offset(x: 12, y: -12)
                 }

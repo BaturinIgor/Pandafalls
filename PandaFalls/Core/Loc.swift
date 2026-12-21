@@ -273,6 +273,21 @@ enum Loc {
         "praise_2": ("Супер!", "Super!"),
         "praise_3": ("Великолепно!", "Brilliant!"),
         "plus5_coins_once": ("За монеты ходы даются один раз за попытку", "Moves for coins: once per attempt"),
+        "ax_channel": ("Канал", "Channel"),
+        "ax_spring": ("Родник", "Spring"),
+        "ax_pond": ("Пруд", "Pond"),
+        "ax_garden": ("Грядка", "Garden"),
+        "ax_rock": ("Камень", "Rock"),
+        "ax_hive": ("Улей", "Beehive"),
+        "ax_honeypot": ("Медовый горшок", "Honey pot"),
+        "ax_open": ("открыт", "open"),
+        "ax_closed": ("закрыт", "closed"),
+        "ax_water": ("с водой", "with water"),
+        "ax_full": ("заполнено", "filled"),
+        "ax_locked": ("не поворачивается", "does not turn"),
+        "ax_turns": ("осталось поворотов: %d", "turns left: %d"),
+        "ax_back": ("Назад", "Back"),
+        "ax_lives": ("Жизни", "Lives"),
     ]
 }
 

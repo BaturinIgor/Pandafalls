@@ -227,5 +227,20 @@
 "praise_1": "いいね！",
 "praise_2": "すごい！",
 "praise_3": "おみごと！",
-"plus5_coins_once": "コインでの追加は1挑戦に1回"
+"plus5_coins_once": "コインでの追加は1挑戦に1回",
+"ax_channel": "水路",
+"ax_spring": "泉",
+"ax_pond": "池",
+"ax_garden": "畑",
+"ax_rock": "岩",
+"ax_hive": "蜂の巣",
+"ax_honeypot": "はちみつ壺",
+"ax_open": "開",
+"ax_closed": "閉",
+"ax_water": "水あり",
+"ax_full": "満タン",
+"ax_locked": "回せません",
+"ax_turns": "残り回転: %d",
+"ax_back": "戻る",
+"ax_lives": "ライフ"
 }

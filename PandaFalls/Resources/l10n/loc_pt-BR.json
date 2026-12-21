@@ -227,5 +227,20 @@
 "praise_1": "Ótimo!",
 "praise_2": "Show!",
 "praise_3": "Brilhante!",
-"plus5_coins_once": "Jogadas por moedas: uma vez por tentativa"
+"plus5_coins_once": "Jogadas por moedas: uma vez por tentativa",
+"ax_channel": "Canal",
+"ax_spring": "Nascente",
+"ax_pond": "Lago",
+"ax_garden": "Horta",
+"ax_rock": "Pedra",
+"ax_hive": "Colmeia",
+"ax_honeypot": "Pote de mel",
+"ax_open": "aberto",
+"ax_closed": "fechado",
+"ax_water": "com água",
+"ax_full": "cheio",
+"ax_locked": "não gira",
+"ax_turns": "giros restantes: %d",
+"ax_back": "Voltar",
+"ax_lives": "Vidas"
 }

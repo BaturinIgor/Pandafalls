@@ -93,7 +93,8 @@ struct BuildCinema: View {
                     IslandBackdrop(shot.old)
                     IslandBackdrop(shot.new).opacity(reveal)
                 }
-                .scaleEffect(1 + (z - 1) * zoom, anchor: UnitPoint(x: focus.x / max(1, S.width), y: focus.y / max(1, S.height)))
+                // Reduce Motion: the new building fades in where it stands, the island does not zoom
+                .scaleEffect(Motion.still ? 1 : 1 + (z - 1) * zoom, anchor: UnitPoint(x: focus.x / max(1, S.width), y: focus.y / max(1, S.height)))
                 // the magic happens on the changed spot, which zoom keeps under the same screen point
                 BuildBurst(trigger: burst)
                     .position(focus)

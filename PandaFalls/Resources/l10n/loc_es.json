@@ -227,5 +227,20 @@
 "praise_1": "¡Genial!",
 "praise_2": "¡Súper!",
 "praise_3": "¡Magnífico!",
-"plus5_coins_once": "Movimientos por monedas: una vez por intento"
+"plus5_coins_once": "Movimientos por monedas: una vez por intento",
+"ax_channel": "Canal",
+"ax_spring": "Manantial",
+"ax_pond": "Estanque",
+"ax_garden": "Jardín",
+"ax_rock": "Roca",
+"ax_hive": "Colmena",
+"ax_honeypot": "Tarro de miel",
+"ax_open": "abierto",
+"ax_closed": "cerrado",
+"ax_water": "con agua",
+"ax_full": "lleno",
+"ax_locked": "no gira",
+"ax_turns": "giros restantes: %d",
+"ax_back": "Atrás",
+"ax_lives": "Vidas"
 }

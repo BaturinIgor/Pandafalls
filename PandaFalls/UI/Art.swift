@@ -43,11 +43,12 @@ struct Sprite: View {
     init(_ name: String, stretch: Bool = false) { self.name = name; self.stretch = stretch }
 
     var body: some View {
+        // pictures say nothing to VoiceOver: the words come from the control they sit in (Ax.swift)
         if let i = Art.image(name) {
             if stretch {
-                Image(uiImage: i).resizable().interpolation(.high)
+                Image(uiImage: i).resizable().interpolation(.high).accessibilityHidden(true)
             } else {
-                Image(uiImage: i).resizable().interpolation(.high).scaledToFit()
+                Image(uiImage: i).resizable().interpolation(.high).scaledToFit().accessibilityHidden(true)
             }
         } else {
             Color.clear
