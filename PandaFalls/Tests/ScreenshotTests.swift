@@ -61,6 +61,16 @@ final class ScreenshotTests: XCTestCase {
         list.append(("home_event", AnyView(HomeView())))
         list.append(("event_popup", AnyView(ZStack { HomeView(); Scrim()
             WeekendPopup(event: Self.weekend(.freeCompass), close: {}) })))
+        // 1.1: counting tiles, the jam popup, the coin way on the lose popup, the last level
+        list.append(("level_count", AnyView(LevelView(level: 125, session: session(level: 125, turns: 1)))))
+        list.append(("level_121", AnyView(LevelView(level: 121, session: session(level: 121, turns: 0)))))
+        list.append(("level_300", AnyView(LevelView(level: 300, session: session(level: 300, turns: 6)))))
+        list.append(("jam", AnyView(ZStack { LevelView(level: 125, session: session(level: 125, turns: 1)); Scrim()
+            JamPopup(free: true, turns: 2, restart: {}, turn: {}, stay: {}) })))
+        let lost2 = GameSession(def: LevelStore.shared.level(9)!)
+        let c2 = lost2.board.allCells.first { lost2.board[$0].turnable && !lost2.def.isRight(lost2.board, $0) }
+        while lost2.state == .playing, let cell = c2 { lost2.tap(cell) }
+        list.append(("lose_coins", AnyView(LevelView(level: 9, session: lost2))))
         if Self.device == "store" {
             // App Store only: a golden level half solved (gold water on the board)
             list.append(("level_gold", AnyView(LevelView(level: 28, session: session(level: 28, turns: 14)))))
@@ -78,10 +88,12 @@ final class ScreenshotTests: XCTestCase {
     /// The save and the weekend event are global: set what a LiveOps screen shows; the returned
     /// closure puts everything back before the next screen.
     private func stage(_ name: String) -> () -> Void {
-        guard ["expedition_winter", "expedition_bonus", "home_event", "event_popup"].contains(name) else { return {} }
+        guard ["expedition_winter", "expedition_bonus", "home_event", "event_popup", "lose_coins"].contains(name) else { return {} }
         let before = Player.shared.save
         var s = before
         switch name {
+        case "lose_coins":
+            s.coins = 3200   // enough for "+5 moves" for coins
         case "expedition_winter":
             // theme 2 in its second run: gifts, winter chapters, the festive tree as the prize
             s.expRun = 1; s.expTheme = "winter"; s.fountain = true
