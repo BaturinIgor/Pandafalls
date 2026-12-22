@@ -141,7 +141,9 @@ struct ExpeditionView: View {
             .frame(width: width, height: h)
             .id(i)
             .transition(.opacity)
-            GameText(i < 4 ? title(i) : L(player.save.ownsPrize(theme) ? "exp_ch5_again" : theme.prizeKey), size: 16)
+            // every chapter claimed: the card is the bonus chest (coins, gems or a booster), not "chest of gems"
+            let allClaimed = player.save.expClaimed >= Expedition.goals(player.save).count
+            GameText(i < 4 ? title(i) : L(allClaimed ? "exp_bonus_title" : (player.save.ownsPrize(theme) ? "exp_ch5_again" : theme.prizeKey)), size: 16)
                 .frame(width: width)
                 .lineLimit(1).minimumScaleFactor(0.8)
         }

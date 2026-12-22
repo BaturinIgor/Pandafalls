@@ -51,6 +51,7 @@ struct GameText: View {
                 let a = Double(i) * .pi / 4
                 Text(text).font(f).foregroundColor(outline)
                     .offset(x: CGFloat(cos(a)) * w, y: CGFloat(sin(a)) * w)
+                    .accessibilityHidden(true)   // the outline copies: VoiceOver read every text 9 times
             }
             Text(text).font(f).foregroundColor(color)
         }

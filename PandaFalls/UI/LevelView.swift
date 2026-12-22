@@ -241,7 +241,10 @@ struct LevelView: View {
             }
             Sound.shared.music(Self.track(level))
             if tutorial { session.tutorialHint() }
-            if !instantWin, let m = LevelStore.shared.introMechanic(level), !player.save.introsSeen.contains(m) {
+            // the lesson comes on the first level the PLAYER meets the mechanic on: an update can add one to
+            // levels behind them (1.1: counting tiles from 121; a 1.0 player may already be at 150)
+            let unseen = (LevelStore.shared.level(level)?.mech ?? []).first { !player.save.introsSeen.contains($0) }
+            if !instantWin, let m = LevelStore.shared.introMechanic(level) ?? unseen, !player.save.introsSeen.contains(m) {
                 intro = m
                 Player.shared.update { $0.introsSeen.append(m) }
             }
@@ -707,7 +710,7 @@ struct TutorialPlaque: View {
                 if let icon { Sprite(icon).frame(width: 30, height: 30) }
                 // long lesson texts (de, tr, fr…) wrap to a 2nd line, never "…"
                 // (same 48 pt height, so the board never jumps)
-                GameText(text, size: text.count > 34 ? 14 : 16, lines: 2)
+                GameText(text, size: text.count > 34 ? 14 : (text.count > 25 ? 15 : 16), lines: 2)
                     .id(text).transition(.opacity)   // a new line fades in, it never snaps
             }
             .padding(.horizontal, 22)
@@ -944,12 +947,16 @@ struct WinPopup: View {
                 Stretch("panel_parchment", cap: 0.3)
                 VStack(spacing: 10) {
                     ZStack(alignment: .bottom) {
-                        // light behind the panda: it turns slowly for 3 s as the popup opens, then rests
-                        Sprite("fx_win_rays").frame(width: 250, height: 250)
-                            .rotationEffect(.degrees(raysTurn))
-                            .opacity(appear ? 0.85 : 0)
-                            .offset(y: 50)
-                            .allowsHitTesting(false)
+                        // light behind the panda: it turns slowly for 3 s as the popup opens, then rests.
+                        // An overlay-sized background: as a child it made the stack 250 pt tall and pushed
+                        // the stars down onto the reward row (round 18 screenshots)
+                        Color.clear.frame(width: 130, height: 130)
+                            .background(
+                                Sprite("fx_win_rays").frame(width: 250, height: 250)
+                                    .rotationEffect(.degrees(raysTurn))
+                                    .opacity(appear ? 0.85 : 0)
+                                    .allowsHitTesting(false)
+                            )
                         Sprite("panda_win").frame(width: 130, height: 130)
                             .scaleEffect(appear ? 1 : 0.4)
                         // three star sockets; the earned ones fill in one by one
@@ -1203,7 +1210,8 @@ struct LosePopup: View {
                         let coinWhy = closed ? why : jammed ? L("jam_title")
                             : !session.canContinueForCoins ? L("plus5_coins_once") : L("coins_short", coinPrice - coins)
                         HStack(spacing: 8) {
-                            PayButton(art: "btn_orange", title: L("plus5"), icon: "cur_gem", price: "\(price)",
+                            PayButton(art: "btn_orange", title: L("plus5"), icon: "cur_gem",
+                                      price: gems >= price ? "\(price)" : "\(gems) / \(price)",
                                       enabled: !closed && !jammed, whyDisabled: jammed ? L("jam_title") : why, action: buy)
                             PayButton(art: "btn_blue", title: L("plus5"), icon: "cur_coin", price: "\(coinPrice)",
                                       enabled: !closed && !jammed && session.canContinueForCoins && coins >= coinPrice,
@@ -1295,7 +1303,7 @@ struct MechanicIntro: View {
                 ZStack {
                     Sprite("floor_paving")
                     Sprite("ch_dry_straight")
-                    if mech == "count" { CountMark(count: 3, size: 110) } else { Sprite(art) }
+                    if mech == "count" { CountMark(count: 3, size: 110, openings: [.left, .right]) } else { Sprite(art) }
                 }
                 .frame(width: 110, height: 110)
                 .pulse(0.04, active: true)
@@ -1330,7 +1338,7 @@ struct JamPopup: View {
                     ZStack {
                         Sprite("floor_paving")
                         Sprite("ch_dry_corner")
-                        Sprite("ov_bolted_v2")
+                        CountMark(count: 0, size: 96, openings: [.left, .bottom])
                     }
                     .frame(width: 96, height: 96)
                     Text(L("jam_text"))

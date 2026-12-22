@@ -243,8 +243,8 @@ struct TileView: View {
             if t.counted {
                 // counting tile: the turns it has left sit on top and do not turn with the channel;
                 // out of turns it wears the same lock as a fixed tile
-                CountMark(count: t.count, size: size)
-                    .id(t.count)
+                CountMark(count: t.count, size: size, openings: t.openings())
+                    .id("\(t.count)-\(t.rotation % 4)")
                     .transition(.opacity)
             }
             if session.hint == cell {
@@ -374,18 +374,37 @@ struct TileView: View {
 struct CountMark: View {
     let count: Int
     let size: CGFloat
+    /// where the channel opens right now: the mark goes to a corner the channel does not use
+    var openings: Set<Dir> = []
+
+    /// quarter turns clockwise from the art's own corner (top right): the first corner whose two sides are
+    /// both closed, else one with its top or bottom side closed (round 18: the mark lay on the channel)
+    private var corner: Int {
+        let sides: [(Dir, Dir)] = [(.top, .right), (.right, .bottom), (.bottom, .left), (.left, .top)]
+        if let k = sides.firstIndex(where: { !openings.contains($0.0) && !openings.contains($0.1) }) { return k }
+        if let k = sides.firstIndex(where: { !openings.contains($0.0) || !openings.contains($0.1) }) { return k }
+        return 0
+    }
+
     var body: some View {
-        if count <= 0 {
-            Sprite("ov_bolted_v2")
-        } else if Art.image("ov_count_\(min(3, count))") != nil {
-            // the brass corner with one gem per turn left; drawn larger from its own corner,
-            // so the gems can be counted on a small tile
-            // On a phone the three drops are too small to count (round 18 screenshots), so the number is
-            // written on the medallion as well: text, readable at any tile size.
+        if Art.image("ov_count_1") != nil {
+            // the brass corner with its medallion; the number of turns left is written on it (the drawn drops
+            // are too small to count on a phone). At zero the number is grey: it will not turn any more.
+            let k = corner
+            let scale: CGFloat = 1.2
+            let anchors: [UnitPoint] = [.topTrailing, .bottomTrailing, .bottomLeading, .topLeading]
+            // the medallion's centre in the art, from the art's own corner
+            let dx = 0.22 * scale * size, dy = 0.215 * scale * size
+            let spots: [CGPoint] = [CGPoint(x: size - dx, y: dy), CGPoint(x: size - dy, y: size - dx),
+                                    CGPoint(x: dx, y: size - dy), CGPoint(x: dy, y: dx)]
             ZStack {
-                Sprite("ov_count_\(min(3, count))").scaleEffect(1.35, anchor: .topTrailing)
-                GameText("\(count)", size: max(13, size * 0.25))
-                    .position(x: size * 0.70, y: size * 0.29)
+                Sprite("ov_count_\(max(1, min(3, count)))")
+                    .saturation(count > 0 ? 1 : 0.25)
+                    .rotationEffect(.degrees(Double(k) * 90))
+                    .scaleEffect(scale, anchor: anchors[k])
+                GameText("\(max(0, count))", size: max(13, size * 0.24),
+                         color: count > 0 ? Theme.cream : Color(white: 0.78))
+                    .position(spots[k])
             }
             .frame(width: size, height: size)
         } else {

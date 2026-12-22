@@ -102,7 +102,7 @@ struct ShopPopup: View {
             HStack(spacing: 8) {
                 Sprite(Piggy.art(n)).frame(width: 60, height: 66)
                 VStack(alignment: .leading, spacing: 2) {
-                    GameText(L("piggy"), size: 16, lines: 2, align: .leading)
+                    GameText(L("piggy"), size: 15, lines: 1, align: .leading)
                     HStack(spacing: 3) {
                         Sprite("cur_gem").frame(width: 20, height: 20)
                         GameText("\(n) / \(max(n, Piggy.cap))", size: 13)

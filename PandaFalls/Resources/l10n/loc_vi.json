@@ -220,7 +220,7 @@
 "mech_count_title": "Ô đếm lượt!",
 "mech_count_text": "Con số cho biết ô này còn xoay được mấy lần. Về 0 thì ô bị khóa. Hãy nghĩ trước rồi xoay.",
 "jam_title": "Ô bị kẹt",
-"jam_text": "Ô đã hết lượt xoay và đang sai hướng. Chơi lại màn hoặc xoay bằng vật phẩm.",
+"jam_text": "Số lượt xoay còn lại không đủ nên màn này không thể thắng. Chơi lại màn hoặc xoay bằng vật phẩm.",
 "jam_free": "Lần này miễn phí",
 "no_turns": "Hết lượt xoay",
 "dda_hint": "Gấu trúc mách: bắt đầu từ ống này",
