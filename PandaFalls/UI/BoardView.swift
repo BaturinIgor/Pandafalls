@@ -171,7 +171,7 @@ struct TileView: View {
                 // the channels that come in end at a stone ring under the mill (they used to stop at a cut)
                 if Art.image("mill_ring") != nil {
                     GoalInlets(session: session, cell: cell)
-                    Sprite("mill_ring").frame(width: size * 0.6, height: size * 0.6)
+                    Sprite("mill_ring").frame(width: size * 0.94, height: size * 0.94)
                 }
                 MillSprite(on: filled, size: size)
             case .hive:
