@@ -37,7 +37,7 @@ BUILD_GEMS, ISLAND_GEMS = 3, 30
 STAR_CHEST = 30                  # stars per chest after the 5th island
 CHEST_COINS = [150, 200, 250, 300, 400]; CHEST_GEMS = [5, 8, 10, 15, 20]   # + a booster 1 time in 3
 DAILY_GIFT = [(50, 0, None), (0, 0, "compass"), (100, 0, None), (0, 5, None), (0, 0, "turn"), (150, 0, None), (200, 15, "hammer")]
-PIGGY_FROM, PIGGY_PER_WIN, PIGGY_OPEN, PIGGY_CAP, PIGGY_USD = 8, 25, 300, 750, 1.99
+PIGGY_FROM, PIGGY_PER_WIN, PIGGY_OPEN, PIGGY_CAP, PIGGY_USD = 8, 10, 300, 500, 1.99   # Piggy.perWin / cap (1.1)
 EXP_UNLOCK, EXP_DAYS, EXP_PAUSE = 8, 14, 2
 EXP_GOALS = [40, 100, 180, 280, 400]
 EXP_REWARDS = [(300, 0, "compass"), (0, 20, "turn"), (500, 0, "hammer"), (0, 40, "compass"), (1000, 50, None)]
@@ -79,12 +79,12 @@ SPEND = {
 SKILLS = ["novice", "average", "strong"]
 # What-if coin sinks (0 = off: they are NOT in the Swift code yet; round 17, A6 plans them). WHATIF=1 turns on:
 WHATIF = os.environ.get("WHATIF") == "1"
-COIN_PLUS5 = int(os.environ.get("COIN_PLUS5", "900")) if WHATIF else 0   # the first +5 moves of an attempt for coins (second button on the lose popup)
+COIN_PLUS5 = int(os.environ.get("COIN_PLUS5", "2500"))   # Prices.plus5Coins (1.1; 0 = off):   # the first +5 moves of an attempt for coins (second button on the lose popup)
 COIN_PLUS5_PER_DAY = int(os.environ.get("COIN_PLUS5_PER_DAY", "99"))     # ... at most this often a day
 COIN_LIFE = int(os.environ.get("COIN_LIFE", "300")) if WHATIF else 0     # one life for coins when out of lives ...
 COIN_LIVES_PER_DAY = 2                   # ... at most this often a day
 # What-if safety net: SAFETY_CAP=9 lets the bonus grow by 3 moves with every further loss in a row (3, 6, 9) instead of staying at 3
-SAFETY_CAP = int(os.environ.get("SAFETY_CAP", str(SAFETY_MOVES)))
+SAFETY_CAP = int(os.environ.get("SAFETY_CAP", "9"))   # Player.safetyMoves (1.1): 3, 6, 9
 # What-if jug (Remote Config piggy_per_win / piggy_cap): PIGGY="10,500"
 if os.environ.get("PIGGY"): PIGGY_PER_WIN, PIGGY_CAP = map(int, os.environ["PIGGY"].split(","))
 # Left out: the expedition backpack ($2.99), coin packs (switched off by Remote Config), unlimited-lives hour for
@@ -345,7 +345,7 @@ def main():
            "(`free`: no ads, no purchases; `ads`: every rewarded video; `small`: ads + the starter pack once + a $0.99 gem pack at most once a week; "
            "`regular`: ads + starter + $4.99 gems when short (at most every 3 days) + life refills + the jug when full + half of the stuck offers).", "",
            "All numbers are medians over the players of a profile unless said otherwise.", ""]
-    if WHATIF or os.environ.get("PIGGY") or os.environ.get("LEVELS_JSON") or SAFETY_CAP != SAFETY_MOVES:
+    if WHATIF or os.environ.get("PIGGY") or os.environ.get("LEVELS_JSON") or os.environ.get("SAFETY_CAP") or os.environ.get("COIN_PLUS5"):
         out += [f"**What-if run**: +5 for {COIN_PLUS5} coins (at most {COIN_PLUS5_PER_DAY} a day), a life for {COIN_LIFE} coins (at most {COIN_LIVES_PER_DAY} a day), "
                 f"jug {PIGGY_PER_WIN} gems a win up to {PIGGY_CAP}, safety net up to +{SAFETY_CAP} moves, levels from {bot.LEVELS}.", ""]
     out += [

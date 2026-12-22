@@ -267,6 +267,7 @@ struct LevelView: View {
         .onChange(of: session.jammed) { c in
             guard c != nil else { showJam = false; return }
             Track.log("tile_jammed", ["level": level, "moves_left": session.movesLeft])
+            Sound.shared.play(.thud, volume: 0.7); Haptic.thud()
             // after the turn has settled, so the player sees which tile it is
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) {
                 if session.jammed != nil && session.state == .playing { showJam = true }

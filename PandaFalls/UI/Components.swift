@@ -105,7 +105,8 @@ struct ArtButton: View {
 
     var body: some View {
         Button(action: {
-            if enabled { action() } else if let w = whyDisabled { Router.shared.say(w); Haptic.tap() }
+            // every art button answers with the soft tick (round 18: Retry, Leave, +3 for a video were silent)
+            if enabled { Sound.shared.play(.tick, volume: 0.5); action() } else if let w = whyDisabled { Router.shared.say(w); Haptic.tap() }
         }) {
             ZStack {
                 Stretch(enabled ? art : "btn_grey", cap: 0.3)
