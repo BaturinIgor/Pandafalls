@@ -72,6 +72,8 @@ struct LevelView: View {
     /// the finale's timed steps: one task, cancelled when the level goes away
     @State private var finaleTask: Task<Void, Never>?
     @State private var finaleSkippable = false
+    /// tapped +5 without enough gems: buy it as soon as the gems are there
+    @State private var wantsPlus5 = false
     /// one word of praise over the board when the last goal fills with moves to spare
     @State private var praise: String?
     @State private var shop: String?
@@ -271,6 +273,13 @@ struct LevelView: View {
             // after the turn has settled, so the player sees which tile it is
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) {
                 if session.jammed != nil && session.state == .playing { showJam = true }
+            }
+        }
+        .onChange(of: player.save.gems) { gems in
+            guard wantsPlus5, session.state == .lost, !closed, session.jammed == nil else { return }
+            if gems >= Prices.plus5(session.extraMovesBought) {
+                Track.log("plus5_resumed", ["level": level])
+                buyMoves()
             }
         }
         .onDisappear { finaleTask?.cancel() }
@@ -544,9 +553,13 @@ struct LevelView: View {
         guard Player.shared.spendGems(price) else {
             // short of gems: the starter pack covers it (once), after that the shop
             Track.log("plus5_short", ["level": level, "price": price, "gems": Player.shared.save.gems])
+            // remember what the player was doing: once the gems arrive (pack, starter, gift) the +5 is bought
+            // by itself and the level goes on, no second tap on the same button (round 18, money panel)
+            wantsPlus5 = true
             if Player.shared.save.starterBought { Router.shared.openShop("plus5_short") } else { Router.shared.openOffer() }
             return
         }
+        wantsPlus5 = false
         Track.spend("gems", price, on: "plus5_moves")
         Sound.shared.play(.coin)
         withAnimation(.easeInOut(duration: 0.25)) { session.buyMoves(5) }
