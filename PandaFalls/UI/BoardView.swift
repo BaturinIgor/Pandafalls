@@ -380,7 +380,14 @@ struct CountMark: View {
         } else if Art.image("ov_count_\(min(3, count))") != nil {
             // the brass corner with one gem per turn left; drawn larger from its own corner,
             // so the gems can be counted on a small tile
-            Sprite("ov_count_\(min(3, count))").scaleEffect(1.35, anchor: .topTrailing)
+            // On a phone the three drops are too small to count (round 18 screenshots), so the number is
+            // written on the medallion as well: text, readable at any tile size.
+            ZStack {
+                Sprite("ov_count_\(min(3, count))").scaleEffect(1.35, anchor: .topTrailing)
+                GameText("\(count)", size: max(13, size * 0.25))
+                    .position(x: size * 0.70, y: size * 0.29)
+            }
+            .frame(width: size, height: size)
         } else {
             ZStack { Sprite("count_badge"); GameText("\(count)", size: max(12, size * 0.2)) }
                 .frame(width: size * 0.36, height: size * 0.36)
