@@ -23,7 +23,7 @@ final class Sound {
     private let q = DispatchQueue(label: "sfx", qos: .userInitiated)
     /// pentatonic steps (semitones) of the pitched copies sfx_<name>_p<n>.caf
     static let steps = [0, 2, 4, 7, 9, 12]
-    private static let pitched: Set<Sfx> = [.turn, .coin, .tick, .fill]
+    private static let pitched: Set<Sfx> = [.turn, .coin, .tick, .fill, .sparkle]
     private var music: AVAudioPlayer?
     private var musicName: String?
     private var ambience: AVAudioPlayer?

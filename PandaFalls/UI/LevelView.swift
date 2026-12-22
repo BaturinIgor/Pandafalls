@@ -936,6 +936,11 @@ struct WinPopup: View {
     var shells = 0
     /// gems this win put into the honey jug
     var piggy = 0
+    /// " 7/9": stars in hand of the next build's price (the win is already paid out)
+    private var buildProgress: String {
+        guard shells == 0, !Player.shared.allIslandsDone, let cost = Player.shared.nextStepCost else { return "" }
+        return " \(min(Player.shared.save.stars, cost))/\(cost)"
+    }
     private var jugLine: Bool { piggy > 0 || (Piggy.on && Player.shared.save.piggy >= Piggy.cap) }
     var adReady = false
     var doubled = false
@@ -996,7 +1001,9 @@ struct WinPopup: View {
                                 Sprite("cur_star").frame(width: 44, height: 44)
                                 GameText("+\(max(0, min(stars, lit) - prevBest))", size: 26)
                             }
-                            GameText(L(Player.shared.allIslandsDone ? "rw_stars_chest" : "rw_stars"), size: 12)
+                            // how close the next build is: the "one more level" hook, on every win
+                            // (with three rewards in the row there is no room for it)
+                            GameText(L(Player.shared.allIslandsDone ? "rw_stars_chest" : "rw_stars") + buildProgress, size: 12)
                         }
                         VStack(spacing: 0) {
                             HStack(spacing: 6) {
@@ -1063,15 +1070,19 @@ struct WinPopup: View {
             try? await Task.sleep(nanoseconds: 400_000_000)
             for i in 1...stars where !Task.isCancelled {
                 withAnimation(.spring(response: 0.35, dampingFraction: 0.5)) { lit = i }
-                Sound.shared.play(.sparkle, volume: 0.6 + 0.15 * Float(i))
+                // each star a note higher (they were one pitch, only louder)
+                Sound.shared.play(.sparkle, volume: min(1, 0.6 + 0.15 * Float(i)), step: i - 1)
                 Haptic.thud()
                 try? await Task.sleep(nanoseconds: 320_000_000)
             }
             let step = max(2, (coinsTotal - 10) / 14)
+            var ticks = 0
             while shown < coinsTotal && !Task.isCancelled {
                 shown = min(coinsTotal, shown + step)
                 Haptic.tap()
-                Sound.shared.play(.coin, volume: 0.35)
+                // the count climbs the scale, like the moves in the finale
+                Sound.shared.play(.coin, volume: 0.35, step: ticks / 3)
+                ticks += 1
                 try? await Task.sleep(nanoseconds: 90_000_000)
             }
         }
