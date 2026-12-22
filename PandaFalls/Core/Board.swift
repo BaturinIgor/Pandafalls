@@ -232,6 +232,12 @@ extension Board {
     /// holds, so a way round is found in tens of steps instead of thousands (measured on all 308 jam states).
     /// Used for the honest "the tile is stuck" verdict: the stored solution is only one of the ways.
     func solvable(limit: Int = 20_000, prefer: [Set<Dir>] = []) -> Bool? {
+        route(limit: limit, prefer: prefer).ok
+    }
+
+    /// The same search, with the way it found: for every tile the water's route decided, the openings it
+    /// must show (nil: the tile does not matter, no liquid ever points at it). Empty unless `ok == true`.
+    func route(limit: Int = 20_000, prefer: [Set<Dir>] = []) -> (ok: Bool?, openings: [Set<Dir>?]) {
         let n = tiles.count
         let w = self.w, h = self.h
         let kinds = tiles.map { $0.kind }
@@ -347,6 +353,11 @@ extension Board {
         }
 
         let ok = search()
-        return gaveUp ? nil : ok
+        if gaveUp { return (nil, []) }
+        guard ok else { return (false, []) }
+        let found: [Set<Dir>?] = (0..<n).map { i in
+            done[i] ? Set(Dir.allCases.filter { op[i] & bit($0.rawValue) != 0 }) : nil
+        }
+        return (true, found)
     }
 }

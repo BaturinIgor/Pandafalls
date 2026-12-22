@@ -67,12 +67,41 @@ struct LevelDef: Decodable, Equatable {
 
     /// Can the board still be won by any route? The stored solution is tried first. `nil` = search gave up.
     func canStillWin(_ board: Board, limit: Int = 20_000) -> Bool? {
-        let like: [Set<Dir>] = board.allCells.map { cell in
+        board.solvable(limit: limit, prefer: liked(board))
+    }
+
+    private func liked(_ board: Board) -> [Set<Dir>] {
+        let s = solution
+        return board.allCells.map { cell in
             let t = board[cell]
             if t.kind.isGate { return Tile(kind: .gateOpen, rotation: t.rotation).openings() }
-            return t.settable ? t.openings(solution[cell.y * w + cell.x]) : t.openings()
+            return t.settable ? t.openings(s[cell.y * w + cell.x]) : t.openings()
         }
-        return board.solvable(limit: limit, prefer: like)
+    }
+
+    /// A counting tile has left the stored solution but the board can still be won another way: the same
+    /// level with THAT way as its solution, so the compass, the "turn" booster and the 4th-loss hint lead
+    /// along a route that exists (round 18: they kept leading along the old one, which could not be finished).
+    /// nil: no other way found in `limit` steps, or the way needs a gate shut (the hints assume gates open).
+    func rerouted(_ board: Board, limit: Int = 3_000) -> LevelDef? {
+        let r = board.route(limit: limit, prefer: liked(board))
+        guard r.ok == true, r.openings.count == w * h else { return nil }
+        var rot = solution
+        for (i, c) in board.allCells.enumerated() {
+            let t = board[c]
+            guard t.settable, !t.kind.isGate, let want = r.openings[i] else { continue }
+            guard let k = (0..<4).first(where: { t.openings(t.rotation + $0) == want }) else { return nil }
+            rot[i] = (t.rotation + k) % 4
+        }
+        let rows = (0..<h).map { y in (0..<w).map { String(rot[y * w + $0]) }.joined(separator: " ") }
+        var d = LevelDef(id: id, w: w, h: h, moves: moves, need: need, tiles: tiles, sol: rows)
+        d.mech = mech
+        // the hints' own model must agree that this way wins, and no counting tile may be off it
+        var solved = board
+        for c in board.allCells where board[c].settable {
+            if board[c].kind.isGate { solved[c].kind = .gateOpen } else { solved[c].rotation = rot[c.y * w + c.x] }
+        }
+        return solved.isSolved && d.offSolution(board) == nil ? d : nil
     }
 
     /// Goal counts by kind, for the goal bar.

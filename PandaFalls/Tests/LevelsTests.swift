@@ -90,6 +90,24 @@ final class LevelsTests: XCTestCase {
 
     /// Round 18: "the tile is stuck" must be true. Level 121's counting corner turned twice leaves the
     /// stored solution, but the water can still go round: no jam. And the solver agrees every level can be won.
+    /// The way round becomes the level's solution: hints must lead along a route that exists.
+    func testDetourBecomesTheSolutionTheHintsFollow() {
+        let def = LevelStore.shared.level(121)!
+        var b = def.board
+        let c = Cell(y: 3, x: 2)
+        b.turn(c); b.turn(c)
+        guard let d = def.rerouted(b) else { return XCTFail("level 121: a way round exists but was not adopted") }
+        XCTAssertNil(d.offSolution(b), "no counting tile is off the new way")
+        var solved = b
+        for cell in b.allCells where b[cell].settable && !b[cell].kind.isGate { solved[cell].rotation = d.solution[cell.y * d.w + cell.x] }
+        for cell in b.allCells where b[cell].kind.isGate && b[cell].settable { solved[cell].kind = .gateOpen }
+        XCTAssertTrue(solved.isSolved, "turning every tile the new way wins the level")
+        let s = GameSession(def: def)
+        s.tap(c); s.tap(c)
+        XCTAssertNil(s.jammed)
+        XCTAssertNil(s.def.offSolution(s.board), "the session follows the way round")
+    }
+
     func testDetourOnLevel121IsNotAJamAndEveryLevelStartsWinnable() {
         let def = LevelStore.shared.level(121)!
         var b = def.board

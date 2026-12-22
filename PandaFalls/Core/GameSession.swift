@@ -9,7 +9,8 @@ import Combine
 final class GameSession: ObservableObject {
     enum State: Equatable { case playing, won, lost }
 
-    let def: LevelDef
+    /// the level; its stored solution is replaced by a found way round when a counting tile leaves it
+    private(set) var def: LevelDef
     @Published private(set) var board: Board
     @Published private(set) var flow: Board.Flow
     @Published private(set) var movesLeft: Int
@@ -56,7 +57,9 @@ final class GameSession: ObservableObject {
         jamCheck += 1
         guard let c = def.offSolution(board) else { jammed = nil; return }
         switch def.canStillWin(board, limit: 3_000) {
-        case .some(true): jammed = nil
+        case .some(true):
+            jammed = nil
+            if let d = def.rerouted(board) { def = d; if let h = hint, def.isRight(board, h) { hint = nil } }
         case .some(false): jammed = c
         case .none:
             jammed = nil
