@@ -152,6 +152,14 @@ final class GameSession: ObservableObject {
         return fixed > 0
     }
 
+    /// Lesson by doing (first counting tile): the paw points at a counting tile that still has to turn.
+    /// Free, like the tutorial hint; it stays until that tile faces the right way.
+    func pointAtCounting() {
+        guard state == .playing, hint == nil else { return }
+        hint = def.pathCells(board).first { board[$0].counted && board[$0].turnable && !def.isRight(board, $0) }
+        hintPaid = false
+    }
+
     /// Tutorial hint: free, no booster spent.
     func tutorialHint() {
         guard state == .playing else { return }

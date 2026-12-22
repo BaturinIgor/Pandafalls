@@ -202,7 +202,11 @@ struct LevelView: View {
                 }
                 if let m = intro {
                     Scrim().transition(.opacity)
-                    MechanicIntro(mech: m) { intro = nil }.transition(.opacity)
+                    MechanicIntro(mech: m) {
+                        intro = nil
+                        // the counting tile is learnt by doing: the paw shows one that has to turn (free)
+                        if m == "count" { session.pointAtCounting(); Track.log("count_lesson_paw", ["level": level]) }
+                    }.transition(.opacity)
                 }
                 if let id = shop {
                     Scrim().transition(.opacity)
