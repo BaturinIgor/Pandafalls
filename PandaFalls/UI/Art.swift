@@ -28,6 +28,12 @@ enum Art {
         return img
     }
 
+    /// Decodes pictures ahead of their first frame, off the main thread (NSCache is thread-safe).
+    /// The win popup's art decoded on the frame it appeared: a 140–220 ms stall (CPU runs, round 18).
+    static func warm(_ names: [String]) {
+        DispatchQueue.global(qos: .utility).async { for n in names { _ = image(n) } }
+    }
+
     static func aspect(_ name: String) -> CGFloat {
         guard let i = image(name), i.size.height > 0 else { return 1 }
         return i.size.width / i.size.height

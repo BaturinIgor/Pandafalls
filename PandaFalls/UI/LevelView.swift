@@ -219,6 +219,8 @@ struct LevelView: View {
             .animation(.easeInOut(duration: 0.25), value: intro)
         }
         .onAppear {
+            Art.warm(["panda_win", "fx_win_rays", "win_ribbon", "panel_parchment", "panel_plank", "cur_coins", "cur_star",
+                      "btn_green", "btn_grey", "btn_blue", "btn_orange", "btn_wood", "lose_ribbon", "panda_lose", "panda_stuck"])
             replay = Player.shared.isReplay(level)
             prevBest = Player.shared.save.best
             Track.levelStart(level, moves: session.def.moves, lives: player.save.lives)
