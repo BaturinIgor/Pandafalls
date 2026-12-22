@@ -65,6 +65,10 @@ final class ScreenshotTests: XCTestCase {
         list.append(("level_count", AnyView(LevelView(level: 125, session: session(level: 125, turns: 1)))))
         list.append(("level_121", AnyView(LevelView(level: 121, session: session(level: 121, turns: 0)))))
         list.append(("level_300", AnyView(LevelView(level: 300, session: session(level: 300, turns: 6)))))
+        // art checks: one level per mechanic (ice, gate, mill, honey)
+        for (n, lv) in [("level_ice", 18), ("level_gate", 48), ("level_mill", 62), ("level_honey", 92)] {
+            list.append((n, AnyView(LevelView(level: lv, session: session(level: lv, turns: 3)))))
+        }
         list.append(("jam", AnyView(ZStack { LevelView(level: 125, session: session(level: 125, turns: 1)); Scrim()
             JamPopup(free: true, turns: 2, restart: {}, turn: {}, stay: {}) })))
         list.append(("levels_soon", AnyView(ZStack { HomeView(); Scrim(); LevelsSoonPopup(close: {}) })))
