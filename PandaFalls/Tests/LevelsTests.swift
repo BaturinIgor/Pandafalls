@@ -90,7 +90,7 @@ final class LevelsTests: XCTestCase {
 
     /// Round 18: "the tile is stuck" must be true. Level 121's counting corner turned twice leaves the
     /// stored solution, but the water can still go round: no jam. And the solver agrees every level can be won.
-    func testJamVerdictIsHonest() {
+    func testDetourOnLevel121IsNotAJamAndEveryLevelStartsWinnable() {
         let def = LevelStore.shared.level(121)!
         var b = def.board
         let c = Cell(y: 3, x: 2)
