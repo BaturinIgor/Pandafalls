@@ -171,6 +171,23 @@ final class GameplayTests: XCTestCase {
         return pct
     }
 
+    /// Time from putting a view on screen to the end of its first layout and frame, ms.
+    /// Round 18: a 140–260 ms stall when the win popup opens; this says which part of it costs.
+    private func firstFrame<V: View>(_ view: V) -> Double {
+        let frame = CGRect(origin: .zero, size: size)
+        guard let w = window else { return -1 }
+        let host = UIHostingController(rootView: view.frame(width: size.width, height: size.height))
+        host.view.frame = frame
+        let a = Date()
+        w.rootViewController = host
+        host.view.setNeedsLayout(); host.view.layoutIfNeeded()
+        RunLoop.main.run(until: Date().addingTimeInterval(0.02))
+        let ms = Date().timeIntervalSince(a) * 1000 - 20
+        w.rootViewController = nil
+        RunLoop.main.run(until: Date().addingTimeInterval(0.1))
+        return ms
+    }
+
     /// The idle screens must cost almost nothing (no endless redraw), play stays moderate.
     /// Numbers are simulator CPU on the CI Mac: compared run to run, not against a phone.
     func testCPUUse() throws {
@@ -192,8 +209,21 @@ final class GameplayTests: XCTestCase {
         let stallNotes = lastStalls
         // the shop with its sheets and the purchase "thank you" show
         out["shop_idle"] = cpu("shop_idle", ShopPopup(close: {}), length: 8)
+        var first: [String: Double] = [:]
+        first["empty"] = firstFrame(Color.clear)
+        first["texts_10"] = firstFrame(VStack { ForEach(0..<10, id: \.self) { GameText("Sample \($0) text", size: 18) } })
+        first["stretch_4"] = firstFrame(VStack {
+            Stretch("win_ribbon", cap: 0.3).frame(width: 320, height: 92)
+            Stretch("panel_parchment", cap: 0.3).frame(width: 320, height: 300)
+            Stretch("btn_green").frame(width: 180, height: 62)
+            Stretch("btn_grey").frame(width: 120, height: 62)
+        })
+        first["sprites_2"] = firstFrame(VStack { Sprite("panda_win").frame(width: 150, height: 150)
+                                               Sprite("fx_win_rays").frame(width: 250, height: 250) })
+        first["win_popup_1st"] = firstFrame(WinPopup(level: 14, movesLeft: 10, total: 20, need: 1) {})
+        first["win_popup_2nd"] = firstFrame(WinPopup(level: 14, movesLeft: 10, total: 20, need: 1) {})
         if let d = ProcessInfo.processInfo.environment["GAMEPLAY_DIR"],
-           let j = try? JSONSerialization.data(withJSONObject: ["cpu": out, "play_stalls": stallNotes] as [String: Any],
+           let j = try? JSONSerialization.data(withJSONObject: ["cpu": out, "play_stalls": stallNotes, "first_frame_ms": first] as [String: Any],
                                                options: [.prettyPrinted, .sortedKeys]) {
             try? FileManager.default.createDirectory(atPath: d, withIntermediateDirectories: true)
             try? j.write(to: URL(fileURLWithPath: d).appendingPathComponent("cpu.json"))
