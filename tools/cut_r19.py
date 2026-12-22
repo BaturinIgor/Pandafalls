@@ -91,7 +91,7 @@ save(hv[y0:y1, x0:x1], "hive_source.png", (256, 256))
 # between them = the channel). Both from one picture at one scale, the gap's middle on the tile's centre.
 gp = key(f"{src}/gate_pair_raw.png")
 half = gp.shape[1] // 2
-s = 0.235
+s = 0.30  # round 19: at 0.235 it read as a bolt on a 7x8 board
 for part, name in ((gp[:, :half], "ov_gate_shut"), (gp[:, half:], "ov_gate_free")):
     im = Image.fromarray(part, "RGBA")
     im = im.resize((round(im.width * s), round(im.height * s)), Image.LANCZOS)

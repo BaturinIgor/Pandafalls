@@ -82,8 +82,17 @@ enum Expedition {
 
     /// The running season's theme: fixed when the season starts, like its length and goals (a Remote
     /// Config change never repaints a running season). Seasons from before themes are the first one.
-    static func theme(_ s: PlayerSave) -> ExpTheme {
-        themes.first(where: { $0.id == s.expTheme }) ?? themes[0]
+    static func theme(_ s: PlayerSave) -> ExpTheme { theme(s, now: Date(), remote: Remote.string("exp_theme_now", "")) }
+
+    /// A holiday repaints the running season too (pictures and texts only: goals, length and shells stay),
+    /// so the App Store event card and the game show the same thing to everyone. Remote Config
+    /// `exp_theme_now` names the theme ("winter", "falls"); empty = winter in December and January.
+    static func theme(_ s: PlayerSave, now: Date, remote: String) -> ExpTheme {
+        let r = remote.trimmingCharacters(in: .whitespaces).lowercased()
+        if let t = themes.first(where: { $0.id == r }) { return t }
+        let month = Calendar(identifier: .gregorian).component(.month, from: now)
+        if r.isEmpty, month == 12 || month == 1, let w = themes.first(where: { $0.id == "winter" }) { return w }
+        return themes.first(where: { $0.id == s.expTheme }) ?? themes[0]
     }
     /// the theme the season after this one will have (for the "new expedition" notification)
     static func nextTheme(_ s: PlayerSave) -> ExpTheme { pickTheme(run: s.expRun + 1, remote: remoteTheme) }

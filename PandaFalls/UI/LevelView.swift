@@ -149,7 +149,7 @@ struct LevelView: View {
                     Color.black.opacity(0.001).ignoresSafeArea()
                         .onTapGesture { finaleTask?.cancel(); praise = nil; showWin = true }
                 }
-                if session.state == .lost && showLose {
+                if session.state == .lost && showLose && !session.jamPending {
                     Scrim().transition(.opacity)
                     LosePopup(session: session, gems: player.save.gems, adReady: ads.rewardedReady && session.canContinueForAd,
                               closed: closed, jammed: session.jammed != nil,

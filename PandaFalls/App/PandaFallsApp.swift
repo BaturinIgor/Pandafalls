@@ -57,8 +57,15 @@ enum DeepLink {
         Track.log("deep_link", ["target": t])
         // only from home or the map: a level in play is never thrown away by a link
         switch Router.shared.screen { case .level: return; default: break }
-        if t == "expedition", Expedition.active(Player.shared.save) { Router.shared.go(.expedition) }
-        else { Router.shared.go(.home) }
+        guard t == "expedition" else { Router.shared.go(.home); return }
+        // a cold start by the link: the season may not have been started yet
+        Player.shared.startExpeditionIfNeeded()
+        let s = Player.shared.save
+        if Expedition.active(s) { Router.shared.go(.expedition); return }
+        // not there yet: say why instead of a silent home screen
+        Router.shared.go(.home)
+        Router.shared.say(s.level < Expedition.unlockLevel ? String(format: L("exp_locked"), Expedition.unlockLevel)
+                                                           : L("exp_soon"))
     }
 }
 

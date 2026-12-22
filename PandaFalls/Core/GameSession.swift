@@ -27,6 +27,8 @@ final class GameSession: ObservableObject {
     @Published private(set) var lastFilled: Cell?
     /// a counting tile that ran out of turns in the wrong position (the level offers a free restart)
     @Published private(set) var jammed: Cell?
+    /// the deep search for "can this still be won" is running; its answer comes within a few seconds
+    @Published private(set) var jamPending = false
 
     init(def: LevelDef, bonus: Int = 0) {
         self.def = def
@@ -53,22 +55,37 @@ final class GameSession: ObservableObject {
     /// "The tile is stuck" only when it is proven. A short search answers at the tap (a few ms); a board it
     /// cannot finish is searched deeper off the main thread, and the verdict arrives if the counting tiles
     /// have not changed meanwhile. Until then, and if the deep search gives up too, nothing is claimed.
+    /// after the solution changed: a free pointer goes away (the next one is fresh); a paid one stays
+    /// unless its tile already stands right
+    private func dropStaleHint() {
+        guard let h = hint else { return }
+        if !hintPaid || def.isRight(board, h) { hint = nil }
+    }
+
     private func checkJam() {
         jamCheck += 1
+        jamPending = false
         guard let c = def.offSolution(board) else { jammed = nil; return }
         switch def.canStillWin(board, limit: 3_000) {
         case .some(true):
             jammed = nil
-            if let d = def.rerouted(board) { def = d; if let h = hint, def.isRight(board, h) { hint = nil } }
+            // the old pointer may sit on a tile the new way does not use: drop it, the next hint is fresh
+            if let d = def.rerouted(board) { def = d; dropStaleHint() }
         case .some(false): jammed = c
         case .none:
             jammed = nil
+            // the lose popup waits for this answer (jamPending): nothing is sold on a board that may be dead
+            jamPending = true
             let id = jamCheck, snapshot = board, level = def
             DispatchQueue.global(qos: .userInitiated).async { [weak self] in
-                guard level.canStillWin(snapshot, limit: 300_000) == false else { return }
+                let verdict = level.canStillWin(snapshot, limit: 300_000)
+                let detour = verdict == true ? level.rerouted(snapshot, limit: 300_000) : nil
                 DispatchQueue.main.async {
-                    guard let self = self, self.jamCheck == id, self.state != .won else { return }
-                    self.jammed = c
+                    guard let self = self, self.jamCheck == id else { return }
+                    self.jamPending = false
+                    guard self.state != .won else { return }
+                    if verdict == false { self.jammed = c }
+                    else if let d = detour { self.def = d; self.dropStaleHint() }
                 }
             }
         }
