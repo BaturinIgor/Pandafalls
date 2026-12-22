@@ -31,7 +31,7 @@ struct ExpeditionView: View {
             // every chapter claimed and the season still runs: the currency now fills bonus chests
             let bonus = s.expClaimed >= Expedition.goals(s).count && Expedition.active(s)
             ZStack {
-                Backdrop("bg_menu")
+                Backdrop(Expedition.themeNumber(s) == 2 && Art.image("bg_winter") != nil ? "bg_winter" : "bg_menu")
                 VStack(spacing: small ? 8 : 12) {
                     header(width: w, s: s)
                     card(shown, width: w, open: reached || shown < s.expClaimed, small: small)

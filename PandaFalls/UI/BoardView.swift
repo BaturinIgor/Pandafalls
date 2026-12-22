@@ -168,6 +168,11 @@ struct TileView: View {
                 // a boulder on the bare plaza: nothing flows through it
                 Sprite("goal_rock").padding(6)
             case .mill:
+                // the channels that come in end at a stone ring under the mill (they used to stop at a cut)
+                if Art.image("mill_ring") != nil {
+                    GoalInlets(session: session, cell: cell)
+                    Sprite("mill_ring").frame(width: size * 0.6, height: size * 0.6)
+                }
                 MillSprite(on: filled, size: size)
             case .hive:
                 HiveSprite(rotation: t.rotation, size: size)
@@ -391,14 +396,16 @@ struct CountMark: View {
             // the brass corner with its medallion; the number of turns left is written on it (the drawn drops
             // are too small to count on a phone). At zero the number is grey: it will not turn any more.
             let k = corner
-            let scale: CGFloat = 1.2
+            // prompt 307: a corner with an EMPTY medallion made for the number (the old one carried drops)
+            let framed = Art.image("ov_count_frame") != nil
+            let scale: CGFloat = framed ? 0.85 : 1.2
             let anchors: [UnitPoint] = [.topTrailing, .bottomTrailing, .bottomLeading, .topLeading]
             // the medallion's centre in the art, from the art's own corner
-            let dx = 0.22 * scale * size, dy = 0.215 * scale * size
+            let dx = (framed ? 0.316 : 0.22) * scale * size, dy = (framed ? 0.317 : 0.215) * scale * size
             let spots: [CGPoint] = [CGPoint(x: size - dx, y: dy), CGPoint(x: size - dy, y: size - dx),
                                     CGPoint(x: dx, y: size - dy), CGPoint(x: dy, y: dx)]
             ZStack {
-                Sprite("ov_count_\(max(1, min(3, count)))")
+                Sprite(framed ? "ov_count_frame" : "ov_count_\(max(1, min(3, count)))")
                     .saturation(count > 0 ? 1 : 0.25)
                     .rotationEffect(.degrees(Double(k) * 90))
                     .scaleEffect(scale, anchor: anchors[k])
