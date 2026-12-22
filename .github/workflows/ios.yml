@@ -109,6 +109,7 @@ jobs:
         run: |
           python3 -m pip install --quiet --break-system-packages pillow numpy 2>/dev/null || python3 -m pip install --quiet pillow numpy
           python3 tools/check_seams.py
+          python3 tools/check_bot_constants.py
       - name: Unit tests
         if: inputs.mode == 'test'
         working-directory: PandaFalls
