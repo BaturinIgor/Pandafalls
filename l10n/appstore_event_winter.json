@@ -1,0 +1,139 @@
+{
+ "reference_name": "Winter Festival 1.1",
+ "badge": "SPECIAL_EVENT",
+ "deep_link": "pandafalls://expedition",
+ "purpose": "APPROPRIATE_FOR_ALL_USERS",
+ "priority": "HIGH",
+ "art": {
+  "card_16x9": "/mnt/project-files/red-panda/r19/event_winter_1920x1080.jpg",
+  "page_9x16": "/mnt/project-files/red-panda/r19/event_winter_1080x1920.jpg"
+ },
+ "note": "Publish only together with version 1.1 (the live build has no winter expedition). Dates: start when 1.1 is live, end Jan 31 (theme is winter for everyone in December and January). Submit only after Igor's yes.",
+ "locales": {
+  "en-US": {
+   "name": "Winter Festival",
+   "short_description": "Collect gifts, open chests with the panda",
+   "long_description": "Win levels to collect gifts, open the chapters of a snowy story and earn a festive tree for your island."
+  },
+  "ru": {
+   "name": "Зимний праздник",
+   "short_description": "Собирай подарки и открывай сундуки с пандой",
+   "long_description": "Побеждай на уровнях, собирай подарки, открывай главы снежной истории и получи праздничную ёлку для острова."
+  },
+  "de-DE": {
+   "name": "Winterfest",
+   "short_description": "Sammle Geschenke, öffne Truhen mit dem Panda",
+   "long_description": "Gewinne Level, sammle Geschenke, öffne die Kapitel einer Schneegeschichte und hol dir den Festbaum für deine Insel."
+  },
+  "fr-FR": {
+   "name": "Fête d'hiver",
+   "short_description": "Des cadeaux et des coffres avec le panda",
+   "long_description": "Gagne des niveaux, récolte des cadeaux, ouvre les chapitres d'un conte enneigé et gagne un sapin pour ton île."
+  },
+  "es-ES": {
+   "name": "Fiesta de invierno",
+   "short_description": "Reúne regalos y abre cofres con el panda",
+   "long_description": "Gana niveles, reúne regalos, abre los capítulos de un cuento nevado y consigue un árbol festivo para tu isla."
+  },
+  "es-MX": {
+   "name": "Fiesta de invierno",
+   "short_description": "Reúne regalos y abre cofres con el panda",
+   "long_description": "Gana niveles, reúne regalos, abre los capítulos de un cuento nevado y consigue un árbol festivo para tu isla."
+  },
+  "it": {
+   "name": "Festa d'inverno",
+   "short_description": "Raccogli regali e apri forzieri col panda",
+   "long_description": "Vinci i livelli, raccogli regali, apri i capitoli di una storia innevata e ottieni l'albero per la tua isola."
+  },
+  "pt-BR": {
+   "name": "Festa de inverno",
+   "short_description": "Junte presentes e abra baús com o panda",
+   "long_description": "Vença níveis, junte presentes, abra os capítulos de uma história de neve e ganhe a árvore festiva da sua ilha."
+  },
+  "nl-NL": {
+   "name": "Winterfeest",
+   "short_description": "Verzamel cadeaus en open kisten met de panda",
+   "long_description": "Win levels, verzamel cadeaus, open de hoofdstukken van een sneeuwverhaal en verdien een feestboom voor je eiland."
+  },
+  "sv": {
+   "name": "Vinterfest",
+   "short_description": "Samla presenter och öppna kistor med pandan",
+   "long_description": "Vinn nivåer, samla presenter, öppna kapitlen i en snösaga och få en festgran till din ö."
+  },
+  "pl": {
+   "name": "Zimowe święto",
+   "short_description": "Zbieraj prezenty i otwieraj skrzynie z pandą",
+   "long_description": "Wygrywaj poziomy, zbieraj prezenty, otwieraj rozdziały śnieżnej opowieści i zdobądź choinkę na swoją wyspę."
+  },
+  "tr": {
+   "name": "Kış Şenliği",
+   "short_description": "Pandayla hediye topla, sandık aç",
+   "long_description": "Bölümleri kazan, hediye topla, karlı bir hikâyenin sayfalarını aç ve adan için şenlik ağacını kazan."
+  },
+  "uk": {
+   "name": "Зимове свято",
+   "short_description": "Збирай подарунки й відкривай скрині з пандою",
+   "long_description": "Перемагай на рівнях, збирай подарунки, відкривай розділи снігової історії й отримай святкову ялинку для острова."
+  },
+  "ar-SA": {
+   "name": "مهرجان الشتاء",
+   "short_description": "اجمع الهدايا وافتح الصناديق مع الباندا",
+   "long_description": "اربح المستويات واجمع الهدايا وافتح فصول حكاية ثلجية واحصل على شجرة العيد لجزيرتك."
+  },
+  "id": {
+   "name": "Pesta Musim Dingin",
+   "short_description": "Kumpulkan hadiah, buka peti bersama panda",
+   "long_description": "Menangkan level, kumpulkan hadiah, buka bab-bab kisah bersalju, dan dapatkan pohon pesta untuk pulaumu."
+  },
+  "th": {
+   "name": "เทศกาลฤดูหนาว",
+   "short_description": "สะสมของขวัญ เปิดหีบกับแพนด้า",
+   "long_description": "ชนะด่านเพื่อสะสมของขวัญ เปิดบทของเรื่องราวหิมะ และรับต้นไม้เทศกาลไปประดับเกาะของคุณ"
+  },
+  "vi": {
+   "name": "Lễ hội mùa đông",
+   "short_description": "Gom quà và mở rương cùng gấu trúc",
+   "long_description": "Thắng các màn để gom quà, mở từng chương của câu chuyện tuyết và nhận cây lễ hội cho hòn đảo của bạn."
+  },
+  "ja": {
+   "name": "冬のお祭り",
+   "short_description": "パンダと一緒にプレゼントを集めて宝箱を開けよう",
+   "long_description": "レベルをクリアしてプレゼントを集め、雪の物語の章を開いて、島に飾るお祭りのツリーを手に入れよう。"
+  },
+  "ko": {
+   "name": "겨울 축제",
+   "short_description": "판다와 함께 선물을 모으고 상자를 열어요",
+   "long_description": "레벨을 클리어해 선물을 모으고, 눈 내리는 이야기의 장을 열고, 섬을 꾸밀 축제 트리를 받으세요."
+  },
+  "zh-Hans": {
+   "name": "冬日庆典",
+   "short_description": "和小熊猫一起收集礼物、打开宝箱",
+   "long_description": "通关关卡收集礼物，解锁雪中故事的各个章节，为你的小岛赢得节日圣诞树。"
+  },
+  "zh-Hant": {
+   "name": "冬日慶典",
+   "short_description": "和小貓熊一起收集禮物、打開寶箱",
+   "long_description": "通關關卡收集禮物，解鎖雪中故事的各個章節，為你的小島贏得節日聖誕樹。"
+  },
+  "en-GB": {
+   "name": "Winter Festival",
+   "short_description": "Collect gifts, open chests with the panda",
+   "long_description": "Win levels to collect gifts, open the chapters of a snowy story and earn a festive tree for your island."
+  },
+  "en-AU": {
+   "name": "Winter Festival",
+   "short_description": "Collect gifts, open chests with the panda",
+   "long_description": "Win levels to collect gifts, open the chapters of a snowy story and earn a festive tree for your island."
+  },
+  "en-CA": {
+   "name": "Winter Festival",
+   "short_description": "Collect gifts, open chests with the panda",
+   "long_description": "Win levels to collect gifts, open the chapters of a snowy story and earn a festive tree for your island."
+  },
+  "fr-CA": {
+   "name": "Fête d'hiver",
+   "short_description": "Des cadeaux et des coffres avec le panda",
+   "long_description": "Gagne des niveaux, récolte des cadeaux, ouvre les chapitres d'un conte enneigé et gagne un sapin pour ton île."
+  }
+ }
+}
