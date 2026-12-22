@@ -214,6 +214,14 @@ struct TileView: View {
                         }
                         .rotationEffect(.degrees(Double(d.rawValue - 1) * 90))
                     }
+                    if t.kind.isGate, Art.image("ov_gate_shut") != nil {
+                        // shut: the board stands across the channel; open: swung aside, the channel is free
+                        ZStack {
+                            Sprite("ov_gate_shut").opacity(t.kind == .gate ? 1 : 0)
+                            Sprite("ov_gate_free").opacity(t.kind == .gateOpen ? 1 : 0)
+                        }
+                        .animation(.easeInOut(duration: 0.18), value: t.kind == .gate)
+                    }
                 }
                 // 1.5 % larger: neighbouring channels overlap by a hair, no light seam across the water
                 .scaleEffect(1.015)
@@ -345,7 +353,8 @@ struct TileView: View {
     private func art(_ k: TileKind) -> String {
         switch k {
         case .straight: return "straight"
-        case .gateOpen: return "gateup"
+        // prompt 309: the gate is its own overlay (big posts and a board); under an open one the channel is plain
+        case .gateOpen: return Art.image("ov_gate_free") != nil ? "straight" : "gateup"
         case .gate: return "gate"
         case .leak: return "leak"
         case .corner: return "corner"

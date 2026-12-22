@@ -87,6 +87,18 @@ hv = key(f"{src}/hive_top_raw.png")
 x0, y0, x1, y1 = bbox(hv, 200)
 save(hv[y0:y1, x0:x1], "hive_source.png", (256, 256))
 
+# 309: the sluice gate, shut and swung aside: an overlay on the channel (posts on the walls, the gap
+# between them = the channel). Both from one picture at one scale, the gap's middle on the tile's centre.
+gp = key(f"{src}/gate_pair_raw.png")
+half = gp.shape[1] // 2
+s = 0.235
+for part, name in ((gp[:, :half], "ov_gate_shut"), (gp[:, half:], "ov_gate_free")):
+    im = Image.fromarray(part, "RGBA")
+    im = im.resize((round(im.width * s), round(im.height * s)), Image.LANCZOS)
+    c = Image.new("RGBA", (256, 256), (0, 0, 0, 0))
+    c.alpha_composite(im, (round(128 - 352 * s), round(128 - 380 * s)))
+    c.save(os.path.join(out, name + ".png"))
+
 # 313: winter backdrop of the expedition
 Image.open(f"{src}/bg_winter_raw.png").convert("RGB").resize((756, 1344), Image.LANCZOS).save(
     os.path.join(out, "bg_winter.jpg"), quality=88)
