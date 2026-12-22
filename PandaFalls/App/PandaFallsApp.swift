@@ -27,6 +27,7 @@ struct PandaFallsApp: App {
                 .environment(\.layoutDirection, .leftToRight)
                 .preferredColorScheme(.light)
                 .statusBarHidden(false)
+                .onOpenURL { DeepLink.open($0) }
                 .task {
                     Player.shared.settleOpenAttempt()
                     Store.shared.start()
@@ -41,6 +42,23 @@ struct PandaFallsApp: App {
             if p == .background { Cloud.shared.flush(); Notify.schedule() }
             if p == .active { Cloud.shared.resume(); Remote.fetch(); Ads.shared.wake(); Player.shared.refillLives() }
         }
+    }
+}
+
+/// Links from outside (the App Store event card): pandafalls://expedition. An unknown or locked target
+/// leaves the player at home, never on a broken screen.
+enum DeepLink {
+    static func target(_ url: URL) -> String? {
+        guard url.scheme?.lowercased() == "pandafalls" else { return nil }
+        return (url.host ?? url.path.trimmingCharacters(in: CharacterSet(charactersIn: "/"))).lowercased()
+    }
+    static func open(_ url: URL) {
+        guard let t = target(url) else { return }
+        Track.log("deep_link", ["target": t])
+        // only from home or the map: a level in play is never thrown away by a link
+        switch Router.shared.screen { case .level: return; default: break }
+        if t == "expedition", Expedition.active(Player.shared.save) { Router.shared.go(.expedition) }
+        else { Router.shared.go(.home) }
     }
 }
 

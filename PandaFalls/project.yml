@@ -91,6 +91,10 @@ targets:
         UIAppFonts: ["Fonts/Nunito-Black.ttf", "Fonts/YesevaOne-Regular.ttf"]
         UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait]
         ITSAppUsesNonExemptEncryption: false
+        # the App Store In-App Event card opens the expedition: pandafalls://expedition
+        CFBundleURLTypes:
+          - CFBundleURLName: com.dawnwell.pandafalls
+            CFBundleURLSchemes: [pandafalls]
         GADApplicationIdentifier: ca-app-pub-9867750696429328~2685430432
         NSUserTrackingUsageDescription: Your data will be used to show you more relevant ads and keep the game free.
         SKAdNetworkItems:
