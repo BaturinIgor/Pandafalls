@@ -37,6 +37,8 @@ struct LevelView: View {
     /// expedition chapters claimed when the game last sent the player home for a waiting chapter
     static var expPulledAt = -1
     /// the level whose jammed counting tile already got its free restart (the next one costs a life as usual)
+    /// when the win jingle started (the popup's fanfare must not land on it)
+    static var winSoundAt = Date.distantPast
     static var jamFreeUsed: Int {
         get { UserDefaults.standard.integer(forKey: "jamFreeUsed") }   // kept over an app restart (round 18)
         set { UserDefaults.standard.set(newValue, forKey: "jamFreeUsed") }
@@ -538,7 +540,7 @@ struct LevelView: View {
         finaleTask = Task { @MainActor in
             await wait(until: arrive)
             if Task.isCancelled { return }
-            Haptic.win(); Sound.shared.play(.win)
+            Haptic.win(); Sound.shared.play(.win); LevelView.winSoundAt = Date()
             finaleSkippable = true   // from here a tap goes to the popup; before it, a stray second tap must not
             if let w = word, !tutorial { praise = w }
             await wait(until: arrive + 0.4)
@@ -1051,7 +1053,9 @@ struct WinPopup: View {
             }
             withAnimation(.spring(response: 0.5, dampingFraction: 0.55)) { appear = true }
             if !Motion.still { withAnimation(.easeOut(duration: 3)) { raysTurn = 40 } }
-            Sound.shared.play(.fanfare, volume: 0.7)
+            // the popup can open 0.85 s after the win jingle (1.6 s long): the fanfare waits for its tail
+            let gap = max(0, 1.5 - Date().timeIntervalSince(LevelView.winSoundAt))
+            DispatchQueue.main.asyncAfter(deadline: .now() + gap) { Sound.shared.play(.fanfare, volume: 0.7) }
             try? await Task.sleep(nanoseconds: 400_000_000)
             for i in 1...stars where !Task.isCancelled {
                 withAnimation(.spring(response: 0.35, dampingFraction: 0.5)) { lit = i }
