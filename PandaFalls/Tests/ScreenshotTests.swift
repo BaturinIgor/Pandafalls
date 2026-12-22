@@ -161,7 +161,15 @@ final class ScreenshotTests: XCTestCase {
                             for i in ["bst_compass", "bst_turn", "bst_hammer"] where !s.introsSeen.contains(i) { s.introsSeen.append(i) }
                         }
                     }
-                    guard let img = snapshot(view, settle: name == "win" ? 2.5 : 1.2),
+                    // mechanic lessons: shown only where the state is about the lesson (level_121), in every
+                    // language and size; elsewhere they would cover the board (round 18: "Ice!" over level 300)
+                    Player.shared.update { s in
+                        for m in ["ice", "leak", "mill", "honey", "fog", "gate", "count"] {
+                            s.introsSeen.removeAll { $0 == m }
+                            if !(name == "level_121" && m == "count") { s.introsSeen.append(m) }
+                        }
+                    }
+                    guard let img = snapshot(view, settle: name == "win" ? 3.2 : 1.2),
                           let data = store ? img.pngData() : img.jpegData(compressionQuality: 0.75) else { continue }
                     let url = URL(fileURLWithPath: dir).appendingPathComponent("\(name)__\(lang)__\(device).\(store ? "png" : "jpg")")
                     try data.write(to: url)
