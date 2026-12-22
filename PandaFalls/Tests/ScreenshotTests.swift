@@ -148,6 +148,15 @@ final class ScreenshotTests: XCTestCase {
                 for (name, view) in screens() where names.isEmpty || names.contains(name) {
                     let unstage = stage(name)
                     defer { unstage() }
+                    // mechanic lessons: shown only where the state is about the lesson (level_121), in every
+                    // language and size; elsewhere they would cover the board (round 18: "Ice!" over level 300)
+                    Player.shared.update { s in
+                        for m in ["ice", "leak", "mill", "honey", "fog", "gate", "count"] {
+                            s.introsSeen.removeAll { $0 == m }
+                            if !(name == "level_121" && m == "count") { s.introsSeen.append(m) }
+                        }
+                    }
+                    // (before the first layout pass: sizeThatFits already runs onAppear)
                     let host = UIHostingController(rootView: view)
                     if #available(iOS 16.4, *) { host.safeAreaRegions = [] }
                     let width = host.sizeThatFits(in: Self.size).width
@@ -161,15 +170,7 @@ final class ScreenshotTests: XCTestCase {
                             for i in ["bst_compass", "bst_turn", "bst_hammer"] where !s.introsSeen.contains(i) { s.introsSeen.append(i) }
                         }
                     }
-                    // mechanic lessons: shown only where the state is about the lesson (level_121), in every
-                    // language and size; elsewhere they would cover the board (round 18: "Ice!" over level 300)
-                    Player.shared.update { s in
-                        for m in ["ice", "leak", "mill", "honey", "fog", "gate", "count"] {
-                            s.introsSeen.removeAll { $0 == m }
-                            if !(name == "level_121" && m == "count") { s.introsSeen.append(m) }
-                        }
-                    }
-                    guard let img = snapshot(view, settle: name == "win" ? 3.2 : 1.2),
+                    guard let img = snapshot(view, settle: name == "win" ? 4.5 : 1.2),
                           let data = store ? img.pngData() : img.jpegData(compressionQuality: 0.75) else { continue }
                     let url = URL(fileURLWithPath: dir).appendingPathComponent("\(name)__\(lang)__\(device).\(store ? "png" : "jpg")")
                     try data.write(to: url)

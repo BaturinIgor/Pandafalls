@@ -99,10 +99,14 @@ struct ShopPopup: View {
         let ready = n >= Piggy.open
         return ZStack {
             Stretch("panel_plank", cap: 0.3)
+            // the name on its own row across the plank; under it the jug, the count and the price
+            // (in one column the name and "N more to open" had 90 pt on SE: cut or out of the plank)
+            VStack(spacing: 2) {
+            GameText(L("piggy"), size: 15, lines: 1)
+                .frame(width: width - 32, height: 20)
             HStack(spacing: 8) {
-                Sprite(Piggy.art(n)).frame(width: 60, height: 66)
+                Sprite(Piggy.art(n)).frame(width: 56, height: 62)
                 VStack(alignment: .leading, spacing: 2) {
-                    GameText(L("piggy"), size: 14, lines: 2, align: .leading)
                     HStack(spacing: 3) {
                         Sprite("cur_gem").frame(width: 20, height: 20)
                         GameText("\(n) / \(max(n, Piggy.cap))", size: 13)
@@ -115,9 +119,10 @@ struct ShopPopup: View {
                     Task { await store.buy(.piggyJug) }
                 }
             }
+            }
             .padding(.horizontal, 12)
         }
-        .frame(width: width, height: 112)   // title in two lines + two lines under it fit inside the plank
+        .frame(width: width, height: 112)
     }
 
     private func starterBanner(width: CGFloat, compact: Bool = false) -> some View {
