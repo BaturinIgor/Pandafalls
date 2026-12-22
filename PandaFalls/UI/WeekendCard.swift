@@ -145,7 +145,6 @@ struct WeekendPopup: View {
                     .frame(width: 170, height: 42)
                 }
                 ArtButton(art: "btn_green", title: L("got_it"), width: 220, height: 60) {
-                    Sound.shared.play(.tick)
                     close()
                 }
             }

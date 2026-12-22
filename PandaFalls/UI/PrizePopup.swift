@@ -79,7 +79,6 @@ struct PrizePopup: View {
                 }
                 .frame(height: 86)
                 ArtButton(art: "btn_green", title: L(prize.openExpedition ? "intro_go" : "take"), width: 220, height: 64) {
-                    Sound.shared.play(.tick)
                     if !open || shown < items.count {
                         // still opening: show every reward now, close on the next tap
                         withAnimation(.easeOut(duration: 0.2)) { open = true; shown = 99; wiggle = false; glow = false }

@@ -47,6 +47,30 @@ final class GameSession: ObservableObject {
         }
     }
 
+    private var jamCheck = 0
+
+    /// "The tile is stuck" only when it is proven. A short search answers at the tap (a few ms); a board it
+    /// cannot finish is searched deeper off the main thread, and the verdict arrives if the counting tiles
+    /// have not changed meanwhile. Until then, and if the deep search gives up too, nothing is claimed.
+    private func checkJam() {
+        jamCheck += 1
+        guard let c = def.offSolution(board) else { jammed = nil; return }
+        switch def.canStillWin(board, limit: 3_000) {
+        case .some(true): jammed = nil
+        case .some(false): jammed = c
+        case .none:
+            jammed = nil
+            let id = jamCheck, snapshot = board, level = def
+            DispatchQueue.global(qos: .userInitiated).async { [weak self] in
+                guard level.canStillWin(snapshot, limit: 300_000) == false else { return }
+                DispatchQueue.main.async {
+                    guard let self = self, self.jamCheck == id, self.state != .won else { return }
+                    self.jammed = c
+                }
+            }
+        }
+    }
+
     func tap(_ c: Cell) {
         guard state == .playing, movesLeft > 0 else { return }
         // fog lifts on any tile, a locked one too (it just can't be turned after that)
@@ -60,7 +84,7 @@ final class GameSession: ObservableObject {
         if board.turn(c) { spins[c.y * board.w + c.x] += 1 }
         movesLeft -= 1
         if hint == c && def.isRight(board, c) { hint = nil }
-        if board[c].counted { jammed = def.jammed(board) }
+        if board[c].counted { checkJam() }
         flow = board.flow()
         board.liftFog(near: flow.wet)
         if let new = flow.filled.subtracting(before).first { lastFilled = new }
@@ -106,7 +130,7 @@ final class GameSession: ObservableObject {
             }
         }
         hint = nil
-        jammed = def.jammed(board)
+        checkJam()
         flow = board.flow()
         board.liftFog(near: flow.wet)
         if board.isSolved { state = .won }

@@ -60,7 +60,9 @@ struct LevelDef: Decodable, Equatable {
     /// by any other route either (round 18: the stored solution is only one way; 74 of 308 verdicts were false).
     func jammed(_ board: Board) -> Cell? {
         guard let c = offSolution(board) else { return nil }
-        return canStillWin(board) == true ? nil : c
+        // only a proven dead end is called one: when the search gives up, the game says nothing
+        // (re-score of round 18: at least 3 boards the search could not finish were still winnable)
+        return canStillWin(board) == false ? c : nil
     }
 
     /// Can the board still be won by any route? The stored solution is tried first. `nil` = search gave up.

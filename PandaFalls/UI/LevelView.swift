@@ -74,6 +74,7 @@ struct LevelView: View {
     @State private var finaleSkippable = false
     /// tapped +5 without enough gems: buy it as soon as the gems are there
     @State private var wantsPlus5 = false
+    @State private var wantsPlus5At = Date.distantPast
     /// one word of praise over the board when the last goal fills with moves to spare
     @State private var praise: String?
     @State private var shop: String?
@@ -149,7 +150,8 @@ struct LevelView: View {
                 if session.state == .lost && showLose {
                     Scrim().transition(.opacity)
                     LosePopup(session: session, gems: player.save.gems, adReady: ads.rewardedReady && session.canContinueForAd,
-                              closed: closed, jammed: session.jammed != nil, coins: player.save.coins,
+                              closed: closed, jammed: session.jammed != nil,
+                              jamFree: session.jammed != nil && LevelView.jamFreeUsed != level, coins: player.save.coins,
                               buy: buyMoves, buyCoins: buyMovesCoins, watchAd: movesForAd, retry: retry, giveUp: giveUp)
                         .transition(.opacity)
                 }
@@ -178,6 +180,7 @@ struct LevelView: View {
                 if showJam && session.state == .playing {
                     Scrim().transition(.opacity)
                     JamPopup(free: LevelView.jamFreeUsed != level, turns: player.save.boosters["turn"] ?? 0,
+                             left: session.jammed.map { session.board[$0].count } ?? 0,
                              restart: jamRestart,
                              turn: {
                                  guard showJam else { return }   // a double tap must not spend two boosters
@@ -278,8 +281,11 @@ struct LevelView: View {
                 if session.jammed != nil && session.state == .playing { showJam = true }
             }
         }
+        // the "+5 once the gems arrive" wish lives only while this lose popup does
+        .onChange(of: session.state) { s in if s != .lost { wantsPlus5 = false } }
         .onChange(of: player.save.gems) { gems in
-            guard wantsPlus5, session.state == .lost, !closed, session.jammed == nil else { return }
+            guard wantsPlus5, session.state == .lost, !closed, session.jammed == nil,
+                  Date().timeIntervalSince(wantsPlus5At) < 120 else { wantsPlus5 = false; return }
             if gems >= Prices.plus5(session.extraMovesBought) {
                 Track.log("plus5_resumed", ["level": level])
                 buyMoves()
@@ -558,7 +564,7 @@ struct LevelView: View {
             Track.log("plus5_short", ["level": level, "price": price, "gems": Player.shared.save.gems])
             // remember what the player was doing: once the gems arrive (pack, starter, gift) the +5 is bought
             // by itself and the level goes on, no second tap on the same button (round 18, money panel)
-            wantsPlus5 = true
+            wantsPlus5 = true; wantsPlus5At = Date()
             if Player.shared.save.starterBought { Router.shared.openShop("plus5_short") } else { Router.shared.openOffer() }
             return
         }
@@ -677,7 +683,6 @@ struct LevelView: View {
     }
 
     private func next() {
-        Sound.shared.play(.tick)
         Player.shared.refillLives()
         let p = Player.shared
         if replay { Router.shared.go(.map); return }
@@ -1117,6 +1122,8 @@ struct LosePopup: View {
     var closed = false
     /// a counting tile is stuck the wrong way: more moves would not help, so they are not sold
     var jammed = false
+    /// the stuck tile's free restart is still unused: "Try again" costs nothing, and no safety moves are promised
+    var jamFree = false
     var coins = 0
     let buy: () -> Void
     var buyCoins: () -> Void = {}
@@ -1147,7 +1154,7 @@ struct LosePopup: View {
         return base + gift + foot
     }
     private var nextGift: String? {
-        guard !closed else { return nil }
+        guard !closed, !jamFree else { return nil }
         let s = Player.shared.save
         let after = s.lossLevel == session.def.id ? s.lossCount + 1 : 1
         let moves = Player.safetyMoves(level: session.def.id, losses: after)
@@ -1242,7 +1249,7 @@ struct LosePopup: View {
                     }
                     // "Try again" is the main way on, "Leave" the quiet one; what both cost is said once, under them
                     // (with the stuck offer in the popup there is no room for one more row: the note sits on the button)
-                    let lifeNote = Player.shared.unlimited ? L("lives_free") : L("minus_life")
+                    let lifeNote = Player.shared.unlimited ? L("lives_free") : jamFree ? L("jam_free") : L("minus_life")
                     HStack(spacing: 10) {
                         ArtButton(art: "btn_blue", title: L("retry"), subtitle: stuckOffer && !closed ? lifeNote : nil,
                                   width: 160, height: 62, action: retry)
@@ -1280,8 +1287,8 @@ struct ClosedAttemptPopup: View {
                 Text(L("closed_text")).font(Theme.font(15)).foregroundColor(Theme.ink)
                     .multilineTextAlignment(.center).frame(width: 250)
                     .fixedSize(horizontal: false, vertical: true)
-                ArtButton(art: "btn_green", title: L("get_lives"), width: 230, height: 62) { Sound.shared.play(.tick); lives() }
-                ArtButton(art: "btn_brown", title: L("give_up"), width: 230, height: 56) { Sound.shared.play(.tick); home() }
+                ArtButton(art: "btn_green", title: L("get_lives"), width: 230, height: 62) { lives() }
+                ArtButton(art: "btn_brown", title: L("give_up"), width: 230, height: 56) { home() }
             }
             .padding(.vertical, 26)
         }
@@ -1312,7 +1319,7 @@ struct MechanicIntro: View {
                     .multilineTextAlignment(.center).frame(width: 250)
                     .fixedSize(horizontal: false, vertical: true)
                 ArtButton(art: "btn_green", title: L("got_it"), width: 220, height: 62) {
-                    Sound.shared.play(.tick); close()
+                    close()
                 }
             }
             .padding(.vertical, 26)
@@ -1326,6 +1333,7 @@ struct MechanicIntro: View {
 struct JamPopup: View {
     let free: Bool
     let turns: Int
+    var left = 0   // turns the stuck tile still has (it can be stuck with one left, facing the wrong way)
     let restart: () -> Void
     let turn: () -> Void
     let stay: () -> Void
@@ -1338,7 +1346,7 @@ struct JamPopup: View {
                     ZStack {
                         Sprite("floor_paving")
                         Sprite("ch_dry_corner")
-                        CountMark(count: 0, size: 96, openings: [.left, .bottom])
+                        CountMark(count: left, size: 96, openings: [.left, .bottom])
                     }
                     .frame(width: 96, height: 96)
                     Text(L("jam_text"))
