@@ -137,7 +137,7 @@ final class GameSession: ObservableObject {
     var canContinueForAd: Bool { adContinues < 1 }
     /// +5 moves for coins: once per attempt, and only as the first bought continue
     private(set) var coinContinues = 0
-    var canContinueForCoins: Bool { coinContinues < 1 && extraMovesBought == 0 }
+    var canContinueForCoins: Bool { coinContinues < 1 && extraMovesBought == 0 && adContinues == 0 }
     /// Moves left out of the level's own budget (bought and video moves don't earn stars or coins).
     var ownMovesLeft: Int { max(0, movesLeft - (movesGranted - def.moves)) }
 

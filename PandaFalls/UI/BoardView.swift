@@ -266,8 +266,11 @@ struct TileView: View {
                 // a locked tile answers: a small shake and a soft tick, never silence
                 Haptic.tap()
                 Sound.shared.play(.tick, volume: 0.5)
-                withAnimation(.easeInOut(duration: 0.05).repeatCount(4, autoreverses: true)) { shake = true }
-                DispatchQueue.main.asyncAfter(deadline: .now() + 0.22) { shake = false }
+                // an odd count ends on the far side; the way back is animated too (no 3 pt jump, round 18)
+                withAnimation(.easeInOut(duration: 0.05).repeatCount(5, autoreverses: true)) { shake = true }
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.26) {
+                    withAnimation(.easeOut(duration: 0.06)) { shake = false }
+                }
                 return
             }
             Haptic.tap()

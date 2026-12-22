@@ -145,6 +145,8 @@ struct HomeView: View {
             if !Services.isTesting && (Player.shared.startExpeditionIfNeeded() || Expedition.introPending) {
                 Expedition.introPending = false
                 DispatchQueue.main.asyncAfter(deadline: .now() + 0.8 + hold) {
+                    // the player may already have tapped Play: never over a level (round 18), next visit instead
+                    guard Router.shared.screen == .home else { Expedition.introPending = true; return }
                     // the new season's own name and first postcard (themes take turns)
                     let theme = Expedition.theme(Player.shared.save)
                     Router.shared.prize = Prize(title: L(theme.newKey), chest: theme.chapters[0], coins: 0, gems: 0, booster: nil,
@@ -156,22 +158,30 @@ struct HomeView: View {
             // or when lives run out, and then nothing else pops up this time
             if !player.save.starterBought, player.save.level > 10 || !Player.shared.hasLives, !UserDefaults.standard.bool(forKey: "starterAuto"),
                !Services.isTesting {
-                UserDefaults.standard.set(true, forKey: "starterAuto")
-                DispatchQueue.main.asyncAfter(deadline: .now() + 0.8 + hold) { Router.shared.openOffer() }
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.8 + hold) {
+                    guard Router.shared.screen == .home else { return }   // already in a level: offer it next visit
+                    UserDefaults.standard.set(true, forKey: "starterAuto")
+                    Router.shared.openOffer()
+                }
                 return
             }
             // every level is passed: say once that new ones are being built (the late levels go on meanwhile)
             let made = LevelStore.shared.levels.count
             if player.save.level > made, UserDefaults.standard.integer(forKey: "soonShown") < made, !Services.isTesting {
-                UserDefaults.standard.set(made, forKey: "soonShown")
-                Track.log("content_end", ["levels": made])
-                DispatchQueue.main.asyncAfter(deadline: .now() + 0.8 + hold) { showSoon = true }
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.8 + hold) {
+                    guard Router.shared.screen == .home else { return }
+                    UserDefaults.standard.set(made, forKey: "soonShown")
+                    Track.log("content_end", ["levels": made])
+                    showSoon = true
+                }
                 return
             }
             // the ad-tracking question: our own popup first, here at home and never over a level;
             // the system one opens from its "Continue"
             if Ads.shared.trackingUndecided && player.save.level >= Ads.trackingFromLevel {
-                DispatchQueue.main.asyncAfter(deadline: .now() + 0.8 + hold) { showAtt = true }
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.8 + hold) {
+                    if Router.shared.screen == .home { showAtt = true }
+                }
                 return
             }
             // the gift opens by itself once a day, after the first two (tutorial) levels
@@ -179,8 +189,11 @@ struct HomeView: View {
             if Player.shared.giftAvailable && Player.shared.save.level > 2 && !Services.isTesting
                 && Player.shared.save.giftShown != today
                 && (Player.shared.nextStepCost.map { Player.shared.save.stars < $0 } ?? true) {
-                Player.shared.update { $0.giftShown = today }
-                DispatchQueue.main.asyncAfter(deadline: .now() + 0.6 + hold) { showGift = true }
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.6 + hold) {
+                    guard Router.shared.screen == .home else { return }
+                    Player.shared.update { $0.giftShown = today }
+                    showGift = true
+                }
             }
         }
         .onReceive(Timer.publish(every: 1, on: .main, in: .common).autoconnect()) { d in

@@ -46,14 +46,31 @@ struct LevelDef: Decodable, Equatable {
         return board.allCells.filter { (f.wet.contains($0) || board[$0].kind == .leak) && board[$0].settable }
     }
 
-    /// A counting tile on the path that can no longer reach its right position with the turns it has left.
-    func jammed(_ board: Board) -> Cell? {
+    /// A counting tile on the intended path that can no longer reach its right position with the turns it has left.
+    func offSolution(_ board: Board) -> Cell? {
         pathCells(board).first { c in
             let t = board[c]
             guard t.counted, !isRight(board, c) else { return false }
             let want = t.openings(solution[c.y * w + c.x])
             return !(1...max(1, t.count)).contains { $0 <= t.count && t.openings(t.rotation + $0) == want }
         }
+    }
+
+    /// "The tile is stuck": a counting tile has left the stored solution AND the board can no longer be won
+    /// by any other route either (round 18: the stored solution is only one way; 74 of 308 verdicts were false).
+    func jammed(_ board: Board) -> Cell? {
+        guard let c = offSolution(board) else { return nil }
+        return canStillWin(board) == true ? nil : c
+    }
+
+    /// Can the board still be won by any route? The stored solution is tried first. `nil` = search gave up.
+    func canStillWin(_ board: Board, limit: Int = 20_000) -> Bool? {
+        let like: [Set<Dir>] = board.allCells.map { cell in
+            let t = board[cell]
+            if t.kind.isGate { return Tile(kind: .gateOpen, rotation: t.rotation).openings() }
+            return t.settable ? t.openings(solution[cell.y * w + cell.x]) : t.openings()
+        }
+        return board.solvable(limit: limit, prefer: like)
     }
 
     /// Goal counts by kind, for the goal bar.

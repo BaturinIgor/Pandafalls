@@ -221,3 +221,132 @@ struct Board: Equatable {
         }
     }
 }
+
+// MARK: - Can it still be won?
+
+extension Board {
+    /// Can every goal still be filled from this position, by ANY route (moves left are not counted)?
+    /// Each tile may take the rotations it can still reach: a counting tile only its turns left, a stuck
+    /// or fixed one none, a gate open or closed. A search along the water front; `nil` = gave up at `limit`.
+    /// `prefer` = openings to try first for each tile (the stored solution): the rest of it usually still
+    /// holds, so a way round is found in tens of steps instead of thousands (measured on all 308 jam states).
+    /// Used for the honest "the tile is stuck" verdict: the stored solution is only one of the ways.
+    func solvable(limit: Int = 20_000, prefer: [Set<Dir>] = []) -> Bool? {
+        let n = tiles.count
+        let w = self.w, h = self.h
+        let kinds = tiles.map { $0.kind }
+        func bit(_ d: Int) -> UInt8 { UInt8(1) << UInt8(d) }
+        func mask(_ s: Set<Dir>) -> UInt8 { s.reduce(UInt8(0)) { $0 | bit($1.rawValue) } }
+
+        var opts = [[UInt8]](repeating: [], count: n)
+        for i in 0..<n {
+            let t = tiles[i]
+            var o: [UInt8] = []
+            if t.kind.isGate {
+                let open = mask(Tile(kind: .gateOpen, rotation: t.rotation).openings())
+                o = t.fixed ? [t.kind == .gateOpen ? open : 0] : [open, 0]
+            } else if !t.settable {
+                o = [mask(t.openings())]
+            } else {
+                let turns = t.counted ? min(3, max(0, t.count)) : 3
+                for j in 0...turns {
+                    let m = mask(t.openings(t.rotation + j))
+                    if !o.contains(m) { o.append(m) }
+                }
+            }
+            opts[i] = o
+        }
+
+        let dy = [-1, 0, 1, 0], dx = [0, 1, 0, -1]
+        func spread(_ op: [UInt8], _ source: TileKind) -> (wet: [Bool], reached: [Bool], leak: Bool) {
+            var wet = [Bool](repeating: false, count: n)
+            var reached = [Bool](repeating: false, count: n)
+            var seen = [Bool](repeating: false, count: n)
+            var leak = false
+            var queue: [Int] = []
+            for i in 0..<n where kinds[i] == source { queue.append(i); seen[i] = true; wet[i] = true }
+            var q = 0
+            while q < queue.count {
+                let c = queue[q]; q += 1
+                if kinds[c].isGoal { continue }
+                for d in 0..<4 where op[c] & bit(d) != 0 {
+                    let y = c / w + dy[d], x = c % w + dx[d]
+                    guard y >= 0, y < h, x >= 0, x < w else { continue }
+                    let m = y * w + x
+                    guard !seen[m], op[m] & bit((d + 2) % 4) != 0 else { continue }
+                    seen[m] = true
+                    let k = kinds[m]
+                    if k.isGoal { reached[m] = true }
+                    else if k == .mill { reached[m] = true; wet[m] = true; queue.append(m) }
+                    else if k == .leak { wet[m] = true; leak = true }
+                    else if k.isSource { continue }
+                    else { wet[m] = true; queue.append(m) }
+                }
+            }
+            return (wet, reached, leak)
+        }
+
+        let targets = (0..<n).filter { kinds[$0].isTarget }
+        let liked: [UInt8] = prefer.count == n ? prefer.map { mask($0) } : []
+        var op = [UInt8](repeating: 0, count: n)        // openings of decided tiles (undecided: none yet)
+        var done = [Bool](repeating: false, count: n)
+        var widest = [UInt8](repeating: 0, count: n)    // everything a tile could ever open (a leak: nothing useful)
+        for i in 0..<n {
+            widest[i] = kinds[i] == .leak ? 0 : opts[i].reduce(UInt8(0)) { $0 | $1 }
+            if opts[i].count == 1 { op[i] = opts[i][0]; done[i] = true }
+        }
+        var nodes = 0
+        var gaveUp = false
+
+        func search() -> Bool {
+            nodes += 1
+            if nodes > limit { gaveUp = true; return false }
+            let water = spread(op, .spring), honey = spread(op, .hive)
+            if water.leak || honey.leak { return false }
+            for i in 0..<n where water.wet[i] && honey.wet[i] { return false }
+            var all = true
+            for t in targets {
+                let wr = water.reached[t], hr = honey.reached[t]
+                if !wr && !hr { all = false; continue }
+                let good = kinds[t] == .honeyPot ? (hr && !wr) : (wr && !hr)
+                if !good { return false }
+            }
+            // the first undecided tile the liquid is pushing against
+            var next = -1, from = 0
+            front: for c in 0..<n where (water.wet[c] || honey.wet[c]) && !kinds[c].isGoal {
+                for d in 0..<4 where op[c] & bit(d) != 0 {
+                    let y = c / w + dy[d], x = c % w + dx[d]
+                    guard y >= 0, y < h, x >= 0, x < w else { continue }
+                    let m = y * w + x
+                    if !done[m] { next = m; from = (d + 2) % 4; break front }
+                }
+            }
+            if next < 0 { return all }
+            // even with every undecided tile wide open, can each goal get its liquid?
+            var best = op
+            for i in 0..<n {
+                if kinds[i] == .leak { best[i] = 0 } else if !done[i] { best[i] = widest[i] }
+            }
+            let bw = spread(best, .spring), bh = spread(best, .hive)
+            for t in targets {
+                if kinds[t] == .honeyPot ? !bh.reached[t] : !bw.reached[t] { return false }
+            }
+            let like: UInt8? = liked.isEmpty ? nil : liked[next]
+            let first = opts[next].filter { $0 == like }
+            let taking = opts[next].filter { $0 != like && $0 & bit(from) != 0 }
+            let closing = opts[next].filter { $0 != like && $0 & bit(from) == 0 }
+            done[next] = true
+            for o in first + taking + closing {
+                op[next] = o
+                if search() { return true }
+                if gaveUp { break }
+            }
+            done[next] = false
+            op[next] = 0
+            return false
+        }
+
+        let ok = search()
+        return gaveUp ? nil : ok
+    }
+}

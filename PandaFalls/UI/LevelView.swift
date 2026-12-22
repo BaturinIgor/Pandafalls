@@ -37,7 +37,10 @@ struct LevelView: View {
     /// expedition chapters claimed when the game last sent the player home for a waiting chapter
     static var expPulledAt = -1
     /// the level whose jammed counting tile already got its free restart (the next one costs a life as usual)
-    static var jamFreeUsed = 0
+    static var jamFreeUsed: Int {
+        get { UserDefaults.standard.integer(forKey: "jamFreeUsed") }   // kept over an app restart (round 18)
+        set { UserDefaults.standard.set(newValue, forKey: "jamFreeUsed") }
+    }
     /// wins since the app was opened: the first finale is shown in full, the next ones a little shorter
     static var freeCompassSaid = false
     static var winsThisRun = 0
@@ -68,6 +71,7 @@ struct LevelView: View {
     @State private var coinPops: [Int] = []
     /// the finale's timed steps: one task, cancelled when the level goes away
     @State private var finaleTask: Task<Void, Never>?
+    @State private var finaleSkippable = false
     /// one word of praise over the board when the last goal fills with moves to spare
     @State private var praise: String?
     @State private var shop: String?
@@ -136,9 +140,9 @@ struct LevelView: View {
                         .transition(.opacity)
                 }
                 // win finale: a tap anywhere skips straight to the popup
-                if session.state == .won && !showWin {
+                if session.state == .won && !showWin && finaleSkippable {
                     Color.black.opacity(0.001).ignoresSafeArea()
-                        .onTapGesture { showWin = true }
+                        .onTapGesture { finaleTask?.cancel(); praise = nil; showWin = true }
                 }
                 if session.state == .lost && showLose {
                     Scrim().transition(.opacity)
@@ -174,6 +178,7 @@ struct LevelView: View {
                     JamPopup(free: LevelView.jamFreeUsed != level, turns: player.save.boosters["turn"] ?? 0,
                              restart: jamRestart,
                              turn: {
+                                 guard showJam else { return }   // a double tap must not spend two boosters
                                  showJam = false
                                  if (player.save.boosters["turn"] ?? 0) > 0 {
                                      if session.fixOne() {
@@ -495,8 +500,9 @@ struct LevelView: View {
         let left = session.movesLeft
         // the finale takes at most ~1.6 s however many moves are left
         let tick = left > 0 ? min(0.1, 1.0 / Double(left)) : 0
-        // the restored waterfall stays in view 3 s before the first popup of a run, 2.2 s later on (a tap skips)
-        let hold = LevelView.winsThisRun == 0 ? 3.0 : 2.2
+        // counted from the winning tap (round 18: from the water's arrival it ran to 4-5 s with dead air):
+        // the first win of a run shows the waterfall 2.4 s, later ones 1.9 s, longer only while something happens
+        let hold = LevelView.winsThisRun == 0 ? 2.4 : 1.9
         LevelView.winsThisRun += 1
         // moves to spare earn a word of praise (30 %, 45 %, 60 % of the budget left)
         let spare = session.def.moves > 0 ? Double(session.ownMovesLeft) / Double(session.def.moves) : 0
@@ -512,6 +518,7 @@ struct LevelView: View {
             await wait(until: arrive)
             if Task.isCancelled { return }
             Haptic.win(); Sound.shared.play(.win)
+            finaleSkippable = true   // from here a tap goes to the popup; before it, a stray second tap must not
             if let w = word, !tutorial { praise = w }
             await wait(until: arrive + 0.4)
             for m in stride(from: left - 1, through: 0, by: -1) {
@@ -523,9 +530,9 @@ struct LevelView: View {
                 Haptic.tap()
                 try? await Task.sleep(nanoseconds: UInt64(tick * 1_000_000_000))
             }
-            await wait(until: arrive + 1.3)
-            praise = nil
-            await wait(until: max(arrive + 0.4 + tick * Double(left) + 0.3, arrive + hold))
+            let counted = arrive + 0.4 + tick * Double(left)
+            if praise != nil { await wait(until: max(counted, arrive + 1.1)); praise = nil }
+            await wait(until: max(counted + 0.45, hold))
             if !Task.isCancelled { showWin = true }
         }
     }
@@ -582,6 +589,8 @@ struct LevelView: View {
         Sound.shared.play(.tick)
         if closed { Player.shared.refillLives(); if Player.shared.hasLives { Router.shared.restart(level) } else { Router.shared.openLives("restart") }; return }
         guard session.state == .playing else { return }
+        // a stuck tile: its own popup again (closed with the cross), with the free restart it offers
+        if session.jammed != nil { showJam = true; return }
         if session.movesLeft < session.movesGranted { showRestart = true } else { Router.shared.restart(level) }
     }
 
@@ -614,6 +623,8 @@ struct LevelView: View {
         Player.shared.refillLives()
         if closed { if Player.shared.hasLives { Router.shared.restart(level) } else { Router.shared.openLives("retry") }; return }   // the life is already paid: just get lives
         guard !busy else { return }
+        // stuck on the very last move: the same free restart as one move earlier (round 18)
+        if session.jammed != nil && LevelView.jamFreeUsed != level { jamRestart(); return }
         busy = true
         track("retry")
         Player.shared.endAttempt(won: false)
@@ -1108,6 +1119,12 @@ struct LosePopup: View {
     }
 
     /// what the next attempt on this level brings (the loss is counted when the attempt ends)
+    private var panelHeight: CGFloat {
+        let base: CGFloat = stuckOffer ? 540 : 470
+        let gift: CGFloat = nextGift != nil ? 34 : 0
+        let foot: CGFloat = closed || stuckOffer ? 0 : 26
+        return base + gift + foot
+    }
     private var nextGift: String? {
         guard !closed else { return nil }
         let s = Player.shared.save
@@ -1221,7 +1238,7 @@ struct LosePopup: View {
                 .padding(.top, 34)
                 .padding(.bottom, 22)
             }
-            .frame(width: 320, height: (stuckOffer ? 540 : 470) + (nextGift != nil ? 34 : 0) + (closed || stuckOffer ? 0 : 26))
+            .frame(width: 320, height: panelHeight)
             .offset(y: -30)
         }
         .onAppear(perform: decideStuck)
