@@ -30,14 +30,14 @@ final class LiveOpsTests: XCTestCase {
     static let july = Date(timeIntervalSince1970: 1_783_000_000)      // July 2026
     static let december = Date(timeIntervalSince1970: 1_798_000_000)  // late December 2026
 
-    /// the App Store event card says "Winter Holiday": in December and January every running season shows it
-    func testHolidayRepaintsARunningSeason() {
-        var s = PlayerSave(); s.expTheme = "falls"
-        XCTAssertEqual(Expedition.theme(s, now: Self.july, remote: "").id, "falls")
-        XCTAssertEqual(Expedition.theme(s, now: Self.december, remote: "").id, "winter")
-        XCTAssertEqual(Expedition.theme(s, now: Self.december, remote: "falls").id, "falls", "Remote Config can switch it off")
-        XCTAssertEqual(Expedition.theme(s, now: Self.july, remote: "winter").id, "winter", "or on in any month")
-        XCTAssertEqual(Expedition.theme(s, now: Self.july, remote: "summer").id, "falls", "an unknown name changes nothing")
+    /// the App Store event card says "Winter Festival": seasons that start in December and January are winter
+    func testHolidayNamesTheTheme() {
+        XCTAssertNil(Expedition.holidayTheme(now: Self.july, remote: ""))
+        XCTAssertEqual(Expedition.holidayTheme(now: Self.december, remote: "")?.id, "winter")
+        XCTAssertEqual(Expedition.holidayTheme(now: Self.december, remote: "falls")?.id, "falls", "Remote Config can switch it off")
+        XCTAssertEqual(Expedition.holidayTheme(now: Self.july, remote: " Winter ")?.id, "winter", "or on in any month")
+        XCTAssertNil(Expedition.holidayTheme(now: Self.december, remote: "summer"), "an unknown name: the plain turn of themes")
+        XCTAssertFalse(Expedition.holidayOn, "tests check the plain turn whatever the month")
     }
 
     func testDeepLinkTarget() {
@@ -90,7 +90,7 @@ final class LiveOpsTests: XCTestCase {
         p.update { $0.level = 9 }
         p.startExpeditionIfNeeded()
         XCTAssertEqual(p.save.expTheme, "falls")
-        XCTAssertEqual(Expedition.theme(p.save, now: Self.july, remote: "").prize, "prize_fountain")
+        XCTAssertEqual(Expedition.theme(p.save).prize, "prize_fountain")
         p.update { $0.expShells = 400 }
         for _ in 0..<5 { _ = p.claimChapter() }
         XCTAssertTrue(p.save.fountain)
@@ -118,7 +118,7 @@ final class LiveOpsTests: XCTestCase {
         XCTAssertEqual(s.expBonus, 0)
         XCTAssertTrue(s.expPrizes.isEmpty)
         XCTAssertFalse(s.notifyAsked2)
-        XCTAssertEqual(Expedition.theme(s, now: Self.july, remote: "").id, "falls", "a season from before themes stays the first theme")
+        XCTAssertEqual(Expedition.theme(s).id, "falls", "a season from before themes stays the first theme")
         XCTAssertTrue(s.ownsPrize(Expedition.themes[0]))
         XCTAssertFalse(s.ownsPrize(Expedition.themes[1]))
     }

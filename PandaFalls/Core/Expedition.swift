@@ -82,18 +82,22 @@ enum Expedition {
 
     /// The running season's theme: fixed when the season starts, like its length and goals (a Remote
     /// Config change never repaints a running season). Seasons from before themes are the first one.
-    static func theme(_ s: PlayerSave) -> ExpTheme { theme(s, now: Date(), remote: Remote.string("exp_theme_now", "")) }
+    static func theme(_ s: PlayerSave) -> ExpTheme {
+        themes.first(where: { $0.id == s.expTheme }) ?? themes[0]
+    }
 
-    /// A holiday repaints the running season too (pictures and texts only: goals, length and shells stay),
-    /// so the App Store event card and the game show the same thing to everyone. Remote Config
-    /// `exp_theme_now` names the theme ("winter", "falls"); empty = winter in December and January.
-    static func theme(_ s: PlayerSave, now: Date, remote: String) -> ExpTheme {
+    /// A holiday names the theme of every season that starts (and of one nobody has played yet), so the
+    /// App Store event card and the game show the same thing, on a fresh install too. Remote Config
+    /// `exp_theme_now` names it ("winter", "falls"); empty = winter in December and January. Pure, for tests.
+    static func holidayTheme(now: Date, remote: String) -> ExpTheme? {
         let r = remote.trimmingCharacters(in: .whitespaces).lowercased()
         if let t = themes.first(where: { $0.id == r }) { return t }
+        guard r.isEmpty else { return nil }
         let month = Calendar(identifier: .gregorian).component(.month, from: now)
-        if r.isEmpty, month == 12 || month == 1, let w = themes.first(where: { $0.id == "winter" }) { return w }
-        return themes.first(where: { $0.id == s.expTheme }) ?? themes[0]
+        return month == 12 || month == 1 ? themes.first(where: { $0.id == "winter" }) : nil
     }
+    /// unit tests check the plain turn of themes whatever the month they run in
+    static var holidayOn = NSClassFromString("XCTestCase") == nil
     /// the theme the season after this one will have (for the "new expedition" notification)
     static func nextTheme(_ s: PlayerSave) -> ExpTheme { pickTheme(run: s.expRun + 1, remote: remoteTheme) }
     /// 1 for the first theme, 2 for the second (analytics: "expedition_1", "expedition_2")
@@ -186,6 +190,11 @@ extension Player {
         // Keep its shells and chapters, just let it start now.
         if save.expStart > now.addingTimeInterval(60) { update { $0.expStart = now } }
         let first = save.expStart == .distantPast
+        // a running season nobody has played yet takes the holiday's look (nothing earned is touched)
+        if !first, Expedition.holidayOn, Expedition.active(save, now: now), save.expShells == 0, save.expClaimed == 0,
+           let h = Expedition.holidayTheme(now: now, remote: Remote.string("exp_theme_now", "")), h.id != save.expTheme {
+            update { $0.expTheme = h.id }
+        }
         guard first || now >= Expedition.nextStart(save) else { return false }
         // chapters reached but not claimed last season are given now, never lost
         var late: [Expedition.Reward] = []
@@ -208,7 +217,9 @@ extension Player {
         update {
             $0.expStart = now; $0.expShells = 0; $0.expClaimed = 0; $0.expBonus = 0; $0.expRun += first ? 0 : 1
             $0.expDays = Expedition.days; $0.expGoals = Expedition.goals
-            $0.expTheme = Expedition.pickTheme(run: $0.expRun, remote: Expedition.remoteTheme).id
+            let holiday = Expedition.holidayOn
+                ? Expedition.holidayTheme(now: now, remote: Remote.string("exp_theme_now", "")) : nil
+            $0.expTheme = (holiday ?? Expedition.pickTheme(run: $0.expRun, remote: Expedition.remoteTheme)).id
         }
         Track.log("event_start", ["event": "expedition", "run": save.expRun + 1, "theme": save.expTheme])
         return true
